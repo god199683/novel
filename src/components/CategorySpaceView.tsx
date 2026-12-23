@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  ChevronDown,
   ChevronRight,
   Database,
   FileText,
@@ -34,6 +35,7 @@ import {
   serializeColorContent,
   type ColorMeta,
 } from '../lib/colorUtils';
+import { groupColorEntries } from '../lib/colorGrouping';
 import {
   parsePatternContent,
   PATTERN_KIND_LABELS,
@@ -85,6 +87,8 @@ export function CategorySpaceView() {
   const [sortBy, setSortBy] = useState<SortKey>('updated');
   const [patternKindFilter, setPatternKindFilter] = useState<PatternKindFilter>('all');
   const [patternClassFilter, setPatternClassFilter] = useState<string>('all');
+  const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
+  const [collapsedFamilies, setCollapsedFamilies] = useState<Record<string, boolean>>({});
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<'view' | 'create' | 'edit'>('view');
@@ -198,6 +202,7 @@ export function CategorySpaceView() {
     setSearchQuery('');
     setPatternKindFilter('all');
     setPatternClassFilter('all');
+    setColorLetterFilter('all');
     setError(null);
   }, [activeCategoryKey]);
 
@@ -252,6 +257,23 @@ export function CategorySpaceView() {
       return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
     });
   }, [entries, searchQuery, sortBy, isPatternCategory, patternKindFilter, patternClassFilter]);
+
+  const colorSections = useMemo(() => {
+    if (!isColorCategory) return [];
+    return groupColorEntries(filteredEntries);
+  }, [isColorCategory, filteredEntries]);
+
+  const visibleColorSections = useMemo(() => {
+    if (colorLetterFilter === 'all') return colorSections;
+    return colorSections.filter((sec) => sec.letter === colorLetterFilter);
+  }, [colorSections, colorLetterFilter]);
+
+  const toggleFamilyCollapse = (familyKey: string) => {
+    setCollapsedFamilies((prev) => ({
+      ...prev,
+      [familyKey]: !prev[familyKey],
+    }));
+  };
 
   const selectedEntry = useMemo(
     () => entries.find((item) => item.id === selectedId) ?? null,
@@ -652,16 +674,40 @@ export function CategorySpaceView() {
                 </div>
               )}
 
-              <select
-                className="select-input entry-sort"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortKey)}
-                aria-label="자료 정렬"
-              >
-                <option value="updated">최근 수정순</option>
-                <option value="title">이름순</option>
-                <option value="created">최근 생성순</option>
-              </select>
+              {isColorCategory && colorSections.length > 0 && (
+                <div className="color-letter-bar" role="tablist" aria-label="영문 앞글자 필터">
+                  <button
+                    type="button"
+                    className={`letter-chip ${colorLetterFilter === 'all' ? 'is-active' : ''}`}
+                    onClick={() => setColorLetterFilter('all')}
+                  >
+                    전체
+                  </button>
+                  {colorSections.map((sec) => (
+                    <button
+                      key={sec.letter}
+                      type="button"
+                      className={`letter-chip ${colorLetterFilter === sec.letter ? 'is-active' : ''}`}
+                      onClick={() => setColorLetterFilter(sec.letter)}
+                    >
+                      {sec.letter}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {!isColorCategory && (
+                <select
+                  className="select-input entry-sort"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortKey)}
+                  aria-label="자료 정렬"
+                >
+                  <option value="updated">최근 수정순</option>
+                  <option value="title">이름순</option>
+                  <option value="created">최근 생성순</option>
+                </select>
+              )}
             </div>
 
             {loading ? (
@@ -679,6 +725,152 @@ export function CategorySpaceView() {
                     <Plus size={14} />첫 항목 추가하기
                   </button>
                 )}
+              </div>
+            ) : isColorCategory ? (
+              <div className="entry-list color-tree-list">
+                {visibleColorSections.map((section) => (
+                  <div key={section.letter} className="color-letter-section">
+                    <div className="color-letter-heading">
+                      <span className="color-letter-badge">{section.letter}</span>
+                      <span className="color-letter-count">{section.count}개</span>
+                    </div>
+
+                    {section.families.map((family) => {
+                      const hasChildren = family.children.length > 0;
+                      const isCollapsed = Boolean(collapsedFamilies[family.familyKey]);
+
+                      return (
+                        <div key={family.familyKey} className="color-family-group">
+                          {family.parent ? (
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              className={`entry-item color-parent-item ${
+                                editorMode !== 'create' && family.parent.entry.id === selectedId
+                                  ? 'is-selected'
+                                  : ''
+                              }`}
+                              onClick={() => handleSelectEntry(family.parent!.entry)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  handleSelectEntry(family.parent!.entry);
+                                }
+                              }}
+                            >
+                              <div className="color-tree-row">
+                                {hasChildren ? (
+                                  <button
+                                    type="button"
+                                    className="tree-toggle-btn"
+                                    aria-label={isCollapsed ? '하위 색 펼치기' : '하위 색 접기'}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      toggleFamilyCollapse(family.familyKey);
+                                    }}
+                                  >
+                                    {isCollapsed ? (
+                                      <ChevronRight size={14} />
+                                    ) : (
+                                      <ChevronDown size={14} />
+                                    )}
+                                  </button>
+                                ) : (
+                                  <span className="tree-toggle-spacer" aria-hidden="true" />
+                                )}
+                                {family.parent.meta && (
+                                  <span
+                                    className="color-dot-sm"
+                                    style={{ backgroundColor: family.parent.meta.hex }}
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <div className="color-tree-text">
+                                  <span className="entry-item-title">
+                                    {family.parent.entry.is_pinned && (
+                                      <Pin size={12} className="pin-inline" />
+                                    )}
+                                    {family.parent.entry.title}
+                                  </span>
+                                  <span className="color-tree-sub">
+                                    {family.parent.enName}
+                                    {family.parent.meta?.hex ? ` · ${family.parent.meta.hex}` : ''}
+                                  </span>
+                                </div>
+                                {hasChildren && (
+                                  <span className="family-child-count">
+                                    +{family.children.length}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="color-virtual-parent"
+                              onClick={() => toggleFamilyCollapse(family.familyKey)}
+                            >
+                              {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                              <span className="virtual-parent-name">{family.familyLabel}</span>
+                              <span className="family-child-count">{family.children.length}</span>
+                            </button>
+                          )}
+
+                          {hasChildren && !isCollapsed && (
+                            <div className="color-children-list">
+                              {family.children.map((child) => {
+                                const childActive =
+                                  editorMode !== 'create' && child.entry.id === selectedId;
+                                return (
+                                  <div
+                                    key={child.entry.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    className={`entry-item color-child-item ${
+                                      childActive ? 'is-selected' : ''
+                                    }`}
+                                    onClick={() => handleSelectEntry(child.entry)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        handleSelectEntry(child.entry);
+                                      }
+                                    }}
+                                  >
+                                    <div className="color-tree-row">
+                                      <span className="tree-branch-mark" aria-hidden="true">
+                                        └
+                                      </span>
+                                      {child.meta && (
+                                        <span
+                                          className="color-dot-sm"
+                                          style={{ backgroundColor: child.meta.hex }}
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      <div className="color-tree-text">
+                                        <span className="entry-item-title">
+                                          {child.entry.is_pinned && (
+                                            <Pin size={12} className="pin-inline" />
+                                          )}
+                                          {child.entry.title}
+                                        </span>
+                                        <span className="color-tree-sub">
+                                          {child.enName}
+                                          {child.meta?.hex ? ` · ${child.meta.hex}` : ''}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="entry-list">
