@@ -276,17 +276,11 @@ export function groupPatternEntries(
     map.set(classification, list);
   }
 
-  const orderIndex = (cls: string) => {
-    const idx = (PATTERN_CLASSIFICATION_LIST as readonly string[]).indexOf(cls);
-    return idx >= 0 ? idx : 999;
-  };
-
   return Array.from(map.entries())
     .sort(([a], [b]) => {
-      const ia = orderIndex(a);
-      const ib = orderIndex(b);
-      if (ia !== ib) return ia - ib;
-      return a.localeCompare(b, 'ko');
+      if (a === '기타' && b !== '기타') return 1;
+      if (b === '기타' && a !== '기타') return -1;
+      return a.localeCompare(b, 'ko', { numeric: true });
     })
     .map(([classification, items]) => ({ classification, items }));
 }

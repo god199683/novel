@@ -125,7 +125,7 @@ export function CategorySpaceView() {
   const [error, setError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<SortKey>('updated');
+  const [sortBy, setSortBy] = useState<SortKey>('title');
   const [patternKindFilter, setPatternKindFilter] = useState<PatternKindFilter>('all');
   const [patternClassFilter, setPatternClassFilter] = useState<string>('all');
   const [abilityOriginFilter, setAbilityOriginFilter] = useState<AbilityOriginFilter>('all');
@@ -191,7 +191,13 @@ export function CategorySpaceView() {
   );
 
   const entries = useMemo(
-    () => allSpaceEntries.filter((item) => item.category === activeCategoryKey),
+    () =>
+      allSpaceEntries
+        .filter((item) => item.category === activeCategoryKey)
+        .sort((a, b) => {
+          if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
+          return a.title.localeCompare(b.title, 'ko', { numeric: true });
+        }),
     [allSpaceEntries, activeCategoryKey]
   );
 
@@ -200,7 +206,8 @@ export function CategorySpaceView() {
       allSpaceEntries
         .filter((item) => item.category === 'world')
         .map((item) => item.title)
-        .filter(Boolean),
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })),
     [allSpaceEntries]
   );
 
@@ -378,7 +385,7 @@ export function CategorySpaceView() {
 
     return [...list].sort((a, b) => {
       if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-      if (sortBy === 'title') return a.title.localeCompare(b.title, 'ko');
+      if (sortBy === 'title') return a.title.localeCompare(b.title, 'ko', { numeric: true });
       if (sortBy === 'created') {
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       }
@@ -1251,8 +1258,8 @@ export function CategorySpaceView() {
                   onChange={(e) => setSortBy(e.target.value as SortKey)}
                   aria-label="자료 정렬"
                 >
+                  <option value="title">ㄱㄴㄷ순</option>
                   <option value="updated">최근 수정순</option>
-                  <option value="title">이름순</option>
                   <option value="created">최근 생성순</option>
                 </select>
               )}

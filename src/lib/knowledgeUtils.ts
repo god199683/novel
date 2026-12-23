@@ -988,21 +988,15 @@ export function groupKnowledgeEntries(entries: NovelEntry[]): KnowledgeMajorSect
     minorMap.set(meta.minor, list);
   }
 
-  const majorOrder = (m: string) => {
-    const idx = (KNOWLEDGE_MAJOR_PRESETS as readonly string[]).indexOf(m);
-    return idx >= 0 ? idx : 999;
-  };
-
   return Array.from(majorMap.entries())
     .sort(([a], [b]) => {
-      const ia = majorOrder(a);
-      const ib = majorOrder(b);
-      if (ia !== ib) return ia - ib;
-      return a.localeCompare(b, 'ko');
+      if (a === '기타' && b !== '기타') return 1;
+      if (b === '기타' && a !== '기타') return -1;
+      return a.localeCompare(b, 'ko', { numeric: true });
     })
     .map(([major, minorMap]) => {
       const minors: KnowledgeMinorGroup[] = Array.from(minorMap.entries())
-        .sort(([a], [b]) => a.localeCompare(b, 'ko'))
+        .sort(([a], [b]) => a.localeCompare(b, 'ko', { numeric: true }))
         .map(([minor, items]) => ({ minor, items }));
       const count = minors.reduce((sum, g) => sum + g.items.length, 0);
       return { major, count, minors };
