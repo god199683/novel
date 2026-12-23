@@ -2762,6 +2762,121 @@ select {
   word-break: break-word;
 }
 
+/* ==========================================================================
+   Knowledge (지식) Category Special Editor, Reader & Hierarchy List
+   ========================================================================== */
+.knowledge-path-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  background: #f2f8ff;
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+}
+
+.knowledge-path-icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.knowledge-path-major {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.knowledge-path-minor {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.knowledge-path-title {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.knowledge-reader-crumb {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.knowledge-crumb-major {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.knowledge-crumb-minor {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f6fb;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.knowledge-crumb-leaf {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.knowledge-summary-card {
+  margin-top: 18px;
+  padding: 20px 22px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: #f8fbff;
+}
+
+.knowledge-summary-path {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+.knowledge-summary-body {
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.knowledge-minor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 14px;
+  background: #f9fcff;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.spin-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .color-family-group {
   border-bottom: 1px solid #edf5fc;
 }

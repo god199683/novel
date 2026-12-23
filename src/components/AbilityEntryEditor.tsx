@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Check, Sparkles, Wand2, Zap } from 'lucide-react';
 import {
   ABILITY_ORIGIN_LABELS,
@@ -6,6 +6,7 @@ import {
   ABILITY_TRIGGER_LABELS,
   ABILITY_TRIGGER_LIST,
   suggestAbilityEffect,
+  suggestAbilityNamesFromDescription,
   type AbilityMeta,
   type AbilityOrigin,
   type AbilityTrigger,
@@ -40,6 +41,7 @@ export function AbilityEntryEditor({
   );
   const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
   const [description, setDescription] = useState(mode === 'edit' ? initialDescription : '');
+  const [manualTitle, setManualTitle] = useState(mode === 'edit' && Boolean(initialTitle.trim()));
   const [manualDescription, setManualDescription] = useState(
     mode === 'edit' && Boolean(initialDescription.trim())
   );
@@ -54,18 +56,25 @@ export function AbilityEntryEditor({
     );
     setTitle(mode === 'edit' ? initialTitle : '');
     setDescription(mode === 'edit' ? initialDescription : '');
+    setManualTitle(mode === 'edit' && Boolean(initialTitle.trim()));
     setManualDescription(mode === 'edit' && Boolean(initialDescription.trim()));
     setManualTriggers(mode === 'edit');
     setAutoHint(null);
     setLocalError(null);
   }, [mode, initialMeta, initialTitle, initialDescription]);
 
-  const applySuggestion = (rawName: string, force = false) => {
+  const descNameSuggestion = useMemo(
+    () => suggestAbilityNamesFromDescription(description),
+    [description]
+  );
+
+  const applyEffectSuggestion = (rawName: string, force = false) => {
     const suggestion = suggestAbilityEffect(rawName);
     if (!suggestion) {
-      if (!manualDescription || force) {
-        if (force) setAutoHint('이름에서 자동 유추할 키워드를 찾지 못했습니다. 직접 입력해 주세요.');
-        else setAutoHint(null);
+      if (force) {
+        setAutoHint('이름에서 자동 유추할 키워드를 찾지 못했습니다. 직접 입력해 주세요.');
+      } else if (!manualDescription) {
+        setAutoHint(null);
       }
       return;
     }
@@ -79,10 +88,36 @@ export function AbilityEntryEditor({
     }
   };
 
+  const applyNameFromDesc = (rawDesc: string, force = false) => {
+    const result = suggestAbilityNamesFromDescription(rawDesc);
+    if (!result || result.names.length === 0) {
+      if (force) {
+        setAutoHint('설명에서 이름을 생성할 핵심 키워드를 찾지 못했습니다. 직접 입력해 주세요.');
+      }
+      return;
+    }
+
+    if (!manualTitle || force) {
+      setTitle(result.names[0]);
+      setAutoHint(`설명 분석으로 능력 이름 '${result.names[0]}' 자동 생성됨`);
+    }
+    if (!manualTriggers || force) {
+      setTriggers(result.triggers);
+    }
+  };
+
   const handleTitleChange = (value: string) => {
     setTitle(value);
+    setManualTitle(value.trim().length > 0);
     setLocalError(null);
-    applySuggestion(value, false);
+    applyEffectSuggestion(value, false);
+  };
+
+  const handleDescriptionChange = (value: string) => {
+    setDescription(value);
+    setManualDescription(value.trim().length > 0);
+    setLocalError(null);
+    applyNameFromDesc(value, false);
   };
 
   const toggleTrigger = (target: AbilityTrigger) => {
@@ -191,20 +226,55 @@ export function AbilityEntryEditor({
         </div>
       </div>
 
-      {/* 능력 이름 */}
+      {/* 능력 이름 + 설명 기반 이름 추천 */}
       <div className="field">
-        <label htmlFor="ability-title">
-          능력 이름 <span className="req">*</span>
-        </label>
+        <div className="field-label-row">
+          <label htmlFor="ability-title">
+            능력 이름 <span className="req">*</span>
+          </label>
+          {description.trim().length >= 4 && (
+            <button
+              type="button"
+              className="text-link-btn inline-icon-link"
+              onClick={() => {
+                setManualTitle(false);
+                applyNameFromDesc(description, true);
+              }}
+              disabled={saving}
+            >
+              <Wand2 size={12} />
+              설명에서 이름 생성
+            </button>
+          )}
+        </div>
         <input
           id="ability-title"
           type="text"
-          placeholder="예: 시간 정지, 순간이동, 화염 결계, 독 내성, 레질리먼시"
+          placeholder="이름을 입력하거나, 아래 설명을 먼저 쓰면 이름이 자동 생성됩니다"
           value={title}
           onChange={(e) => handleTitleChange(e.target.value)}
           autoFocus
           disabled={saving}
         />
+        {descNameSuggestion && descNameSuggestion.names.length > 0 && (
+          <div className="chip-picker" aria-label="추천 능력 이름">
+            {descNameSuggestion.names.map((candidate) => (
+              <button
+                key={candidate}
+                type="button"
+                className={`mini-chip ${title.trim() === candidate ? 'is-selected' : ''}`}
+                onClick={() => {
+                  setTitle(candidate);
+                  setManualTitle(true);
+                  setAutoHint(`추천 이름 '${candidate}' 적용됨`);
+                }}
+                disabled={saving}
+              >
+                {candidate}
+              </button>
+            ))}
+          </div>
+        )}
         {autoHint && (
           <span className="color-match-hint">
             <Sparkles size={12} className="inline-sparkle" /> {autoHint}
@@ -215,7 +285,7 @@ export function AbilityEntryEditor({
       {/* 능력 설명 */}
       <div className="field">
         <div className="field-label-row">
-          <label htmlFor="ability-desc">설명 (자동 입력 · 자유 수정 가능)</label>
+          <label htmlFor="ability-desc">설명 (이름·설명 양방향 자동 연동)</label>
           {title.trim().length >= 2 && (
             <button
               type="button"
@@ -223,7 +293,7 @@ export function AbilityEntryEditor({
               onClick={() => {
                 setManualDescription(false);
                 setManualTriggers(false);
-                applySuggestion(title, true);
+                applyEffectSuggestion(title, true);
               }}
               disabled={saving}
             >
@@ -235,12 +305,9 @@ export function AbilityEntryEditor({
         <textarea
           id="ability-desc"
           rows={10}
-          placeholder="능력 이름을 입력하면 효과 초안이 자동으로 채워집니다. 자유롭게 수정해 주세요."
+          placeholder="설명을 먼저 적으면 위쪽에 어울리는 능력 이름이 자동 추천됩니다."
           value={description}
-          onChange={(e) => {
-            setDescription(e.target.value);
-            setManualDescription(e.target.value.trim().length > 0);
-          }}
+          onChange={(e) => handleDescriptionChange(e.target.value)}
           disabled={saving}
         />
       </div>

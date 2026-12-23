@@ -68,6 +68,12 @@ import {
   type RelationMeta,
 } from '../lib/relationUtils';
 import {
+  groupKnowledgeEntries,
+  parseKnowledgeContent,
+  serializeKnowledgeContent,
+  type KnowledgeMeta,
+} from '../lib/knowledgeUtils';
+import {
   findCategoryForSpace,
   getAllCategoriesForSpace,
   MATERIAL_CATEGORIES,
@@ -83,6 +89,8 @@ import { AbilityEntryEditor } from './AbilityEntryEditor';
 import { AbilityEntryReader } from './AbilityEntryReader';
 import { RelationEntryEditor } from './RelationEntryEditor';
 import { RelationEntryReader } from './RelationEntryReader';
+import { KnowledgeEntryEditor } from './KnowledgeEntryEditor';
+import { KnowledgeEntryReader } from './KnowledgeEntryReader';
 
 type SortKey = 'updated' | 'title' | 'created';
 type PatternKindFilter = 'all' | PatternKind;
@@ -125,6 +133,7 @@ export function CategorySpaceView() {
     useState<RelationAffinityFilter>('all');
   const [relationBondFilter, setRelationBondFilter] = useState<RelationBondFilter>('all');
   const [relationWorldFilter, setRelationWorldFilter] = useState<string>('all');
+  const [knowledgeMajorFilter, setKnowledgeMajorFilter] = useState<string>('all');
   const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
   const [collapsedFamilies, setCollapsedFamilies] = useState<Record<string, boolean>>({});
   const [collapsedPatternClasses, setCollapsedPatternClasses] = useState<Record<string, boolean>>(
@@ -134,6 +143,9 @@ export function CategorySpaceView() {
     {}
   );
   const [collapsedRelationBonds, setCollapsedRelationBonds] = useState<Record<string, boolean>>({});
+  const [collapsedKnowledgeMajors, setCollapsedKnowledgeMajors] = useState<Record<string, boolean>>(
+    {}
+  );
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<'view' | 'create' | 'edit'>('view');
@@ -168,6 +180,7 @@ export function CategorySpaceView() {
   const isPatternCategory = activeCategoryKey === 'pattern';
   const isRelationCategory = activeCategoryKey === 'relation';
   const isAbilityCategory = activeCategoryKey === 'ability';
+  const isKnowledgeCategory = activeCategoryKey === 'knowledge';
   const isTitleOnlyCategory = activeCategoryKey === 'world';
   const CategoryIcon = getCategoryIcon(activeCategoryKey);
 
@@ -267,6 +280,7 @@ export function CategorySpaceView() {
     setRelationAffinityFilter('all');
     setRelationBondFilter('all');
     setRelationWorldFilter('all');
+    setKnowledgeMajorFilter('all');
     setColorLetterFilter('all');
     setSelectMode(false);
     setBulkSelectedIds([]);
@@ -292,6 +306,16 @@ export function CategorySpaceView() {
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
   }, [isPatternCategory, entries]);
+
+  const availableKnowledgeMajors = useMemo(() => {
+    if (!isKnowledgeCategory) return [];
+    const set = new Set<string>();
+    entries.forEach((entry) => {
+      const parsed = parseKnowledgeContent(entry.content);
+      set.add(parsed.meta?.major ?? '기타');
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
+  }, [isKnowledgeCategory, entries]);
 
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -338,6 +362,13 @@ export function CategorySpaceView() {
         }
       }
 
+      if (isKnowledgeCategory && knowledgeMajorFilter !== 'all') {
+        const parsed = parseKnowledgeContent(item.content);
+        if ((parsed.meta?.major ?? '기타') !== knowledgeMajorFilter) {
+          return false;
+        }
+      }
+
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) || item.content.toLowerCase().includes(q)
@@ -366,6 +397,8 @@ export function CategorySpaceView() {
     relationAffinityFilter,
     relationBondFilter,
     relationWorldFilter,
+    isKnowledgeCategory,
+    knowledgeMajorFilter,
   ]);
 
   const colorSections = useMemo(() => {
@@ -486,6 +519,18 @@ export function CategorySpaceView() {
     }));
   };
 
+  const knowledgeSections = useMemo(() => {
+    if (!isKnowledgeCategory) return [];
+    return groupKnowledgeEntries(filteredEntries);
+  }, [isKnowledgeCategory, filteredEntries]);
+
+  const toggleKnowledgeMajorCollapse = (major: string) => {
+    setCollapsedKnowledgeMajors((prev) => ({
+      ...prev,
+      [major]: !prev[major],
+    }));
+  };
+
   const selectedEntry = useMemo(
     () => entries.find((item) => item.id === selectedId) ?? null,
     [entries, selectedId]
@@ -510,6 +555,11 @@ export function CategorySpaceView() {
     if (!isRelationCategory || !selectedEntry) return null;
     return parseRelationContent(selectedEntry.content);
   }, [isRelationCategory, selectedEntry]);
+
+  const selectedKnowledgeParsed = useMemo(() => {
+    if (!isKnowledgeCategory || !selectedEntry) return null;
+    return parseKnowledgeContent(selectedEntry.content);
+  }, [isKnowledgeCategory, selectedEntry]);
 
   const startCreate = () => {
     setDraftTitle('');
@@ -722,6 +772,44 @@ export function CategorySpaceView() {
         });
         applySavedEntry(updated, false);
         showToast(`「${updated.title}」 관계를 수정했습니다.`);
+      }
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        setNeedsSchemaSetup(true);
+      } else {
+        setError(formatSaveError(err));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveKnowledgeDraft = async (payload: {
+    title: string;
+    meta: KnowledgeMeta;
+    summary: string;
+  }) => {
+    if (!id) return;
+    setSaving(true);
+    setError(null);
+    const serialized = serializeKnowledgeContent(payload.meta, payload.summary);
+    try {
+      if (editorMode === 'create') {
+        const created = await createNovelEntry({
+          space_id: id,
+          category: 'knowledge',
+          title: payload.title,
+          content: serialized,
+        });
+        applySavedEntry(created, true);
+        showToast(`「${created.title}」 지식을 추가했습니다.`);
+      } else if (editorMode === 'edit' && selectedEntry) {
+        const updated = await updateNovelEntry(selectedEntry.id, {
+          title: payload.title,
+          content: serialized,
+        });
+        applySavedEntry(updated, false);
+        showToast(`「${updated.title}」 지식을 수정했습니다.`);
       }
     } catch (err) {
       if (isMissingTableError(err)) {
@@ -1003,6 +1091,30 @@ export function CategorySpaceView() {
                       ))}
                     </select>
                   )}
+                </div>
+              )}
+
+              {isKnowledgeCategory && availableKnowledgeMajors.length > 0 && (
+                <div className="pattern-filter-bar">
+                  <div className="pattern-kind-pills">
+                    <button
+                      type="button"
+                      className={`mini-chip ${knowledgeMajorFilter === 'all' ? 'is-selected' : ''}`}
+                      onClick={() => setKnowledgeMajorFilter('all')}
+                    >
+                      전체
+                    </button>
+                    {availableKnowledgeMajors.map((maj) => (
+                      <button
+                        key={maj}
+                        type="button"
+                        className={`mini-chip ${knowledgeMajorFilter === maj ? 'is-selected' : ''}`}
+                        onClick={() => setKnowledgeMajorFilter(maj)}
+                      >
+                        {maj}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -1609,6 +1721,102 @@ export function CategorySpaceView() {
                   );
                 })}
               </div>
+            ) : isKnowledgeCategory ? (
+              <div className="entry-list color-tree-list">
+                {knowledgeSections.map((section) => {
+                  const isCollapsed = Boolean(collapsedKnowledgeMajors[section.major]);
+                  return (
+                    <div key={section.major} className="color-letter-section">
+                      <button
+                        type="button"
+                        className="color-letter-heading pattern-group-heading"
+                        onClick={() => toggleKnowledgeMajorCollapse(section.major)}
+                      >
+                        <span className="pattern-group-heading-left">
+                          {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          <span className="color-letter-badge">{section.major}</span>
+                        </span>
+                        <span className="color-letter-count">{section.count}개</span>
+                      </button>
+
+                      {!isCollapsed &&
+                        section.minors.map((minorGroup) => (
+                          <div key={`${section.major}-${minorGroup.minor}`} className="color-family-group">
+                            <div className="knowledge-minor-heading">
+                              <span>{minorGroup.minor}</span>
+                              <span className="family-child-count">{minorGroup.items.length}</span>
+                            </div>
+
+                            <div className="color-children-list">
+                              {minorGroup.items.map(({ entry, summary }) => {
+                                const active = editorMode !== 'create' && entry.id === selectedId;
+                                const isBulkChecked = bulkSelectedSet.has(entry.id);
+                                return (
+                                  <div
+                                    key={entry.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    className={`entry-item color-child-item ${
+                                      selectMode
+                                        ? isBulkChecked
+                                          ? 'is-bulk-checked'
+                                          : ''
+                                        : active
+                                          ? 'is-selected'
+                                          : ''
+                                    }`}
+                                    onClick={() =>
+                                      selectMode
+                                        ? toggleBulkItem(entry.id)
+                                        : handleSelectEntry(entry)
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        if (selectMode) {
+                                          toggleBulkItem(entry.id);
+                                        } else {
+                                          handleSelectEntry(entry);
+                                        }
+                                      }
+                                    }}
+                                  >
+                                    <div className="color-tree-row">
+                                      {selectMode ? (
+                                        <span className="bulk-checkbox-icon" aria-hidden="true">
+                                          {isBulkChecked ? (
+                                            <CheckSquare size={15} className="bulk-check-active" />
+                                          ) : (
+                                            <Square size={15} />
+                                          )}
+                                        </span>
+                                      ) : (
+                                        <span className="tree-branch-mark" aria-hidden="true">
+                                          └
+                                        </span>
+                                      )}
+                                      <div className="color-tree-text">
+                                        <span className="entry-item-title">
+                                          {entry.is_pinned && (
+                                            <Pin size={12} className="pin-inline" />
+                                          )}
+                                          {entry.title}
+                                        </span>
+                                        {summary.trim() && (
+                                          <span className="color-tree-sub">{summary.trim()}</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <div className="entry-list">
                 {filteredEntries.map((entry) => {
@@ -1754,6 +1962,21 @@ export function CategorySpaceView() {
                   }}
                   onSave={handleSaveRelationDraft}
                 />
+              ) : isKnowledgeCategory ? (
+                <KnowledgeEntryEditor
+                  mode={editorMode}
+                  initialMeta={editorMode === 'edit' ? selectedKnowledgeParsed?.meta ?? null : null}
+                  initialTitle={editorMode === 'edit' ? selectedEntry?.title ?? '' : ''}
+                  initialSummary={
+                    editorMode === 'edit' ? selectedKnowledgeParsed?.summary ?? '' : ''
+                  }
+                  saving={saving}
+                  onCancel={() => {
+                    setEditorMode('view');
+                    setError(null);
+                  }}
+                  onSave={handleSaveKnowledgeDraft}
+                />
               ) : (
                 <form className="entry-editor" onSubmit={handleSaveStandardDraft}>
                   <div className="entry-editor-head">
@@ -1864,6 +2087,16 @@ export function CategorySpaceView() {
                 <RelationEntryReader
                   entry={selectedEntry}
                   meta={selectedRelationMeta}
+                  formattedDate={formatDate(selectedEntry.updated_at)}
+                  onTogglePin={handleTogglePin}
+                  onEdit={startEdit}
+                  onDelete={setDeletingEntry}
+                />
+              ) : isKnowledgeCategory && selectedKnowledgeParsed ? (
+                <KnowledgeEntryReader
+                  entry={selectedEntry}
+                  meta={selectedKnowledgeParsed.meta ?? { major: '기타', minor: '일반' }}
+                  summary={selectedKnowledgeParsed.summary}
                   formattedDate={formatDate(selectedEntry.updated_at)}
                   onTogglePin={handleTogglePin}
                   onEdit={startEdit}

@@ -708,3 +708,238 @@ export function suggestAbilityEffect(rawTitle: string): AbilitySuggestion | null
 
   return null;
 }
+
+// ============================================================================
+// 설명 -> 능력 이름 자동 생성/추천 (API 없는 로컬 키워드 분석)
+// ============================================================================
+
+export interface AbilityNameSuggestionResult {
+  names: string[];
+  triggers: AbilityTrigger[];
+}
+
+const DESC_CONCEPT_RULES: {
+  matchAll: RegExp[];
+  names: string[];
+  triggers: AbilityTrigger[];
+}[] = [
+  {
+    matchAll: [/시간/, /(정지|멈추|멈춤|묶)/],
+    names: ['시간 정지', '절대 정지', '시공 정지'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/시간/, /(되돌|역행|과거|회귀)/],
+    names: ['시간 역행', '인과 회귀', '시공 역류'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(미래|앞으로|다음\s*수|예견|예지)/],
+    names: ['미래시', '절대 예지', '인과 예견'],
+    triggers: ['active', 'passive'],
+  },
+  {
+    matchAll: [/(사고|마음|기억|진심|의식)/, /(읽|열람|꿰뚫|들여다)/],
+    names: ['독심술', '심층 독심', '레질리먼시', '정신 열람'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(감정|사고|정신|마음)/, /(차단|봉쇄|방어|닫|막)/],
+    names: ['오클러먼시', '절대 정신 방어', '심상 봉쇄'],
+    triggers: ['passive', 'active'],
+  },
+  {
+    matchAll: [/(정신|의지|자아|마음)/, /(지배|조종|세뇌|복종|명령)/],
+    names: ['정신 지배', '절대 세뇌', '의식 장악'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/기억/, /(삭제|지우|조작|수정|이식|봉인)/],
+    names: ['기억 조작', '기억 개변', '망각의 각인'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(좌표|공간|거리)/, /(도약|이동|전이|뛰어넘)/],
+    names: ['순간이동', '공간 도약', '차원 전이'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(공간|차원)/, /(가르|절단|양단|베)/],
+    names: ['공간 절단', '차원 참격', '공간 양단'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(아공간|보관|수납|꺼내|주머니)/],
+    names: ['공간 수납', '무한 아공간', '차원 창고'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(접촉\s*없이|의식만으로|정신력만으로)/, /(들어|조종|움직|밀|분해|압축)/],
+    names: ['염력', '극의 염동력', '만물 염동'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(투명|시야에서|존재감|기척)/, /(감추|지우|숨|은폐|들키지)/],
+    names: ['완전 투명화', '절대 은신', '기척 소거'],
+    triggers: ['active', 'passive'],
+  },
+  {
+    matchAll: [/(상처|치명상|절단|손상)/, /(자동|끊임없이|즉시|스스로)/, /(회복|복구|되돌)/],
+    names: ['초재생', '불멸 재생', '완전 자가재생'],
+    triggers: ['passive'],
+  },
+  {
+    matchAll: [/(상처|치명상|피로|질병|손상)/, /(회복|치유|복원|치료)/],
+    names: ['완전 치유', '성광 치유', '절대 회복'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(죽음|사망|목숨|영혼)/, /(되살|부활|소생)/],
+    names: ['절대 부활', '생명 소생', '사망 역전'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/독/, /(무효|면역|중화|해독|막)/],
+    names: ['독 면역', '만독불침', '절대 해독'],
+    triggers: ['passive'],
+  },
+  {
+    matchAll: [/(동물|짐승|생물|외형)/, /(변신|변환|바꾸)/],
+    names: ['완전 변신', '애니마구스', '형태 변이'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(그림자|어둠)/, /(이동|통로|숨어|넘나)/],
+    names: ['그림자 이동', '암영 도약', '그림자 지배'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(분신|동일한\s*모습|복제)/],
+    names: ['실체 분신', '다중 분신술', '환영 분신'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(환영|오감|착각|신기루)/],
+    names: ['절대 환영', '현실 환술', '오감 지배'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(중력|무중력|인력|척력)/],
+    names: ['중력 지배', '중력 조작', '절대 인력'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(언어|말|문자)/, /(이해|구사|번역|통역)/],
+    names: ['만국어 이해', '언어 초월', '만물 통역'],
+    triggers: ['passive'],
+  },
+  {
+    matchAll: [/(영창|주문)/, /(생략|없이|의지만으로)/],
+    names: ['무영창', '절대 무영창', '의지 발현'],
+    triggers: ['passive'],
+  },
+  {
+    matchAll: [/(반사|되돌|튕겨)/],
+    names: ['절대 반사', '완전 카운터', '인과 반사'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(흡수|포식|빨아들)/],
+    names: ['만물 흡수', '마력 포식', '절대 드레인'],
+    triggers: ['active', 'passive'],
+  },
+  {
+    matchAll: [/(방어막|결계|방벽|보호막|차단)/],
+    names: ['절대 결계', '난공불락 방벽', '완전 보호막'],
+    triggers: ['active'],
+  },
+  {
+    matchAll: [/(소환|강림|불러내)/],
+    names: ['차원의 소환', '정령 강림', '군단 소환'],
+    triggers: ['active'],
+  },
+];
+
+export function suggestAbilityNamesFromDescription(
+  rawDesc: string
+): AbilityNameSuggestionResult | null {
+  const desc = rawDesc.trim();
+  if (desc.length < 4) return null;
+
+  const matchedNames: string[] = [];
+  let suggestedTriggers: AbilityTrigger[] | null = null;
+
+  // 1) 구체적인 개념 규칙 매칭
+  for (const rule of DESC_CONCEPT_RULES) {
+    if (rule.matchAll.every((rx) => rx.test(desc))) {
+      for (const n of rule.names) {
+        if (!matchedNames.includes(n)) matchedNames.push(n);
+      }
+      if (!suggestedTriggers) suggestedTriggers = rule.triggers;
+    }
+  }
+
+  // 2) 속성 + 작용 키워드 조합 생성
+  const normalized = normalizeAbilityName(desc);
+  let matchedElement: { label: string; short: string; kw: string } | null = null;
+  for (const el of ELEMENT_PATTERNS) {
+    for (const kw of el.keywords) {
+      if (kw.length === 1) continue;
+      if (normalized.includes(kw)) {
+        if (!matchedElement || kw.length > matchedElement.kw.length) {
+          matchedElement = {
+            label: el.label,
+            short: el.label.split('·')[0],
+            kw,
+          };
+        }
+      }
+    }
+  }
+
+  let matchedAction: { pattern: (typeof ACTION_PATTERNS)[number]; kw: string } | null = null;
+  for (const act of ACTION_PATTERNS) {
+    for (const kw of act.keywords) {
+      if (normalized.includes(kw)) {
+        if (!matchedAction || kw.length > matchedAction.kw.length) {
+          matchedAction = { pattern: act, kw };
+        }
+      }
+    }
+  }
+
+  if (matchedElement && matchedAction) {
+    const combo = [
+      `${matchedElement.short} ${matchedAction.kw}`,
+      `절대 ${matchedElement.short} ${matchedAction.kw}`,
+      `${matchedElement.short} 지배`,
+    ];
+    for (const n of combo) {
+      if (!matchedNames.includes(n)) matchedNames.push(n);
+    }
+    if (!suggestedTriggers) suggestedTriggers = matchedAction.pattern.triggers;
+  } else if (matchedElement && matchedNames.length < 3) {
+    const fallback = [
+      `${matchedElement.short} 지배`,
+      `${matchedElement.short} 조작`,
+      `극의·${matchedElement.short}`,
+    ];
+    for (const n of fallback) {
+      if (!matchedNames.includes(n)) matchedNames.push(n);
+    }
+    if (!suggestedTriggers) suggestedTriggers = ['active'];
+  } else if (matchedAction && matchedNames.length < 3) {
+    const fallback = [`절대 ${matchedAction.kw}`, `극의 ${matchedAction.kw}`];
+    for (const n of fallback) {
+      if (!matchedNames.includes(n)) matchedNames.push(n);
+    }
+    if (!suggestedTriggers) suggestedTriggers = matchedAction.pattern.triggers;
+  }
+
+  if (matchedNames.length === 0) return null;
+
+  return {
+    names: matchedNames.slice(0, 4),
+    triggers: suggestedTriggers ?? ['active'],
+  };
+}
