@@ -203,6 +203,140 @@ const KNOWLEDGE_PRESETS: KnowledgePreset[] = [
     summary:
       '약효나 마력을 지닌 식물의 생태, 채집법, 독성과 조합 효능을 연구해 치료약과 포션 제조에 활용하는 학문이다.',
   },
+  // ================= 헤어스타일 사전 =================
+  {
+    keywords: ['똥머리', '당고머리', '만두머리', '번헤어', '번스타일', '올림머리'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '머리카락을 하나로 모아 정수리나 뒤통수 부근에서 둥글게 말아 올려 고정하는 업스타일 헤어스타일이다. 목선과 얼굴 윤곽이 시원하게 드러나며 발랄하거나 단정한 인상을 준다.',
+  },
+  {
+    keywords: ['포니테일', '말총머리', '하이포니테일', '로우포니테일'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '머리카락을 뒤통수 한곳으로 모아 묶어 말꼬리처럼 길게 늘어뜨리는 대표적인 묶음 헤어스타일이다. 묶는 높이에 따라 하이 포니테일은 활동적이고, 로우 포니테일은 차분하고 우아한 분위기를 낸다.',
+  },
+  {
+    keywords: ['트윈테일', '양갈래', '양갈래머리'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '머리카락을 좌우 두 갈래로 나누어 대칭으로 묶어 늘어뜨리는 헤어스타일이다. 묶는 위치와 길이에 따라 발랄하고 귀여운 인상부터 개성 있는 분위기까지 다양하게 연출한다.',
+  },
+  {
+    keywords: ['반묶음', '하프업'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '관자놀이나 귀 위쪽의 윗머리만 뒤로 모아 묶고 아랫머리는 자연스럽게 풀어 내리는 헤어스타일이다. 단정함과 여성스럽고 부드러운 인상을 동시에 살릴 수 있다.',
+  },
+  {
+    keywords: ['단발', '단발머리', '보브컷'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '턱선에서 어깨 위 길이로 깔끔하게 잘라낸 짧은 헤어스타일이다. 끝선 처리와 층(레이어)에 따라 세련되거나 발랄한 다양한 분위기를 표현할 수 있다.',
+  },
+  {
+    keywords: ['태슬컷'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '칼단발처럼 모발 끝선을 일자로 가볍고 직선적으로 떨어지게 연출해 시크하고 도시적인 느낌을 강조한 단발 헤어스타일이다.',
+  },
+  {
+    keywords: ['허쉬컷'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '모발의 숱을 가볍게 치고 높은 층을 넣어 끝이 날렵하고 자유롭게 뻗치도록 연출하는 중성적이고 트렌디한 헤어스타일이다.',
+  },
+  {
+    keywords: ['히메컷'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '긴 생머리를 기본으로 얼굴 양옆의 옆머리만 턱선이나 볼 길이로 일자로 짧게 자른 헤어스타일이다. 고전적이면서도 신비롭고 개성 있는 인상을 준다.',
+  },
+  {
+    keywords: ['울프컷', '샤기컷'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '윗머리에는 풍성한 볼륨과 층을 주고 뒷머리는 목선을 덮도록 길고 가볍게 뻗치게 자른 헤어스타일이다. 야성적이고 자유분방한 매력을 강조한다.',
+  },
+  {
+    keywords: ['레이어드컷'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '머리카락의 길이에 단계적으로 층을 내어 가벼운 움직임과 자연스러운 볼륨감을 살린 헤어스타일이다.',
+  },
+  {
+    keywords: ['투블럭', '투블럭컷'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '옆머리와 뒷머리 아랫부분은 짧게 밀거나 자르고 윗머리는 길게 남겨 두 구역으로 나눈 현대적인 남성·중성 헤어스타일이다.',
+  },
+  {
+    keywords: ['포마드', '리젠트컷', '슬릭백'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '앞머리와 윗머리를 뒤나 옆으로 깔끔하게 넘겨 정발제로 고정하는 클래식한 헤어스타일이다. 단정하고 신사적이며 카리스마 있는 인상을 준다.',
+  },
+  {
+    keywords: ['가르마펌', '애즈펌'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '이마가 자연스럽게 드러나도록 앞머리에 가르마를 타고 부드러운 웨이브 볼륨을 넣은 헤어스타일이다. 부드럽고 세련된 분위기를 연출한다.',
+  },
+  {
+    keywords: ['시스루뱅', '풀뱅', '처피뱅'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '이마를 덮는 앞머리의 숱과 길이에 따라 인상을 바꾸는 앞머리 스타일이다. 시스루뱅은 가볍고 청순하게, 풀뱅은 또렷하게, 처피뱅은 눈썹 위로 짧게 잘라 개성 있게 연출한다.',
+  },
+  {
+    keywords: ['땋은머리', '벼머리', '프렌치브레이드', '피쉬테일', '브레이드'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '머리카락을 여러 가닥으로 나누어 교차시키며 촘촘히 엮어 내리는 헤어스타일이다. 활동성과 장식성이 뛰어나 고전·판타지·일상 복식 모두에 폭넓게 어울린다.',
+  },
+  {
+    keywords: ['드레드락', '콘로우'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '머리카락을 두피에 밀착해 가늘게 땋거나 여러 가닥으로 단단히 뭉쳐 엮는 독창적인 헤어스타일이다. 강렬한 개성과 자유로운 문화적 색채를 드러낸다.',
+  },
+  {
+    keywords: ['히피펌', '물결펌', 'c컬펌', 's컬펌', '곱슬머리'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '모발에 컬과 웨이브를 넣어 풍성한 질감과 생동감을 살린 헤어스타일이다. 컬의 굵기와 강도에 따라 자유분방하거나 로맨틱하고 부드러운 분위기를 연출한다.',
+  },
+  {
+    keywords: ['생머리', '스트레이트헤어'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '컬이나 웨이브 없이 곧고 매끄럽게 떨어지는 직모 헤어스타일이다. 깔끔하고 청초하거나 차가운 인상을 강조한다.',
+  },
+  {
+    keywords: ['삭발', '스킨헤드', '크롭컷', '모히칸', '아이비리그컷'],
+    major: '생활·복식',
+    minor: '헤어·미용',
+    summary:
+      '머리카락을 아주 짧게 자르거나 밀어 두상과 이목구비를 강렬하게 드러내는 초단발 헤어스타일이다.',
+  },
 ];
 
 interface TaxonomyRule {
@@ -427,6 +561,16 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
     keywords: [
       '의학', '해부학', '약리학', '생리학', '병리학', '치료법', '수술', '백신', '항생제',
       '약물', '진단', '예방접종', '의료', '임상', '한의학', '면역학',
+    ],
+  },
+  {
+    major: '생활·복식',
+    minor: '헤어·미용',
+    keywords: [
+      '머리 모양', '헤어스타일', '머리카락', '미용', '이발', '파마', '염색', '탈색',
+      '화장', '메이크업', '향수', '네일', '스킨케어', '포니테일', '말총머리', '트윈테일',
+      '양갈래', '올림머리', '똥머리', '단발머리', '장발', '앞머리', '가르마', '땋은 머리',
+      '브레이드', '커트', '상투', '가체',
     ],
   },
   {
@@ -1000,10 +1144,22 @@ export async function lookupKnowledgeInfo(rawTitle: string): Promise<KnowledgeLo
     const pagesMap = await fetchWikiBatchPages(filteredHits.map((h) => h.title));
     const ranked: { candidate: KnowledgeCandidate; score: number }[] = [];
 
+    const normalizedQuery = normalizeTitle(title);
     for (let i = 0; i < filteredHits.length; i++) {
       const hit = filteredHits[i];
       const page = pagesMap.get(normalizeTitle(hit.title));
       if (!page || !page.extract || page.isDisambiguation) continue;
+
+      // 검색어와 무관한 엉뚱한 문서(예: 낱글자만 우연히 일치)가 자동 입력되지 않도록 연관성 검증
+      const normPageTitle = normalizeTitle(page.title);
+      const normExtract = normalizeTitle(page.extract);
+      if (
+        normalizedQuery.length >= 2 &&
+        !normPageTitle.includes(normalizedQuery) &&
+        !normExtract.includes(normalizedQuery)
+      ) {
+        continue;
+      }
 
       const concise = trimToConciseSummary(page.extract);
       const taxonomy = classifyKnowledgeTaxonomy(
