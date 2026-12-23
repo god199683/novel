@@ -1,52 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  ArrowLeft,
-  BookMarked,
-  Compass,
-  FileText,
-  FolderKanban,
-  Pencil,
-  Star,
-  Trash2,
-  Users,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookMarked, Pencil, Star, Trash2 } from 'lucide-react';
 import {
   deleteNovelSpace,
   fetchNovelSpaceById,
   fetchNovelSpaces,
   updateNovelSpace,
 } from '../lib/novelSpaces';
-import { STATUS_META, type NovelSpace, type NovelSpaceInput } from '../types/novel';
+import { fetchCategoryCounts } from '../lib/novelEntries';
+import {
+  MATERIAL_CATEGORIES,
+  type MaterialCategoryKey,
+  type NovelSpace,
+  type NovelSpaceInput,
+} from '../types/novel';
+import { CATEGORY_ICON_MAP } from './categoryIcons';
 import { SpaceModal } from './SpaceModal';
 import { DeleteModal } from './DeleteModal';
-
-const MATERIAL_SECTIONS = [
-  {
-    key: 'world',
-    title: '세계관 · 배경',
-    desc: '지명, 역사, 마법/기술 체계, 국가와 조직 설정을 정리하는 공간',
-    icon: Compass,
-  },
-  {
-    key: 'characters',
-    title: '등장인물',
-    desc: '인물 프로필, 성격, 말투, 관계도와 성장 변화를 모아두는 공간',
-    icon: Users,
-  },
-  {
-    key: 'plot',
-    title: '플롯 · 회차 구성',
-    desc: '기승전결, 챕터별 개요, 복선과 사건 타임라인을 정리하는 공간',
-    icon: FolderKanban,
-  },
-  {
-    key: 'notes',
-    title: '설정 · 자유 자료함',
-    desc: '참고 링크, 대사 아이디어, 장면 스케치와 자료 메모를 저장하는 공간',
-    icon: FileText,
-  },
-];
 
 export function NovelSpaceView() {
   const { id } = useParams<{ id: string }>();
@@ -54,6 +24,9 @@ export function NovelSpaceView() {
 
   const [space, setSpace] = useState<NovelSpace | null>(null);
   const [allSpaces, setAllSpaces] = useState<NovelSpace[]>([]);
+  const [categoryCounts, setCategoryCounts] = useState<Partial<Record<MaterialCategoryKey, number>>>(
+    {}
+  );
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -70,6 +43,13 @@ export function NovelSpaceView() {
         setNotFound(true);
       } else {
         setSpace(current);
+        try {
+          const counts = await fetchCategoryCounts(current.id);
+          setCategoryCounts(counts);
+        } catch {
+          // novel_entries 테이블 미생성 시에도 공간 화면은 정상 표시
+          setCategoryCounts({});
+        }
       }
     } catch {
       setNotFound(true);
@@ -125,8 +105,6 @@ export function NovelSpaceView() {
       </div>
     );
   }
-
-  const statusMeta = STATUS_META[space.status];
 
   return (
     <div className="app-shell">
@@ -186,35 +164,9 @@ export function NovelSpaceView() {
 
       <main className="main-container">
         <section className="space-hero">
-          <span
-            className="space-hero-bar"
-            style={{ backgroundColor: space.cover_color || '#3D5A80' }}
-            aria-hidden="true"
-          />
           <div className="space-hero-content">
-            <div className="space-badges">
-              <span
-                className="status-badge"
-                style={{ backgroundColor: statusMeta.bg, color: statusMeta.text }}
-              >
-                <span className="status-dot" style={{ backgroundColor: statusMeta.dot }} />
-                {statusMeta.label}
-              </span>
-              {space.genre && <span className="genre-chip">{space.genre}</span>}
-            </div>
+            <span className="space-hero-label">소설 자료 공간</span>
             <h1 className="space-hero-title">{space.title}</h1>
-            <p className="space-hero-desc">
-              {space.description || '우측 상단 [편집] 버튼으로 작품의 한 줄 소개를 추가해 보세요.'}
-            </p>
-            {space.tags.length > 0 && (
-              <div className="space-tags">
-                {space.tags.map((tag) => (
-                  <span key={tag} className="tag-pill">
-                    #{tag}
-                  </span>
-                ))}
-              </div>
-            )}
           </div>
         </section>
 
@@ -223,29 +175,38 @@ export function NovelSpaceView() {
             <div>
               <h2>
                 <BookMarked size={18} />
-                자료 공간 구성
+                자료 공간 ({MATERIAL_CATEGORIES.length})
               </h2>
-              <p>
-                홈과 공간 이동의 뼈대가 준비되었습니다. 다음 단계에서 아래 자료함의 글 작성·정리
-                기능을 추가할 수 있습니다.
-              </p>
+              <p>원하는 자료 카테고리를 클릭해 바로 들어가 정리하세요.</p>
             </div>
           </div>
 
           <div className="section-cards-grid">
-            {MATERIAL_SECTIONS.map(({ key, title, desc, icon: Icon }) => (
-              <div key={key} className="section-preview-card">
-                <div
-                  className="section-preview-icon"
-                  style={{ color: space.cover_color || '#3D5A80' }}
+            {MATERIAL_CATEGORIES.map(({ key, title, desc }) => {
+              const Icon = CATEGORY_ICON_MAP[key];
+              const count = categoryCounts[key] ?? 0;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="section-preview-card is-clickable"
+                  onClick={() => navigate(`/space/${space.id}/${key}`)}
                 >
-                  <Icon size={20} strokeWidth={1.8} />
-                </div>
-                <h3>{title}</h3>
-                <p>{desc}</p>
-                <span className="coming-badge">자료함 준비 중</span>
-              </div>
-            ))}
+                  <div className="section-card-top">
+                    <div className="section-preview-icon">
+                      <Icon size={20} strokeWidth={1.8} />
+                    </div>
+                    <span className="section-count-badge">{count}개</span>
+                  </div>
+                  <h3>{title}</h3>
+                  <p>{desc}</p>
+                  <div className="section-card-footer">
+                    <span>들어가기</span>
+                    <ArrowRight size={14} />
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
       </main>

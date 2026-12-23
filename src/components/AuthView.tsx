@@ -87,25 +87,16 @@ export function AuthView() {
 
           <div className="auth-preview-shelf">
             <div className="shelf-mini-card">
-              <span className="shelf-spine" style={{ backgroundColor: '#3D5A80' }} />
-              <div>
-                <div className="shelf-mini-title">겨울 성채의 연대기</div>
-                <div className="shelf-mini-meta">판타지 · 집필 중</div>
-              </div>
+              <BookOpen size={16} />
+              <div className="shelf-mini-title">겨울 성채의 연대기</div>
             </div>
             <div className="shelf-mini-card">
-              <span className="shelf-spine" style={{ backgroundColor: '#2F6F5E' }} />
-              <div>
-                <div className="shelf-mini-title">오후 네 시의 식물원</div>
-                <div className="shelf-mini-meta">현대 · 구상 중</div>
-              </div>
+              <BookOpen size={16} />
+              <div className="shelf-mini-title">오후 네 시의 식물원</div>
             </div>
             <div className="shelf-mini-card">
-              <span className="shelf-spine" style={{ backgroundColor: '#B45B3E' }} />
-              <div>
-                <div className="shelf-mini-title">붉은 항구의 기록자</div>
-                <div className="shelf-mini-meta">미스터리 · 완결</div>
-              </div>
+              <BookOpen size={16} />
+              <div className="shelf-mini-title">붉은 항구의 기록자</div>
             </div>
           </div>
         </aside>

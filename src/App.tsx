@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { AuthView } from './components/AuthView';
 import { HomeView } from './components/HomeView';
 import { NovelSpaceView } from './components/NovelSpaceView';
+import { CategorySpaceView } from './components/CategorySpaceView';
 import { isSupabaseConfigured } from './lib/supabase';
 
 function AppRoutes() {
@@ -28,6 +29,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<HomeView />} />
       <Route path="/space/:id" element={<NovelSpaceView />} />
+      <Route path="/space/:id/:category" element={<CategorySpaceView />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

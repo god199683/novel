@@ -22,11 +22,11 @@ import {
   isMissingTableError,
   updateNovelSpace,
 } from '../lib/novelSpaces';
-import { STATUS_META, type NovelSpace, type NovelSpaceInput, type NovelStatus } from '../types/novel';
+import type { NovelSpace, NovelSpaceInput } from '../types/novel';
 import { SpaceModal } from './SpaceModal';
 import { DeleteModal } from './DeleteModal';
 
-type FilterTab = 'all' | 'favorite' | NovelStatus;
+type FilterTab = 'all' | 'favorite';
 type SortKey = 'updated' | 'title' | 'created';
 type ViewMode = 'grid' | 'list';
 
@@ -57,7 +57,6 @@ export function HomeView() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
-  const [genreFilter, setGenreFilter] = useState('all');
   const [sortBy, setSortBy] = useState<SortKey>('updated');
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     const saved = localStorage.getItem('novel_archive_view_mode');
@@ -100,7 +99,6 @@ export function HomeView() {
     loadSpaces();
   }, [loadSpaces]);
 
-  // '/' 키로 검색창 즉시 포커스 (이동·정리 편의성)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -123,47 +121,21 @@ export function HomeView() {
     localStorage.setItem('novel_archive_view_mode', mode);
   };
 
-  const availableGenres = useMemo(() => {
-    const set = new Set<string>();
-    spaces.forEach((s) => {
-      if (s.genre.trim()) set.add(s.genre.trim());
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
-  }, [spaces]);
-
-  const tabCounts = useMemo(() => {
-    const counts: Record<FilterTab, number> = {
-      all: spaces.length,
-      favorite: 0,
-      writing: 0,
-      planning: 0,
-      completed: 0,
-      archived: 0,
-    };
-    spaces.forEach((s) => {
-      if (s.is_favorite) counts.favorite += 1;
-      counts[s.status] += 1;
-    });
-    return counts;
-  }, [spaces]);
+  const favoriteCount = useMemo(
+    () => spaces.filter((s) => s.is_favorite).length,
+    [spaces]
+  );
 
   const filteredSpaces = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
     const list = spaces.filter((s) => {
       if (activeTab === 'favorite' && !s.is_favorite) return false;
-      if (activeTab !== 'all' && activeTab !== 'favorite' && s.status !== activeTab) return false;
-      if (genreFilter !== 'all' && s.genre !== genreFilter) return false;
-
-      if (q) {
-        const haystack = [s.title, s.description, s.genre, ...s.tags].join(' ').toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
+      if (q && !s.title.toLowerCase().includes(q)) return false;
       return true;
     });
 
     return [...list].sort((a, b) => {
-      // 즐겨찾기는 항상 상단 우선 정렬
       if (a.is_favorite !== b.is_favorite) {
         return a.is_favorite ? -1 : 1;
       }
@@ -175,7 +147,7 @@ export function HomeView() {
       }
       return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
     });
-  }, [spaces, activeTab, genreFilter, searchQuery, sortBy]);
+  }, [spaces, activeTab, searchQuery, sortBy]);
 
   const handleOpenCreate = () => {
     setEditingSpace(null);
@@ -191,7 +163,7 @@ export function HomeView() {
     if (editingSpace) {
       const updated = await updateNovelSpace(editingSpace.id, input);
       setSpaces((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-      showToast(`「${updated.title}」 공간을 수정했습니다.`);
+      showToast(`「${updated.title}」 이름을 수정했습니다.`);
     } else {
       const created = await createNovelSpace(input);
       setSpaces((prev) => [created, ...prev]);
@@ -224,10 +196,9 @@ export function HomeView() {
   const resetFilters = () => {
     setSearchQuery('');
     setActiveTab('all');
-    setGenreFilter('all');
   };
 
-  const hasActiveFilters = searchQuery.trim() !== '' || activeTab !== 'all' || genreFilter !== 'all';
+  const hasActiveFilters = searchQuery.trim() !== '' || activeTab !== 'all';
 
   return (
     <div className="app-shell">
@@ -248,7 +219,7 @@ export function HomeView() {
             <input
               ref={searchInputRef}
               type="text"
-              placeholder="제목, 장르, 태그, 메모 검색... (/)"
+              placeholder="소설 제목 검색... (/)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="소설 공간 검색"
@@ -298,15 +269,11 @@ export function HomeView() {
           <div className="summary-pills">
             <div className="summary-pill">
               <span className="summary-label">전체 공간</span>
-              <strong>{tabCounts.all}</strong>
-            </div>
-            <div className="summary-pill">
-              <span className="summary-label">집필 중</span>
-              <strong>{tabCounts.writing}</strong>
+              <strong>{spaces.length}</strong>
             </div>
             <div className="summary-pill">
               <span className="summary-label">즐겨찾기</span>
-              <strong>{tabCounts.favorite}</strong>
+              <strong>{favoriteCount}</strong>
             </div>
           </div>
         </section>
@@ -337,48 +304,30 @@ export function HomeView() {
         {/* 정리 & 필터 툴바 */}
         <section className="toolbar" aria-label="소설 필터 및 정렬">
           <div className="filter-tabs" role="tablist">
-            {(
-              [
-                ['all', '전체'],
-                ['favorite', '즐겨찾기'],
-                ['writing', '집필 중'],
-                ['planning', '구상 중'],
-                ['completed', '완결'],
-                ['archived', '보관'],
-              ] as [FilterTab, string][]
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === key}
-                className={`filter-tab ${activeTab === key ? 'is-active' : ''}`}
-                onClick={() => setActiveTab(key)}
-              >
-                {key === 'favorite' && <Star size={13} />}
-                <span>{label}</span>
-                <span className="filter-count">{tabCounts[key]}</span>
-              </button>
-            ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'all'}
+              className={`filter-tab ${activeTab === 'all' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('all')}
+            >
+              <span>전체</span>
+              <span className="filter-count">{spaces.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'favorite'}
+              className={`filter-tab ${activeTab === 'favorite' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('favorite')}
+            >
+              <Star size={13} />
+              <span>즐겨찾기</span>
+              <span className="filter-count">{favoriteCount}</span>
+            </button>
           </div>
 
           <div className="toolbar-right">
-            {availableGenres.length > 0 && (
-              <select
-                className="select-input"
-                value={genreFilter}
-                onChange={(e) => setGenreFilter(e.target.value)}
-                aria-label="장르 필터"
-              >
-                <option value="all">모든 장르</option>
-                {availableGenres.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
-            )}
-
             <select
               className="select-input"
               value={sortBy}
@@ -450,110 +399,71 @@ export function HomeView() {
           </div>
         ) : (
           <div className={viewMode === 'grid' ? 'spaces-grid' : 'spaces-list'}>
-            {filteredSpaces.map((space) => {
-              const statusMeta = STATUS_META[space.status];
-              return (
-                <article
-                  key={space.id}
-                  className={`space-card ${viewMode === 'list' ? 'is-list' : ''}`}
-                  onClick={() => navigate(`/space/${space.id}`)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      navigate(`/space/${space.id}`);
-                    }
-                  }}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={`${space.title} 공간으로 들어가기`}
-                >
-                  <span
-                    className="space-spine"
-                    style={{ backgroundColor: space.cover_color || '#3D5A80' }}
-                    aria-hidden="true"
-                  />
-
-                  <div className="space-body">
-                    <div className="space-top">
-                      <div className="space-badges">
-                        <span
-                          className="status-badge"
-                          style={{ backgroundColor: statusMeta.bg, color: statusMeta.text }}
-                        >
-                          <span
-                            className="status-dot"
-                            style={{ backgroundColor: statusMeta.dot }}
-                          />
-                          {statusMeta.label}
-                        </span>
-                        {space.genre && <span className="genre-chip">{space.genre}</span>}
-                      </div>
-
-                      <div className="space-quick-actions" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          className={`card-icon-btn ${space.is_favorite ? 'is-starred' : ''}`}
-                          onClick={() => handleToggleFavorite(space)}
-                          title={space.is_favorite ? '즐겨찾기 해제' : '즐겨찾기'}
-                          aria-label={space.is_favorite ? '즐겨찾기 해제' : '즐겨찾기'}
-                        >
-                          <Star
-                            size={15}
-                            fill={space.is_favorite ? 'currentColor' : 'none'}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          className="card-icon-btn"
-                          onClick={() => handleOpenEdit(space)}
-                          title="공간 편집"
-                          aria-label="공간 편집"
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className="card-icon-btn is-danger"
-                          onClick={() => setDeletingSpace(space)}
-                          title="공간 삭제"
-                          aria-label="공간 삭제"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
+            {filteredSpaces.map((space) => (
+              <article
+                key={space.id}
+                className={`space-card ${viewMode === 'list' ? 'is-list' : ''}`}
+                onClick={() => navigate(`/space/${space.id}`)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate(`/space/${space.id}`);
+                  }
+                }}
+                tabIndex={0}
+                role="button"
+                aria-label={`${space.title} 공간으로 들어가기`}
+              >
+                <div className="space-body">
+                  <div className="space-top">
+                    <div className="space-card-icon" aria-hidden="true">
+                      <BookOpen size={17} strokeWidth={1.8} />
                     </div>
 
-                    <h2 className="space-title">{space.title}</h2>
-
-                    <p className={`space-desc ${space.description ? '' : 'is-placeholder'}`}>
-                      {space.description || '작품 소개나 간단한 메모가 아직 없습니다.'}
-                    </p>
-
-                    {space.tags.length > 0 && (
-                      <div className="space-tags">
-                        {space.tags.slice(0, 4).map((tag) => (
-                          <span key={tag} className="tag-pill">
-                            #{tag}
-                          </span>
-                        ))}
-                        {space.tags.length > 4 && (
-                          <span className="tag-pill">+{space.tags.length - 4}</span>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="space-footer">
-                      <span className="space-updated">
-                        수정 {formatRelativeTime(space.updated_at)}
-                      </span>
-                      <span className="space-enter">
-                        들어가기 <ArrowRight size={14} />
-                      </span>
+                    <div className="space-quick-actions" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className={`card-icon-btn ${space.is_favorite ? 'is-starred' : ''}`}
+                        onClick={() => handleToggleFavorite(space)}
+                        title={space.is_favorite ? '즐겨찾기 해제' : '즐겨찾기'}
+                        aria-label={space.is_favorite ? '즐겨찾기 해제' : '즐겨찾기'}
+                      >
+                        <Star size={15} fill={space.is_favorite ? 'currentColor' : 'none'} />
+                      </button>
+                      <button
+                        type="button"
+                        className="card-icon-btn"
+                        onClick={() => handleOpenEdit(space)}
+                        title="이름 편집"
+                        aria-label="이름 편집"
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="card-icon-btn is-danger"
+                        onClick={() => setDeletingSpace(space)}
+                        title="공간 삭제"
+                        aria-label="공간 삭제"
+                      >
+                        <Trash2 size={15} />
+                      </button>
                     </div>
                   </div>
-                </article>
-              );
-            })}
+
+                  <h2 className="space-title">{space.title}</h2>
+
+                  <div className="space-footer">
+                    <span className="space-updated">
+                      수정 {formatRelativeTime(space.updated_at)}
+                    </span>
+                    <span className="space-enter">
+                      들어가기 <ArrowRight size={14} />
+                    </span>
+                  </div>
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </main>
