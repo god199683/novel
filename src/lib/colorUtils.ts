@@ -76,10 +76,13 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   { ko: '파란색', en: 'Blue', hex: '#0000FF', aliases: ['파랑', '청색', '블루', '파란', '푸른색', '푸른'] },
   { ko: '울트라마린', en: 'Ultramarine', hex: '#3F00FF', aliases: ['군청색', '군청', '청금석색', '라피스라줄리', 'Lapis'] },
   { ko: '감청색', en: 'Medium Blue', hex: '#0000CD', aliases: ['쪽빛', '쪽색', '미디엄블루', '청남색'] },
+  { ko: '검푸른색', en: 'Midnight Navy Blue', hex: '#102347', aliases: ['검푸른', '검파랑', '검파란색', '흑청색', '검청색', '먹파랑'] },
   { ko: '진파란색', en: 'Dark Blue', hex: '#00008B', aliases: ['다크블루', '진파랑', '딥블루', '진청색', '진청'] },
   { ko: '프러시안 블루', en: 'Prussian Blue', hex: '#003153', aliases: ['프러시안블루', '심해색', '남청색'] },
   { ko: '남색', en: 'Navy', hex: '#000080', aliases: ['네이비', '네이비블루', 'Navy Blue', '곤색'] },
   { ko: '미드나잇 블루', en: 'Midnight Blue', hex: '#191970', aliases: ['미드나잇블루', '밤하늘색', '심야색'] },
+  { ko: '회청색', en: 'Gray Blue', hex: '#5D768E', aliases: ['회파랑', '회푸른색', '잿빛파랑'] },
+  { ko: '푸르스름한 색', en: 'Bluish Gray', hex: '#7D95AB', aliases: ['푸르스름', '푸르딩딩', '연청회'] },
   { ko: '페리윙클', en: 'Periwinkle', hex: '#CCCCFF', aliases: ['연청보라', '수국파랑'] },
 
   // ================= 청록 / 민트 / 아쿠아 계열 =================
@@ -120,9 +123,11 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   { ko: '피스타치오', en: 'Pistachio', hex: '#93C572', aliases: ['피스타치오색', '말차', '말차색', '녹차색', 'Matcha'] },
   { ko: '세이지 그린', en: 'Sage Green', hex: '#9CAF88', aliases: ['세이지', 'Sage'] },
   { ko: '아보카도', en: 'Avocado', hex: '#568203', aliases: ['아보카도색', '녹두색'] },
-  { ko: '초록색', en: 'Green', hex: '#008000', aliases: ['초록', '녹색', '그린'] },
+  { ko: '초록색', en: 'Green', hex: '#008000', aliases: ['초록', '녹색', '그린', '푸른녹색'] },
   { ko: '숲녹색', en: 'Forest Green', hex: '#228B22', aliases: ['포레스트그린', '숲색', '포레스트', '솔잎색'] },
   { ko: '진초록색', en: 'Dark Green', hex: '#006400', aliases: ['다크그린', '진녹색', '송엽색', '딥그린', '진초록'] },
+  { ko: '검초록색', en: 'Blackish Green', hex: '#0E2E1F', aliases: ['검초록', '검녹색', '흑녹색', '흑초록', '먹초록'] },
+  { ko: '회녹색', en: 'Gray Green', hex: '#6C8073', aliases: ['회초록', '잿빛초록'] },
   { ko: '올리브색', en: 'Olive', hex: '#808000', aliases: ['올리브', '올리브그린'] },
   { ko: '올리브 드랩', en: 'Olive Drab', hex: '#6B8E23', aliases: ['올리브드랩', '카키그린'] },
   { ko: '다크 올리브 그린', en: 'Dark Olive Green', hex: '#556B2F', aliases: ['진올리브', '국방색'] },
@@ -131,7 +136,8 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   { ko: '진카키색', en: 'Dark Khaki', hex: '#BDB76B', aliases: ['다크카키'] },
 
   // ================= 노란색 / 금색 계열 =================
-  { ko: '노란색', en: 'Yellow', hex: '#FFFF00', aliases: ['노랑', '황색', '옐로우', '노란', '형광노랑', '네온옐로우'] },
+  { ko: '노란색', en: 'Yellow', hex: '#FFFF00', aliases: ['노랑', '황색', '옐로우', '노란', '누런', '누런색', '형광노랑', '네온옐로우'] },
+  { ko: '누르스름한 색', en: 'Yellowish Beige', hex: '#D8CA8C', aliases: ['누르스름', '노르스름', '누런빛'] },
   { ko: '연노란색', en: 'Light Yellow', hex: '#FFFFE0', aliases: ['라이트옐로우', '연노랑', '파스텔옐로우', '달빛노랑'] },
   { ko: '콘실크', en: 'Cornsilk', hex: '#FFF8DC', aliases: ['옥수수색', '연크림'] },
   { ko: '레몬 쉬폰', en: 'Lemon Chiffon', hex: '#FFFACD', aliases: ['레몬쉬폰', '바닐라색', '바닐라', 'Vanilla'] },
@@ -180,10 +186,15 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   { ko: '시에나', en: 'Sienna', hex: '#A0522D', aliases: ['적갈색', '적갈'] },
   { ko: '마호가니', en: 'Mahogany', hex: '#C04000', aliases: ['마호가니색', '체스트넛'] },
   { ko: '갈색', en: 'Brown', hex: '#8B4513', aliases: ['브라운', '밤색', '고동색', 'Saddle Brown', '모카', '코코아'] },
-  { ko: '다크 브라운', en: 'Dark Brown', hex: '#5C4033', aliases: ['진갈색', '에스프레소', '커피색', '흑갈색'] },
+  { ko: '밝은 갈색', en: 'Light Brown', hex: '#B5651D', aliases: ['연갈색', '연한갈색', '라이트브라운'] },
+  { ko: '회갈색', en: 'Gray Brown', hex: '#7A6C63', aliases: ['토프', 'Taupe', '잿빛갈색'] },
+  { ko: '검갈색', en: 'Blackish Brown', hex: '#301C12', aliases: ['흑갈색', '검은갈색', '먹갈색'] },
+  { ko: '다크 브라운', en: 'Dark Brown', hex: '#5C4033', aliases: ['진갈색', '에스프레소', '커피색'] },
 
   // ================= 빨간색 / 분홍색 계열 =================
-  { ko: '빨간색', en: 'Red', hex: '#FF0000', aliases: ['빨강', '적색', '레드', '빨간', '홍색', '붉은색'] },
+  { ko: '빨간색', en: 'Red', hex: '#FF0000', aliases: ['빨강', '적색', '레드', '빨간', '홍색', '붉은색', '붉은'] },
+  { ko: '검붉은색', en: 'Blackish Red', hex: '#4F0D16', aliases: ['검붉은', '검빨강', '검빨간색', '흑적색', '흑홍색', '먹붉은'] },
+  { ko: '불그스름한 색', en: 'Reddish Pink', hex: '#D47B7B', aliases: ['불그스름', '발그레', '붉으스름'] },
   { ko: '진홍색', en: 'Crimson', hex: '#DC143C', aliases: ['크림슨', '심홍색', '선홍색', '진홍'] },
   { ko: '스칼렛', en: 'Scarlet', hex: '#FF2400', aliases: ['주홍', '단청빨강'] },
   { ko: '체리 레드', en: 'Cherry Red', hex: '#D2042D', aliases: ['체리', '체리색', '딸기색', 'Cherry'] },
@@ -229,6 +240,9 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   { ko: '자두색', en: 'Plum', hex: '#8E4585', aliases: ['플럼', '자주색', '자주', '포도주색'] },
   { ko: '다크 마젠타', en: 'Dark Magenta', hex: '#8B008B', aliases: ['진자홍색', '진마젠타'] },
   { ko: '진보라색', en: 'Dark Violet', hex: '#9400D3', aliases: ['다크바이올렛', '진보라', '딥퍼플'] },
+  { ko: '검보라색', en: 'Blackish Purple', hex: '#2B0F3F', aliases: ['검보라', '흑자색', '흑보라', '먹보라'] },
+  { ko: '회보라색', en: 'Gray Purple', hex: '#75667E', aliases: ['회보라', '잿빛보라'] },
+  { ko: '적보라색', en: 'Red Purple', hex: '#953553', aliases: ['적보라', '붉은보라'] },
   { ko: '인디고', en: 'Indigo', hex: '#4B0082', aliases: ['남보라색', '인디고블루', '블루베리'] },
 ];
 
@@ -481,6 +495,26 @@ const MODIFIER_RULES: ColorModifierRule[] = [
     }),
   },
   {
+    prefixes: ['검은', '검', '거무스름한', '거무', '흑', '먹', '어둑한', 'blackish'],
+    koPrefix: '검은빛',
+    enPrefix: 'Blackish',
+    transform: (hsl) => ({
+      h: hsl.h,
+      s: Math.min(0.85, Math.max(0.25, hsl.s * 0.82)),
+      l: Math.max(0.11, Math.min(0.22, hsl.l * 0.4)),
+    }),
+  },
+  {
+    prefixes: ['희', '백', '뽀얀', '허연', '하얀빛', 'whitish'],
+    koPrefix: '연백',
+    enPrefix: 'Pale',
+    transform: (hsl) => ({
+      h: hsl.h,
+      s: Math.max(0.15, hsl.s * 0.45),
+      l: Math.min(0.92, Math.max(0.82, hsl.l + (1 - hsl.l) * 0.6)),
+    }),
+  },
+  {
     prefixes: ['어두운', '다크', '암', '짙은', '진한', '진', '딥', 'dark', 'deep'],
     koPrefix: '진한',
     enPrefix: 'Dark',
@@ -566,6 +600,55 @@ export function resolveColorByName(query: string): ResolvedNameColor | null {
             hint: `수식어 자동 계산: ${ko} (${en})`,
           };
         }
+      }
+    }
+  }
+
+  // 3) 두 색 조합 자동 혼합 (예: 은푸른색, 보라분홍색, 황갈색, 금붉은색 등)
+  const strippedAll = stripColorSuffix(normalized);
+  const STEM_TOKENS: { stem: string; ko: string; en: string; hex: string }[] = [
+    { stem: '은', ko: '은빛', en: 'Silver', hex: '#C0C0C0' },
+    { stem: '금', ko: '금빛', en: 'Gold', hex: '#FFD700' },
+    { stem: '회', ko: '회빛', en: 'Gray', hex: '#808080' },
+    { stem: '재', ko: '잿빛', en: 'Ash', hex: '#8A8D8F' },
+    { stem: '청', ko: '푸른', en: 'Blue', hex: '#2563EB' },
+    { stem: '푸른', ko: '푸른', en: 'Blue', hex: '#2563EB' },
+    { stem: '파란', ko: '파란', en: 'Blue', hex: '#2563EB' },
+    { stem: '하늘', ko: '하늘', en: 'Sky', hex: '#87CEEB' },
+    { stem: '적', ko: '붉은', en: 'Red', hex: '#DC2626' },
+    { stem: '붉은', ko: '붉은', en: 'Red', hex: '#DC2626' },
+    { stem: '홍', ko: '홍빛', en: 'Crimson', hex: '#DC143C' },
+    { stem: '황', ko: '노란', en: 'Yellow', hex: '#EAB308' },
+    { stem: '녹', ko: '초록', en: 'Green', hex: '#16A34A' },
+    { stem: '자', ko: '보라', en: 'Purple', hex: '#7E22CE' },
+    { stem: '보라', ko: '보라', en: 'Purple', hex: '#7E22CE' },
+    { stem: '분홍', ko: '분홍', en: 'Pink', hex: '#F472B6' },
+    { stem: '주황', ko: '주황', en: 'Orange', hex: '#F97316' },
+    { stem: '민트', ko: '민트', en: 'Mint', hex: '#6EE7B7' },
+    { stem: '갈', ko: '갈빛', en: 'Brown', hex: '#8B4513' },
+  ];
+
+  for (const token of STEM_TOKENS) {
+    if (strippedAll.startsWith(token.stem) && strippedAll.length > token.stem.length) {
+      const rest = strippedAll.slice(token.stem.length);
+      const base = findExactDictItem(rest);
+      if (base && normalizeQuery(base.en) !== normalizeQuery(token.en)) {
+        const c1 = parseHex(token.hex)!;
+        const c2 = parseHex(base.hex)!;
+        const blended: RgbTuple = {
+          r: clampByte(c1.r * 0.38 + c2.r * 0.62),
+          g: clampByte(c1.g * 0.38 + c2.g * 0.62),
+          b: clampByte(c1.b * 0.38 + c2.b * 0.62),
+        };
+        const hex = rgbToHex(blended);
+        const rgb = formatRgb(blended);
+        const ko = query.trim();
+        const en = `${token.en} ${base.en}`;
+        return {
+          meta: { ko, en, hex, rgb },
+          isDerived: true,
+          hint: `복합 색 자동 혼합: ${ko} (${en})`,
+        };
       }
     }
   }

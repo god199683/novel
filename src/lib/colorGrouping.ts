@@ -38,6 +38,8 @@ const TONE_PREFIXES = new Set([
   'cool',
   'dim',
   'hot',
+  'blackish',
+  'whitish',
 ]);
 
 const CORE_COLOR_FAMILIES = new Set([
