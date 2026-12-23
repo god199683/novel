@@ -4,6 +4,7 @@ import {
   findLocalKnowledgePreset,
   KNOWLEDGE_MAJOR_PRESETS,
   lookupKnowledgeInfo,
+  type KnowledgeCandidate,
   type KnowledgeMeta,
 } from '../lib/knowledgeUtils';
 
@@ -41,6 +42,8 @@ export function KnowledgeEntryEditor({
   );
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupHint, setLookupHint] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<KnowledgeCandidate[]>([]);
+  const [selectedCandidateTitle, setSelectedCandidateTitle] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const reqSeqRef = useRef(0);
@@ -54,6 +57,8 @@ export function KnowledgeEntryEditor({
     setManualSummary(mode === 'edit' && Boolean(initialSummary.trim()));
     setLookingUp(false);
     setLookupHint(null);
+    setCandidates([]);
+    setSelectedCandidateTitle(null);
     setLocalError(null);
   }, [mode, initialMeta, initialTitle, initialSummary]);
 
@@ -74,17 +79,21 @@ export function KnowledgeEntryEditor({
         setSummary(preset.summary);
       }
       setLookupHint(`${preset.major} - ${preset.minor} - ${trimmed} 자동 입력됨`);
+      setCandidates([]);
+      setSelectedCandidateTitle(null);
       setLookingUp(false);
       return;
     }
 
-    // 2) 한국어 위키백과 공개 요약 조회
+    // 2) 한국어 위키백과 공개 요약 조회 (동음이의어·유사 표제어 검색 포함)
     setLookingUp(true);
     try {
       const result = await lookupKnowledgeInfo(trimmed);
       if (seq !== reqSeqRef.current) return;
 
       if (!result) {
+        setCandidates([]);
+        setSelectedCandidateTitle(null);
         if (force) {
           setLookupHint('일치하는 백과 정보를 찾지 못했습니다. 분류와 설명을 직접 입력해 주세요.');
         }
@@ -98,9 +107,16 @@ export function KnowledgeEntryEditor({
       if (result.summary && (!manualSummary || force)) {
         setSummary(result.summary);
       }
+      setCandidates(result.candidates ?? []);
+      setSelectedCandidateTitle(result.matchedTitle ?? null);
+
+      const matchedLabel =
+        result.matchedTitle && result.matchedTitle !== trimmed
+          ? `${trimmed} → ${result.matchedTitle}`
+          : trimmed;
       setLookupHint(
         result.source === 'wikipedia'
-          ? `${result.major} - ${result.minor} - ${trimmed} (자동 요약 완료)`
+          ? `${result.major} - ${result.minor} - ${matchedLabel} (자동 요약 완료)`
           : `${result.major} - ${result.minor} 분류 자동 지정됨`
       );
     } finally {
@@ -108,6 +124,16 @@ export function KnowledgeEntryEditor({
         setLookingUp(false);
       }
     }
+  };
+
+  const applyCandidate = (cand: KnowledgeCandidate) => {
+    setMajor(cand.major);
+    setMinor(cand.minor);
+    setSummary(cand.summary);
+    setSelectedCandidateTitle(cand.pageTitle);
+    setManualCategory(false);
+    setManualSummary(false);
+    setLookupHint(`${cand.major} - ${cand.minor} - ${cand.pageTitle} 적용됨`);
   };
 
   // 제목 입력 후 잠시 멈추면 자동으로 대분류·중분류·설명 조회
@@ -223,6 +249,22 @@ export function KnowledgeEntryEditor({
           <span className="color-match-hint">
             <Sparkles size={12} className="inline-sparkle" /> {lookupHint}
           </span>
+        )}
+        {!lookingUp && candidates.length > 1 && (
+          <div className="ability-name-suggestions" role="group" aria-label="관련 백과 문서 선택">
+            <span className="ability-name-suggestions-label">다른 뜻 선택:</span>
+            {candidates.map((cand) => (
+              <button
+                key={cand.pageTitle}
+                type="button"
+                className={`mini-chip ${selectedCandidateTitle === cand.pageTitle ? 'is-selected' : ''}`}
+                onClick={() => applyCandidate(cand)}
+                disabled={saving}
+              >
+                {cand.pageTitle}
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
