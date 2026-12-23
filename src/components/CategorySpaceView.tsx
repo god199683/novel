@@ -41,6 +41,7 @@ import {
 } from '../lib/colorUtils';
 import { groupColorEntries } from '../lib/colorGrouping';
 import {
+  groupPatternEntries,
   parsePatternContent,
   PATTERN_KIND_LABELS,
   serializePatternContent,
@@ -93,6 +94,9 @@ export function CategorySpaceView() {
   const [patternClassFilter, setPatternClassFilter] = useState<string>('all');
   const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
   const [collapsedFamilies, setCollapsedFamilies] = useState<Record<string, boolean>>({});
+  const [collapsedPatternClasses, setCollapsedPatternClasses] = useState<Record<string, boolean>>(
+    {}
+  );
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<'view' | 'create' | 'edit'>('view');
@@ -347,6 +351,18 @@ export function CategorySpaceView() {
     setCollapsedFamilies((prev) => ({
       ...prev,
       [familyKey]: !prev[familyKey],
+    }));
+  };
+
+  const patternSections = useMemo(() => {
+    if (!isPatternCategory) return [];
+    return groupPatternEntries(filteredEntries);
+  }, [isPatternCategory, filteredEntries]);
+
+  const togglePatternClassCollapse = (classification: string) => {
+    setCollapsedPatternClasses((prev) => ({
+      ...prev,
+      [classification]: !prev[classification],
     }));
   };
 
@@ -1029,6 +1045,85 @@ export function CategorySpaceView() {
                     })}
                   </div>
                 ))}
+              </div>
+            ) : isPatternCategory ? (
+              <div className="entry-list color-tree-list">
+                {patternSections.map((section) => {
+                  const isCollapsed = Boolean(collapsedPatternClasses[section.classification]);
+                  return (
+                    <div key={section.classification} className="color-letter-section">
+                      <button
+                        type="button"
+                        className="color-letter-heading pattern-group-heading"
+                        onClick={() => togglePatternClassCollapse(section.classification)}
+                      >
+                        <span className="pattern-group-heading-left">
+                          {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          <span className="color-letter-badge">{section.classification}</span>
+                        </span>
+                        <span className="color-letter-count">{section.items.length}개</span>
+                      </button>
+
+                      {!isCollapsed &&
+                        section.items.map(({ entry, meta }) => {
+                          const active = editorMode !== 'create' && entry.id === selectedId;
+                          const isBulkChecked = bulkSelectedSet.has(entry.id);
+                          return (
+                            <div
+                              key={entry.id}
+                              role="button"
+                              tabIndex={0}
+                              className={`entry-item pattern-grouped-item ${
+                                selectMode
+                                  ? isBulkChecked
+                                    ? 'is-bulk-checked'
+                                    : ''
+                                  : active
+                                    ? 'is-selected'
+                                    : ''
+                              }`}
+                              onClick={() =>
+                                selectMode ? toggleBulkItem(entry.id) : handleSelectEntry(entry)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  if (selectMode) {
+                                    toggleBulkItem(entry.id);
+                                  } else {
+                                    handleSelectEntry(entry);
+                                  }
+                                }
+                              }}
+                            >
+                              <div className="color-tree-row">
+                                {selectMode && (
+                                  <span className="bulk-checkbox-icon" aria-hidden="true">
+                                    {isBulkChecked ? (
+                                      <CheckSquare size={15} className="bulk-check-active" />
+                                    ) : (
+                                      <Square size={15} />
+                                    )}
+                                  </span>
+                                )}
+                                <div className="color-tree-text">
+                                  <span className="entry-item-title">
+                                    {entry.is_pinned && <Pin size={12} className="pin-inline" />}
+                                    {entry.title}
+                                  </span>
+                                </div>
+                                {meta && (
+                                  <span className={`pattern-kind-badge is-${meta.kind}`}>
+                                    {PATTERN_KIND_LABELS[meta.kind]}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <div className="entry-list">

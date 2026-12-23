@@ -2394,6 +2394,30 @@ select {
   color: var(--text-muted);
 }
 
+.pattern-group-heading {
+  width: 100%;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.pattern-group-heading:hover {
+  background: #e3f1fc;
+}
+
+.pattern-group-heading-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+
+.pattern-grouped-item {
+  padding: 10px 14px;
+}
+
 .color-family-group {
   border-bottom: 1px solid #edf5fc;
 }

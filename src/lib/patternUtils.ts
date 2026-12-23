@@ -233,3 +233,42 @@ export function parsePatternContent(content: string): {
   }
   return { meta: null, memo: content };
 }
+
+export interface PatternEntryNode {
+  entry: import('../types/novel').NovelEntry;
+  meta: PatternMeta | null;
+  classification: string;
+}
+
+export interface PatternClassificationSection {
+  classification: string;
+  items: PatternEntryNode[];
+}
+
+export function groupPatternEntries(
+  entries: import('../types/novel').NovelEntry[]
+): PatternClassificationSection[] {
+  const map = new Map<string, PatternEntryNode[]>();
+
+  for (const entry of entries) {
+    const parsed = parsePatternContent(entry.content);
+    const classification = parsed.meta?.classification?.trim() || '기타';
+    const list = map.get(classification) ?? [];
+    list.push({ entry, meta: parsed.meta, classification });
+    map.set(classification, list);
+  }
+
+  const orderIndex = (cls: string) => {
+    const idx = (PATTERN_CLASSIFICATION_LIST as readonly string[]).indexOf(cls);
+    return idx >= 0 ? idx : 999;
+  };
+
+  return Array.from(map.entries())
+    .sort(([a], [b]) => {
+      const ia = orderIndex(a);
+      const ib = orderIndex(b);
+      if (ia !== ib) return ia - ib;
+      return a.localeCompare(b, 'ko');
+    })
+    .map(([classification, items]) => ({ classification, items }));
+}
