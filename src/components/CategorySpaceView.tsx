@@ -100,6 +100,13 @@ import {
   type CreatureMeta,
 } from '../lib/creatureUtils';
 import {
+  groupItemEntries,
+  ITEM_MAJOR_LIST,
+  parseItemContent,
+  serializeItemContent,
+  type ItemMeta,
+} from '../lib/itemUtils';
+import {
   findCategoryForSpace,
   getAllCategoriesForSpace,
   MATERIAL_CATEGORIES,
@@ -123,6 +130,8 @@ import { CreationEntryEditor } from './CreationEntryEditor';
 import { CreationEntryReader } from './CreationEntryReader';
 import { CreatureEntryEditor } from './CreatureEntryEditor';
 import { CreatureEntryReader } from './CreatureEntryReader';
+import { ItemEntryEditor } from './ItemEntryEditor';
+import { ItemEntryReader } from './ItemEntryReader';
 
 type SortKey = 'updated' | 'title' | 'created';
 type PatternKindFilter = 'all' | PatternKind;
@@ -176,6 +185,9 @@ export function CategorySpaceView() {
   const [creationKindFilter, setCreationKindFilter] = useState<CreationKindFilter>('all');
   const [creationUsageFilter, setCreationUsageFilter] = useState<CreationUsageFilter>('all');
   const [creatureKindFilter, setCreatureKindFilter] = useState<CreatureKindFilter>('all');
+  const [itemMajorFilter, setItemMajorFilter] = useState<string>('all');
+  const [itemMinorFilter, setItemMinorFilter] = useState<string>('all');
+  const [itemElectronicOnly, setItemElectronicOnly] = useState(false);
   const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
   const [collapsedFamilies, setCollapsedFamilies] = useState<Record<string, boolean>>({});
   const [collapsedPatternClasses, setCollapsedPatternClasses] = useState<Record<string, boolean>>(
@@ -193,6 +205,7 @@ export function CategorySpaceView() {
     {}
   );
   const [collapsedCreatureKinds, setCollapsedCreatureKinds] = useState<Record<string, boolean>>({});
+  const [collapsedItemMajors, setCollapsedItemMajors] = useState<Record<string, boolean>>({});
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<'view' | 'create' | 'edit'>('view');
@@ -231,6 +244,7 @@ export function CategorySpaceView() {
   const isTitleCategory = activeCategoryKey === 'title';
   const isCreationCategory = activeCategoryKey === 'creation';
   const isCreatureCategory = activeCategoryKey === 'creature';
+  const isItemCategory = activeCategoryKey === 'item';
   const isTitleOnlyCategory = activeCategoryKey === 'world';
   const CategoryIcon = getCategoryIcon(activeCategoryKey);
 
@@ -343,6 +357,9 @@ export function CategorySpaceView() {
     setCreationKindFilter('all');
     setCreationUsageFilter('all');
     setCreatureKindFilter('all');
+    setItemMajorFilter('all');
+    setItemMinorFilter('all');
+    setItemElectronicOnly(false);
     setColorLetterFilter('all');
     setSelectMode(false);
     setBulkSelectedIds([]);
@@ -378,6 +395,21 @@ export function CategorySpaceView() {
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
   }, [isKnowledgeCategory, entries]);
+
+  const availableItemMinors = useMemo(() => {
+    if (!isItemCategory) return [];
+    const set = new Set<string>();
+    entries.forEach((entry) => {
+      const parsed = parseItemContent(entry.content);
+      if (itemMajorFilter !== 'all' && (parsed.meta?.major ?? '물품') !== itemMajorFilter) {
+        return;
+      }
+      if (parsed.meta?.minor) {
+        set.add(parsed.meta.minor);
+      }
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+  }, [isItemCategory, entries, itemMajorFilter]);
 
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -461,6 +493,19 @@ export function CategorySpaceView() {
         }
       }
 
+      if (isItemCategory) {
+        const parsed = parseItemContent(item.content);
+        if (itemMajorFilter !== 'all' && (parsed.meta?.major ?? '물품') !== itemMajorFilter) {
+          return false;
+        }
+        if (itemMinorFilter !== 'all' && (parsed.meta?.minor ?? '') !== itemMinorFilter) {
+          return false;
+        }
+        if (itemElectronicOnly && !parsed.meta?.isElectronic) {
+          return false;
+        }
+      }
+
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) || item.content.toLowerCase().includes(q)
@@ -499,6 +544,10 @@ export function CategorySpaceView() {
     creationUsageFilter,
     isCreatureCategory,
     creatureKindFilter,
+    isItemCategory,
+    itemMajorFilter,
+    itemMinorFilter,
+    itemElectronicOnly,
   ]);
 
   const colorSections = useMemo(() => {
@@ -667,6 +716,18 @@ export function CategorySpaceView() {
     }));
   };
 
+  const itemSections = useMemo(() => {
+    if (!isItemCategory) return [];
+    return groupItemEntries(filteredEntries);
+  }, [isItemCategory, filteredEntries]);
+
+  const toggleItemMajorCollapse = (major: string) => {
+    setCollapsedItemMajors((prev) => ({
+      ...prev,
+      [major]: !prev[major],
+    }));
+  };
+
   const selectedEntry = useMemo(
     () => entries.find((item) => item.id === selectedId) ?? null,
     [entries, selectedId]
@@ -711,6 +772,11 @@ export function CategorySpaceView() {
     if (!isCreatureCategory || !selectedEntry) return null;
     return parseCreatureContent(selectedEntry.content);
   }, [isCreatureCategory, selectedEntry]);
+
+  const selectedItemParsed = useMemo(() => {
+    if (!isItemCategory || !selectedEntry) return null;
+    return parseItemContent(selectedEntry.content);
+  }, [isItemCategory, selectedEntry]);
 
   const startCreate = () => {
     setDraftTitle('');
@@ -1075,6 +1141,44 @@ export function CategorySpaceView() {
         });
         applySavedEntry(updated, false);
         showToast(`「${updated.title}」 생명체를 수정했습니다.`);
+      }
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        setNeedsSchemaSetup(true);
+      } else {
+        setError(formatSaveError(err));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveItemDraft = async (payload: {
+    title: string;
+    meta: ItemMeta;
+    description: string;
+  }) => {
+    if (!id) return;
+    setSaving(true);
+    setError(null);
+    const serialized = serializeItemContent(payload.meta, payload.description);
+    try {
+      if (editorMode === 'create') {
+        const created = await createNovelEntry({
+          space_id: id,
+          category: 'item',
+          title: payload.title,
+          content: serialized,
+        });
+        applySavedEntry(created, true);
+        showToast(`「${created.title}」 물품을 추가했습니다.`);
+      } else if (editorMode === 'edit' && selectedEntry) {
+        const updated = await updateNovelEntry(selectedEntry.id, {
+          title: payload.title,
+          content: serialized,
+        });
+        applySavedEntry(updated, false);
+        showToast(`「${updated.title}」 물품을 수정했습니다.`);
       }
     } catch (err) {
       if (isMissingTableError(err)) {
@@ -1585,6 +1689,60 @@ export function CategorySpaceView() {
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {isItemCategory && (
+                <div className="pattern-filter-bar">
+                  <div className="pattern-kind-pills">
+                    <button
+                      type="button"
+                      className={`mini-chip ${itemMajorFilter === 'all' ? 'is-selected' : ''}`}
+                      onClick={() => {
+                        setItemMajorFilter('all');
+                        setItemMinorFilter('all');
+                      }}
+                    >
+                      전체
+                    </button>
+                    {ITEM_MAJOR_LIST.map((maj) => (
+                      <button
+                        key={maj}
+                        type="button"
+                        className={`mini-chip ${itemMajorFilter === maj ? 'is-selected' : ''}`}
+                        onClick={() => {
+                          setItemMajorFilter(maj);
+                          setItemMinorFilter('all');
+                        }}
+                      >
+                        {maj}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pattern-kind-pills">
+                    <button
+                      type="button"
+                      className={`mini-chip ${itemElectronicOnly ? 'is-selected' : ''}`}
+                      onClick={() => setItemElectronicOnly((prev) => !prev)}
+                    >
+                      전자기기만
+                    </button>
+                  </div>
+                  {availableItemMinors.length > 0 && (
+                    <select
+                      className="select-input entry-sort"
+                      value={itemMinorFilter}
+                      onChange={(e) => setItemMinorFilter(e.target.value)}
+                      aria-label="중분류 필터"
+                    >
+                      <option value="all">모든 중분류</option>
+                      {availableItemMinors.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               )}
 
@@ -2493,6 +2651,143 @@ export function CategorySpaceView() {
                   );
                 })}
               </div>
+            ) : isItemCategory ? (
+              <div className="entry-list color-tree-list">
+                {itemSections.map((section) => {
+                  const isCollapsed = Boolean(collapsedItemMajors[section.major]);
+                  return (
+                    <div key={section.major} className="color-letter-section">
+                      <button
+                        type="button"
+                        className="color-letter-heading pattern-group-heading"
+                        onClick={() => toggleItemMajorCollapse(section.major)}
+                      >
+                        <span className="pattern-group-heading-left">
+                          {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          <span className="color-letter-badge">{section.major}</span>
+                        </span>
+                        <span className="color-letter-count">{section.count}개</span>
+                      </button>
+
+                      {!isCollapsed &&
+                        section.minors.map((minorGroup) => (
+                          <div
+                            key={`${section.major}-${minorGroup.minorKey}`}
+                            className="color-family-group"
+                          >
+                            <div className="knowledge-minor-heading">
+                              <span>{minorGroup.label}</span>
+                              <span className="family-child-count">{minorGroup.count}</span>
+                            </div>
+
+                            {minorGroup.subs.map((subGroup) => (
+                              <div
+                                key={`${section.major}-${minorGroup.minorKey}-${subGroup.subKey}`}
+                                className={subGroup.label ? 'relation-surname-group' : ''}
+                              >
+                                {subGroup.label && (
+                                  <div className="relation-surname-heading">
+                                    <span className="relation-surname-label">{subGroup.label}</span>
+                                    <span className="family-child-count">
+                                      {subGroup.items.length}
+                                    </span>
+                                  </div>
+                                )}
+
+                                <div className="color-children-list">
+                                  {subGroup.items.map(({ entry, meta, description }) => {
+                                    const active =
+                                      editorMode !== 'create' && entry.id === selectedId;
+                                    const isBulkChecked = bulkSelectedSet.has(entry.id);
+                                    return (
+                                      <div
+                                        key={entry.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        className={`entry-item color-child-item ${
+                                          subGroup.label ? 'relation-surname-item' : ''
+                                        } ${
+                                          selectMode
+                                            ? isBulkChecked
+                                              ? 'is-bulk-checked'
+                                              : ''
+                                            : active
+                                              ? 'is-selected'
+                                              : ''
+                                        }`}
+                                        onClick={() =>
+                                          selectMode
+                                            ? toggleBulkItem(entry.id)
+                                            : handleSelectEntry(entry)
+                                        }
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            if (selectMode) {
+                                              toggleBulkItem(entry.id);
+                                            } else {
+                                              handleSelectEntry(entry);
+                                            }
+                                          }
+                                        }}
+                                      >
+                                        <div className="color-tree-row">
+                                          {selectMode ? (
+                                            <span
+                                              className="bulk-checkbox-icon"
+                                              aria-hidden="true"
+                                            >
+                                              {isBulkChecked ? (
+                                                <CheckSquare
+                                                  size={15}
+                                                  className="bulk-check-active"
+                                                />
+                                              ) : (
+                                                <Square size={15} />
+                                              )}
+                                            </span>
+                                          ) : (
+                                            <span className="tree-branch-mark" aria-hidden="true">
+                                              └
+                                            </span>
+                                          )}
+                                          <div className="color-tree-text">
+                                            <span className="entry-item-title">
+                                              {entry.is_pinned && (
+                                                <Pin size={12} className="pin-inline" />
+                                              )}
+                                              {entry.title}
+                                              {meta?.detail && (
+                                                <span className="item-detail-inline">
+                                                  {' '}
+                                                  ({meta.detail})
+                                                </span>
+                                              )}
+                                            </span>
+                                            {description.trim() && (
+                                              <span className="color-tree-sub">
+                                                {description.trim()}
+                                              </span>
+                                            )}
+                                          </div>
+                                          {meta?.isElectronic && (
+                                            <span className="ability-trigger-badge is-active">
+                                              전자
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <div className="entry-list">
                 {filteredEntries.map((entry) => {
@@ -2698,6 +2993,21 @@ export function CategorySpaceView() {
                   }}
                   onSave={handleSaveCreatureDraft}
                 />
+              ) : isItemCategory ? (
+                <ItemEntryEditor
+                  mode={editorMode}
+                  initialMeta={editorMode === 'edit' ? selectedItemParsed?.meta ?? null : null}
+                  initialTitle={editorMode === 'edit' ? selectedEntry?.title ?? '' : ''}
+                  initialDescription={
+                    editorMode === 'edit' ? selectedItemParsed?.description ?? '' : ''
+                  }
+                  saving={saving}
+                  onCancel={() => {
+                    setEditorMode('view');
+                    setError(null);
+                  }}
+                  onSave={handleSaveItemDraft}
+                />
               ) : (
                 <form className="entry-editor" onSubmit={handleSaveStandardDraft}>
                   <div className="entry-editor-head">
@@ -2848,6 +3158,16 @@ export function CategorySpaceView() {
                   entry={selectedEntry}
                   meta={selectedCreatureParsed.meta}
                   description={selectedCreatureParsed.description}
+                  formattedDate={formatDate(selectedEntry.updated_at)}
+                  onTogglePin={handleTogglePin}
+                  onEdit={startEdit}
+                  onDelete={setDeletingEntry}
+                />
+              ) : isItemCategory && selectedItemParsed ? (
+                <ItemEntryReader
+                  entry={selectedEntry}
+                  meta={selectedItemParsed.meta}
+                  description={selectedItemParsed.description}
                   formattedDate={formatDate(selectedEntry.updated_at)}
                   onTogglePin={handleTogglePin}
                   onEdit={startEdit}

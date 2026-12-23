@@ -1,0 +1,293 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Check, ChevronRight, Cpu, Package } from 'lucide-react';
+import {
+  DEFAULT_ITEM_META,
+  ITEM_MAJOR_LIST,
+  ITEM_MINOR_PRESETS,
+  ITEM_SUB_PRESETS,
+  type ItemMeta,
+} from '../lib/itemUtils';
+
+interface ItemEntryEditorProps {
+  mode: 'create' | 'edit';
+  initialMeta: ItemMeta | null;
+  initialTitle: string;
+  initialDescription: string;
+  saving: boolean;
+  onCancel: () => void;
+  onSave: (payload: {
+    title: string;
+    meta: ItemMeta;
+    description: string;
+  }) => Promise<void>;
+}
+
+export function ItemEntryEditor({
+  mode,
+  initialMeta,
+  initialTitle,
+  initialDescription,
+  saving,
+  onCancel,
+  onSave,
+}: ItemEntryEditorProps) {
+  const base = initialMeta ?? DEFAULT_ITEM_META;
+
+  const [major, setMajor] = useState(base.major);
+  const [minor, setMinor] = useState(base.minor);
+  const [sub, setSub] = useState(base.sub);
+  const [detail, setDetail] = useState(base.detail);
+  const [isElectronic, setIsElectronic] = useState(base.isElectronic);
+  const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
+  const [description, setDescription] = useState(mode === 'edit' ? initialDescription : '');
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const next = initialMeta ?? DEFAULT_ITEM_META;
+    setMajor(next.major);
+    setMinor(next.minor);
+    setSub(next.sub);
+    setDetail(next.detail);
+    setIsElectronic(next.isElectronic);
+    setTitle(mode === 'edit' ? initialTitle : '');
+    setDescription(mode === 'edit' ? initialDescription : '');
+    setLocalError(null);
+  }, [mode, initialMeta, initialTitle, initialDescription]);
+
+  const minorPresets = ITEM_MINOR_PRESETS[major] ?? [];
+  const subPresets = ITEM_SUB_PRESETS[minor] ?? [];
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      setLocalError('제목을 입력해 주세요.');
+      return;
+    }
+
+    await onSave({
+      title: title.trim(),
+      meta: {
+        major: major.trim() || '물품',
+        minor: minor.trim(),
+        sub: sub.trim(),
+        detail: detail.trim(),
+        isElectronic,
+      },
+      description,
+    });
+  };
+
+  return (
+    <form className="entry-editor" onSubmit={handleSubmit}>
+      <div className="entry-editor-head">
+        <h2>{mode === 'create' ? '새 물품 추가' : '물품 편집'}</h2>
+        <div className="entry-editor-actions">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onCancel}
+            disabled={saving}
+          >
+            취소
+          </button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+            {saving ? '저장 중...' : mode === 'create' ? '추가하기' : '저장하기'}
+          </button>
+        </div>
+      </div>
+
+      {/* 실시간 분류 경로 미리보기 */}
+      <div className="knowledge-path-bar">
+        <Package size={15} className="knowledge-path-icon" />
+        <span className="knowledge-path-major">{major.trim() || '대분류'}</span>
+        {minor.trim() && (
+          <>
+            <ChevronRight size={14} className="breadcrumb-sep" />
+            <span className="knowledge-path-minor">{minor.trim()}</span>
+          </>
+        )}
+        {sub.trim() && (
+          <>
+            <ChevronRight size={14} className="breadcrumb-sep" />
+            <span className="knowledge-path-minor">{sub.trim()}</span>
+          </>
+        )}
+        <ChevronRight size={14} className="breadcrumb-sep" />
+        <span className="knowledge-path-title">
+          {title.trim() || '물품명'}
+          {detail.trim() ? ` (${detail.trim()})` : ''}
+        </span>
+      </div>
+
+      {/* 1. 대분류 (6종 선택) */}
+      <div className="field">
+        <label>대분류</label>
+        <div className="relation-pill-row is-three" role="radiogroup" aria-label="대분류 선택">
+          {ITEM_MAJOR_LIST.map((item) => {
+            const active = major === item;
+            return (
+              <button
+                key={item}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`relation-choice-btn ${active ? 'is-active' : ''}`}
+                onClick={() => {
+                  setMajor(item);
+                  if (major !== item) {
+                    setMinor('');
+                    setSub('');
+                  }
+                }}
+                disabled={saving}
+              >
+                {item}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2. 중분류 + 추천 칩 */}
+      <div className="field">
+        <label htmlFor="item-minor">중분류</label>
+        <input
+          id="item-minor"
+          type="text"
+          placeholder="예: 주방용품, 드링크, 상하의, 가구, 자연물, 육"
+          value={minor}
+          onChange={(e) => setMinor(e.target.value)}
+          disabled={saving}
+        />
+        {minorPresets.length > 0 && (
+          <div className="chip-picker" aria-label="중분류 추천 선택">
+            {minorPresets.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className={`mini-chip ${minor === preset ? 'is-selected' : ''}`}
+                onClick={() => {
+                  setMinor(preset);
+                  if (minor !== preset) setSub('');
+                }}
+                disabled={saving}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 3. 소분류 (선택) + 세부 사양 */}
+      <div className="color-fields-grid">
+        <div className="field">
+          <label htmlFor="item-sub">
+            소분류 <span className="field-inline-hint">(선택)</span>
+          </label>
+          <input
+            id="item-sub"
+            type="text"
+            placeholder="예: 식기, 주류, 차류, 소스류, 욕실, 차량"
+            value={sub}
+            onChange={(e) => setSub(e.target.value)}
+            disabled={saving}
+          />
+          {subPresets.length > 0 && (
+            <div className="chip-picker" aria-label="소분류 추천 선택">
+              {subPresets.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={`mini-chip ${sub === preset ? 'is-selected' : ''}`}
+                  onClick={() => setSub(sub === preset ? '' : preset)}
+                  disabled={saving}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="field">
+          <label htmlFor="item-detail">
+            세부 사양 <span className="field-inline-hint">(선택)</span>
+          </label>
+          <input
+            id="item-detail"
+            type="text"
+            placeholder="예: 검은색, 목욕, 무궁화꽃, 헌터, 고급, 아이"
+            value={detail}
+            onChange={(e) => setDetail(e.target.value)}
+            disabled={saving}
+          />
+          <div className="chip-picker">
+            <button
+              type="button"
+              aria-pressed={isElectronic}
+              className={`ability-trigger-btn item-electronic-toggle ${
+                isElectronic ? 'is-active' : ''
+              }`}
+              onClick={() => setIsElectronic((prev) => !prev)}
+              disabled={saving}
+            >
+              <span className="ability-check-box" aria-hidden="true">
+                {isElectronic && <Check size={12} strokeWidth={2.8} />}
+              </span>
+              <Cpu size={13} />
+              <span>전자기기</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. 제목 (기존 유지) */}
+      <div className="field">
+        <label htmlFor="item-title">
+          제목 <span className="req">*</span>
+        </label>
+        <input
+          id="item-title"
+          type="text"
+          placeholder="예: 식초, 수건, 양복, 소파, 세단, 명함"
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setLocalError(null);
+          }}
+          autoFocus
+          disabled={saving}
+        />
+      </div>
+
+      {/* 5. 설명 (기존 유지) */}
+      <div className="field entry-content-field">
+        <label htmlFor="item-description">설명</label>
+        <textarea
+          id="item-description"
+          rows={9}
+          placeholder="물품의 특징, 용도, 설정, 메모 등을 자유롭게 적어 주세요."
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          disabled={saving}
+        />
+      </div>
+
+      {localError && (
+        <div className="alert alert-error" role="alert">
+          <span>{localError}</span>
+        </div>
+      )}
+
+      <div className="entry-editor-footer">
+        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={saving}>
+          취소
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {saving ? '저장 중...' : mode === 'create' ? '물품 추가하기' : '변경사항 저장'}
+        </button>
+      </div>
+    </form>
+  );
+}
