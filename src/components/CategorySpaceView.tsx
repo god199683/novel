@@ -58,6 +58,16 @@ import {
   type AbilityTrigger,
 } from '../lib/abilityUtils';
 import {
+  AFFINITY_LABELS,
+  groupRelationEntries,
+  parseRelationContent,
+  serializeRelationContent,
+  SPECIES_LABELS,
+  type RelationAffinity,
+  type RelationBond,
+  type RelationMeta,
+} from '../lib/relationUtils';
+import {
   findCategoryForSpace,
   getAllCategoriesForSpace,
   MATERIAL_CATEGORIES,
@@ -71,11 +81,15 @@ import { PatternEntryEditor } from './PatternEntryEditor';
 import { PatternEntryReader } from './PatternEntryReader';
 import { AbilityEntryEditor } from './AbilityEntryEditor';
 import { AbilityEntryReader } from './AbilityEntryReader';
+import { RelationEntryEditor } from './RelationEntryEditor';
+import { RelationEntryReader } from './RelationEntryReader';
 
 type SortKey = 'updated' | 'title' | 'created';
 type PatternKindFilter = 'all' | PatternKind;
 type AbilityOriginFilter = 'all' | AbilityOrigin;
 type AbilityTriggerFilter = 'all' | AbilityTrigger;
+type RelationAffinityFilter = 'all' | RelationAffinity;
+type RelationBondFilter = 'all' | RelationBond;
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -107,6 +121,10 @@ export function CategorySpaceView() {
   const [patternClassFilter, setPatternClassFilter] = useState<string>('all');
   const [abilityOriginFilter, setAbilityOriginFilter] = useState<AbilityOriginFilter>('all');
   const [abilityTriggerFilter, setAbilityTriggerFilter] = useState<AbilityTriggerFilter>('all');
+  const [relationAffinityFilter, setRelationAffinityFilter] =
+    useState<RelationAffinityFilter>('all');
+  const [relationBondFilter, setRelationBondFilter] = useState<RelationBondFilter>('all');
+  const [relationWorldFilter, setRelationWorldFilter] = useState<string>('all');
   const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
   const [collapsedFamilies, setCollapsedFamilies] = useState<Record<string, boolean>>({});
   const [collapsedPatternClasses, setCollapsedPatternClasses] = useState<Record<string, boolean>>(
@@ -115,6 +133,7 @@ export function CategorySpaceView() {
   const [collapsedAbilityOrigins, setCollapsedAbilityOrigins] = useState<Record<string, boolean>>(
     {}
   );
+  const [collapsedRelationBonds, setCollapsedRelationBonds] = useState<Record<string, boolean>>({});
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<'view' | 'create' | 'edit'>('view');
@@ -147,6 +166,7 @@ export function CategorySpaceView() {
   const activeCategoryKey = categoryMeta.key;
   const isColorCategory = activeCategoryKey === 'color';
   const isPatternCategory = activeCategoryKey === 'pattern';
+  const isRelationCategory = activeCategoryKey === 'relation';
   const isAbilityCategory = activeCategoryKey === 'ability';
   const isTitleOnlyCategory = activeCategoryKey === 'world';
   const CategoryIcon = getCategoryIcon(activeCategoryKey);
@@ -159,6 +179,15 @@ export function CategorySpaceView() {
   const entries = useMemo(
     () => allSpaceEntries.filter((item) => item.category === activeCategoryKey),
     [allSpaceEntries, activeCategoryKey]
+  );
+
+  const availableWorlds = useMemo(
+    () =>
+      allSpaceEntries
+        .filter((item) => item.category === 'world')
+        .map((item) => item.title)
+        .filter(Boolean),
+    [allSpaceEntries]
   );
 
   const showToast = useCallback((msg: string) => {
@@ -235,6 +264,9 @@ export function CategorySpaceView() {
     setPatternClassFilter('all');
     setAbilityOriginFilter('all');
     setAbilityTriggerFilter('all');
+    setRelationAffinityFilter('all');
+    setRelationBondFilter('all');
+    setRelationWorldFilter('all');
     setColorLetterFilter('all');
     setSelectMode(false);
     setBulkSelectedIds([]);
@@ -290,6 +322,22 @@ export function CategorySpaceView() {
         }
       }
 
+      if (isRelationCategory) {
+        const meta = parseRelationContent(item.content);
+        if (relationAffinityFilter !== 'all' && meta?.affinity !== relationAffinityFilter) {
+          return false;
+        }
+        if (relationBondFilter !== 'all' && meta?.bond !== relationBondFilter) {
+          return false;
+        }
+        if (
+          relationWorldFilter !== 'all' &&
+          !(meta?.worlds ?? []).includes(relationWorldFilter)
+        ) {
+          return false;
+        }
+      }
+
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) || item.content.toLowerCase().includes(q)
@@ -314,6 +362,10 @@ export function CategorySpaceView() {
     isAbilityCategory,
     abilityOriginFilter,
     abilityTriggerFilter,
+    isRelationCategory,
+    relationAffinityFilter,
+    relationBondFilter,
+    relationWorldFilter,
   ]);
 
   const colorSections = useMemo(() => {
@@ -422,6 +474,18 @@ export function CategorySpaceView() {
     }));
   };
 
+  const relationSections = useMemo(() => {
+    if (!isRelationCategory) return [];
+    return groupRelationEntries(filteredEntries);
+  }, [isRelationCategory, filteredEntries]);
+
+  const toggleRelationBondCollapse = (bondKey: string) => {
+    setCollapsedRelationBonds((prev) => ({
+      ...prev,
+      [bondKey]: !prev[bondKey],
+    }));
+  };
+
   const selectedEntry = useMemo(
     () => entries.find((item) => item.id === selectedId) ?? null,
     [entries, selectedId]
@@ -441,6 +505,11 @@ export function CategorySpaceView() {
     if (!isAbilityCategory || !selectedEntry) return null;
     return parseAbilityContent(selectedEntry.content);
   }, [isAbilityCategory, selectedEntry]);
+
+  const selectedRelationMeta = useMemo(() => {
+    if (!isRelationCategory || !selectedEntry) return null;
+    return parseRelationContent(selectedEntry.content);
+  }, [isRelationCategory, selectedEntry]);
 
   const startCreate = () => {
     setDraftTitle('');
@@ -619,6 +688,40 @@ export function CategorySpaceView() {
         });
         applySavedEntry(updated, false);
         showToast(`「${updated.title}」 능력을 수정했습니다.`);
+      }
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        setNeedsSchemaSetup(true);
+      } else {
+        setError(formatSaveError(err));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveRelationDraft = async (payload: { title: string; meta: RelationMeta }) => {
+    if (!id) return;
+    setSaving(true);
+    setError(null);
+    const serialized = serializeRelationContent(payload.meta);
+    try {
+      if (editorMode === 'create') {
+        const created = await createNovelEntry({
+          space_id: id,
+          category: 'relation',
+          title: payload.title,
+          content: serialized,
+        });
+        applySavedEntry(created, true);
+        showToast(`「${created.title}」 관계를 추가했습니다.`);
+      } else if (editorMode === 'edit' && selectedEntry) {
+        const updated = await updateNovelEntry(selectedEntry.id, {
+          title: payload.title,
+          content: serialized,
+        });
+        applySavedEntry(updated, false);
+        showToast(`「${updated.title}」 관계를 수정했습니다.`);
       }
     } catch (err) {
       if (isMissingTableError(err)) {
@@ -896,6 +999,67 @@ export function CategorySpaceView() {
                       {availablePatternClasses.map((cls) => (
                         <option key={cls} value={cls}>
                           {cls}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
+
+              {isRelationCategory && (
+                <div className="pattern-filter-bar">
+                  <div className="pattern-kind-pills">
+                    {(
+                      [
+                        ['all', '전체'],
+                        ['enemy', '적'],
+                        ['distrust', '불신'],
+                        ['neutral', '중립'],
+                        ['trust', '신뢰'],
+                        ['ally', '아군'],
+                      ] as [RelationAffinityFilter, string][]
+                    ).map(([k, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`mini-chip ${relationAffinityFilter === k ? 'is-selected' : ''}`}
+                        onClick={() => setRelationAffinityFilter(k)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pattern-kind-pills">
+                    {(
+                      [
+                        ['all', '전체 관계'],
+                        ['family', '가족'],
+                        ['partner', '파트너'],
+                        ['friend', '친구'],
+                        ['acquaintance', '지인'],
+                      ] as [RelationBondFilter, string][]
+                    ).map(([k, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`mini-chip ${relationBondFilter === k ? 'is-selected' : ''}`}
+                        onClick={() => setRelationBondFilter(k)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {availableWorlds.length > 0 && (
+                    <select
+                      className="select-input entry-sort"
+                      value={relationWorldFilter}
+                      onChange={(e) => setRelationWorldFilter(e.target.value)}
+                      aria-label="세계관 필터"
+                    >
+                      <option value="all">모든 세계관</option>
+                      {availableWorlds.map((w) => (
+                        <option key={w} value={w}>
+                          {w}
                         </option>
                       ))}
                     </select>
@@ -1355,6 +1519,96 @@ export function CategorySpaceView() {
                   );
                 })}
               </div>
+            ) : isRelationCategory ? (
+              <div className="entry-list color-tree-list">
+                {relationSections.map((section) => {
+                  const isCollapsed = Boolean(collapsedRelationBonds[section.bondKey]);
+                  return (
+                    <div key={section.bondKey} className="color-letter-section">
+                      <button
+                        type="button"
+                        className="color-letter-heading pattern-group-heading"
+                        onClick={() => toggleRelationBondCollapse(section.bondKey)}
+                      >
+                        <span className="pattern-group-heading-left">
+                          {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          <span className="color-letter-badge">{section.label}</span>
+                        </span>
+                        <span className="color-letter-count">{section.items.length}명</span>
+                      </button>
+
+                      {!isCollapsed &&
+                        section.items.map(({ entry, meta }) => {
+                          const active = editorMode !== 'create' && entry.id === selectedId;
+                          const isBulkChecked = bulkSelectedSet.has(entry.id);
+                          return (
+                            <div
+                              key={entry.id}
+                              role="button"
+                              tabIndex={0}
+                              className={`entry-item pattern-grouped-item ${
+                                selectMode
+                                  ? isBulkChecked
+                                    ? 'is-bulk-checked'
+                                    : ''
+                                  : active
+                                    ? 'is-selected'
+                                    : ''
+                              }`}
+                              onClick={() =>
+                                selectMode ? toggleBulkItem(entry.id) : handleSelectEntry(entry)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  if (selectMode) {
+                                    toggleBulkItem(entry.id);
+                                  } else {
+                                    handleSelectEntry(entry);
+                                  }
+                                }
+                              }}
+                            >
+                              <div className="color-tree-row">
+                                {selectMode && (
+                                  <span className="bulk-checkbox-icon" aria-hidden="true">
+                                    {isBulkChecked ? (
+                                      <CheckSquare size={15} className="bulk-check-active" />
+                                    ) : (
+                                      <Square size={15} />
+                                    )}
+                                  </span>
+                                )}
+                                <div className="color-tree-text">
+                                  <span className="entry-item-title">
+                                    {entry.is_pinned && <Pin size={12} className="pin-inline" />}
+                                    {entry.title}
+                                  </span>
+                                  {meta && (
+                                    <span className="color-tree-sub">
+                                      {[
+                                        meta.honorific,
+                                        SPECIES_LABELS[meta.species],
+                                        meta.occupation,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                    </span>
+                                  )}
+                                </div>
+                                {meta && (
+                                  <span className={`affinity-badge is-${meta.affinity}`}>
+                                    {AFFINITY_LABELS[meta.affinity]}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <div className="entry-list">
                 {filteredEntries.map((entry) => {
@@ -1487,6 +1741,19 @@ export function CategorySpaceView() {
                   }}
                   onSave={handleSaveAbilityDraft}
                 />
+              ) : isRelationCategory ? (
+                <RelationEntryEditor
+                  mode={editorMode}
+                  initialMeta={editorMode === 'edit' ? selectedRelationMeta : null}
+                  initialName={editorMode === 'edit' ? selectedEntry?.title ?? '' : ''}
+                  availableWorlds={availableWorlds}
+                  saving={saving}
+                  onCancel={() => {
+                    setEditorMode('view');
+                    setError(null);
+                  }}
+                  onSave={handleSaveRelationDraft}
+                />
               ) : (
                 <form className="entry-editor" onSubmit={handleSaveStandardDraft}>
                   <div className="entry-editor-head">
@@ -1588,6 +1855,15 @@ export function CategorySpaceView() {
                   entry={selectedEntry}
                   meta={selectedAbilityParsed.meta}
                   description={selectedAbilityParsed.description}
+                  formattedDate={formatDate(selectedEntry.updated_at)}
+                  onTogglePin={handleTogglePin}
+                  onEdit={startEdit}
+                  onDelete={setDeletingEntry}
+                />
+              ) : isRelationCategory && selectedRelationMeta ? (
+                <RelationEntryReader
+                  entry={selectedEntry}
+                  meta={selectedRelationMeta}
                   formattedDate={formatDate(selectedEntry.updated_at)}
                   onTogglePin={handleTogglePin}
                   onEdit={startEdit}

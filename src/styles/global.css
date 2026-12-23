@@ -2526,6 +2526,236 @@ select {
   color: #3d6386;
 }
 
+/* ==========================================================================
+   Relation (관계) Category Special Editor & Reader
+   ========================================================================== */
+.world-empty-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: #f8fbff;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.world-multi-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.world-select-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #f8fbff;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.world-select-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--accent);
+}
+
+.world-select-chip.is-selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.relation-pill-row {
+  display: grid;
+  gap: 8px;
+}
+
+.relation-pill-row.is-five {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.relation-pill-row.is-four {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.relation-choice-btn {
+  height: 38px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #f8fbff;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.relation-choice-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--accent);
+}
+
+.relation-choice-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.relation-choice-btn.affinity-enemy.is-active {
+  background: #d1434b;
+  border-color: #d1434b;
+}
+
+.relation-choice-btn.affinity-distrust.is-active {
+  background: #d47a1f;
+  border-color: #d47a1f;
+}
+
+.relation-choice-btn.affinity-neutral.is-active {
+  background: #5b7288;
+  border-color: #5b7288;
+}
+
+.relation-choice-btn.affinity-trust.is-active {
+  background: #1f7ad1;
+  border-color: #1f7ad1;
+}
+
+.relation-choice-btn.affinity-ally.is-active {
+  background: #1c8c72;
+  border-color: #1c8c72;
+}
+
+.affinity-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.affinity-badge.is-enemy {
+  background: #ffe9eb;
+  color: #c22e38;
+}
+
+.affinity-badge.is-distrust {
+  background: #fff3e3;
+  color: #b56114;
+}
+
+.affinity-badge.is-neutral {
+  background: #edf3f8;
+  color: #52687e;
+}
+
+.affinity-badge.is-trust {
+  background: #e4f2ff;
+  color: #1766b3;
+}
+
+.affinity-badge.is-ally {
+  background: #e2f6f0;
+  color: #146e5a;
+}
+
+.relation-bond-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef3fe;
+  color: #3452a3;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.relation-honorific-sub {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.relation-worlds-row {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.relation-worlds-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.relation-worlds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.relation-world-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.relation-profile-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.relation-profile-value {
+  margin-top: 4px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.relation-profile-value.is-empty {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.relation-personality-box {
+  margin-top: 14px;
+  padding: 15px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #f8fbff;
+}
+
+.relation-personality-body {
+  margin-top: 6px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .color-family-group {
   border-bottom: 1px solid #edf5fc;
 }
@@ -2764,7 +2994,16 @@ select {
   }
 
   .color-fields-grid,
-  .color-info-grid {
+  .color-info-grid,
+  .relation-profile-grid {
     grid-template-columns: 1fr;
+  }
+
+  .relation-pill-row.is-five {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .relation-pill-row.is-four {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
