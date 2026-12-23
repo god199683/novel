@@ -8,6 +8,7 @@ export interface KnowledgeMeta {
 export const KNOWLEDGE_MAJOR_PRESETS = [
   '미술',
   '음악',
+  '무용·공연',
   '문학',
   '과학',
   '역사',
@@ -20,7 +21,8 @@ export const KNOWLEDGE_MAJOR_PRESETS = [
   '마법·오컬트',
   '무술·전술',
   '사회·경제',
-  '의학·생활',
+  '의학·건강',
+  '생활·복식',
   '기타',
 ] as const;
 
@@ -229,7 +231,7 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
     major: '스포츠',
     minor: '기록·개인 종목',
     keywords: [
-      '스포츠', '올림픽', '체육', '육상', '수영', '체조', '양궁', '사격',
+      '스포츠', '올림픽', '경기 종목', '체육', '육상', '수영', '체조', '양궁', '사격',
       '승마', '사이클', '스케이팅', '피겨', '스키', '마라톤', '역도',
       '조정', '카누', '클라이밍', '운동 경기', '선수권',
     ],
@@ -238,7 +240,7 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
     major: '요리·음식',
     minor: '전통·세계 요리',
     keywords: [
-      '한식', '한국 요리', '중식', '중국 요리', '일식', '일본 요리',
+      '한식', '한국 요리', '한국 음식', '조선 요리', '중식', '중국 요리', '일식', '일본 요리',
       '양식', '프랑스 요리', '이탈리아 요리', '한정식', '전통 요리', '향토 음식',
     ],
   },
@@ -254,14 +256,31 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
     major: '언론·미디어',
     minor: '보도·뉴스',
     keywords: [
-      '뉴스', '언론', '신문', '방송', '보도', '저널리즘', '기자', '통신사', '매스미디어',
-      '대중매체', '라디오', '텔레비전', '시사', '취재', '보도자료', '미디어', '잡지',
+      '뉴스', '언론', '신문', '보도', '저널리즘', '기자', '통신사', '매스미디어',
+      '대중매체', '시사', '취재', '보도자료', '잡지',
     ],
   },
   {
     major: '언론·미디어',
-    minor: '영상·콘텐츠',
-    keywords: ['영화', '드라마', '애니메이션', '다큐멘터리', '웹툰', '만화', '비디오 게임', '콘텐츠', '연출', '촬영'],
+    minor: '방송·영상',
+    keywords: [
+      '프로그램 감독', '프로듀서', '방송 프로그램', '방송국', '방송', '라디오', '텔레비전',
+      '영화', '드라마', '애니메이션', '다큐멘터리', '웹툰', '만화', '비디오 게임',
+      '콘텐츠', '연출', '촬영', '미디어', '예능',
+    ],
+  },
+  {
+    major: '무용·공연',
+    minor: '무용·춤',
+    keywords: [
+      '무용', '춤', '삼바', '발레', '탱고', '살사', '왈츠', '플라멩코', '탭댄스',
+      '현대무용', '한국무용', '안무', '비보잉', '댄스', '민속춤', '사교춤',
+    ],
+  },
+  {
+    major: '무용·공연',
+    minor: '연극·공연',
+    keywords: ['연극', '뮤지컬', '공연 예술', '마임', '인형극', '가부키', '판소리', '창극', '오페레타'],
   },
   {
     major: '미술',
@@ -339,6 +358,11 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
   },
   {
     major: '역사',
+    minor: '세시·전통',
+    keywords: ['명절', '절기', '세시풍속', '민속', '전통 의례', '제사', '풍습'],
+  },
+  {
+    major: '역사',
     minor: '역사·문화',
     keywords: ['역사학', '제국', '왕국', '왕조', '혁명', '전쟁사', '봉건제', '기사도', '문명', '고고학', '유적', '세계사', '한국사'],
   },
@@ -355,30 +379,51 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
   {
     major: '사회·경제',
     minor: '정치·경제',
-    keywords: ['경제학', '정치학', '법률', '화폐', '무역', '금융', '민주주의', '군주제', '외교', '헌법', '길드', '인플레이션'],
+    keywords: ['경제학', '정치학', '법률', '화폐', '무역', '금융', '민주주의', '군주제', '외교', '헌법', '길드', '인플레이션', '저작권', '퍼블릭 도메인'],
   },
   {
-    major: '의학·생활',
-    minor: '의학·생활',
-    keywords: ['의학', '해부학', '질병', '약리학', '치료법', '백신', '복식', '전통 의상', '직물', '패션', '의복'],
+    major: '의학·건강',
+    minor: '질병·증상',
+    keywords: [
+      '질병', '질환', '증상', '증후군', '병명', '감염병', '전염병', '감기', '독감', '알레르기',
+      '염증', '암', '당뇨', '고혈압', '불면증', '우울증', '두통', '냉방병', '열사병', '식중독',
+    ],
+  },
+  {
+    major: '의학·건강',
+    minor: '의학·치료',
+    keywords: [
+      '의학', '해부학', '약리학', '생리학', '병리학', '치료법', '수술', '백신', '항생제',
+      '약물', '진단', '예방접종', '의료', '임상', '한의학', '면역학',
+    ],
+  },
+  {
+    major: '생활·복식',
+    minor: '복식·생활',
+    keywords: ['복식', '전통 의상', '직물', '패션', '의복', '한복', '기모노', '가구', '인테리어', '원예', '공구'],
   },
 ];
 
 export function classifyKnowledgeTaxonomy(
   title: string,
   summary: string,
-  wikiDesc = ''
+  wikiDesc = '',
+  wikiCategories: string[] = []
 ): KnowledgeMeta {
-  const combined = `${title} ${wikiDesc} ${summary}`.toLowerCase();
+  const titleLower = title.toLowerCase();
+  const catLower = wikiCategories.join(' ').toLowerCase();
+  const descLower = wikiDesc.toLowerCase();
+  const summaryLower = summary.toLowerCase();
 
   let best: { major: string; minor: string; score: number } | null = null;
   for (const rule of TAXONOMY_RULES) {
     let score = 0;
     for (const kw of rule.keywords) {
       const k = kw.toLowerCase();
-      if (title.toLowerCase().includes(k)) score += 4;
-      else if (wikiDesc.toLowerCase().includes(k)) score += 3;
-      else if (combined.includes(k)) score += 1;
+      if (titleLower.includes(k)) score += k.length >= 3 || titleLower === k ? 8 : 5;
+      else if (catLower.includes(k)) score += 4;
+      else if (descLower.includes(k)) score += 3;
+      else if (summaryLower.includes(k)) score += 1;
     }
     if (score > 0 && (!best || score > best.score)) {
       best = { major: rule.major, minor: rule.minor, score };
@@ -423,11 +468,87 @@ interface WikiSummaryResponse {
   description?: string;
 }
 
+interface WikiPageBatchItem {
+  title: string;
+  extract: string;
+  description: string;
+  categories: string[];
+  isDisambiguation: boolean;
+}
+
+const WIKI_HEADERS: HeadersInit = {
+  Accept: 'application/json',
+  'Api-User-Agent': 'NovelArchiveWeb/1.0 (https://god199683.github.io/novel/)',
+};
+
+async function fetchWikiBatchPages(pageTitles: string[]): Promise<Map<string, WikiPageBatchItem>> {
+  const result = new Map<string, WikiPageBatchItem>();
+  const unique = Array.from(new Set(pageTitles.map((t) => t.trim()).filter(Boolean)));
+  if (unique.length === 0) return result;
+
+  try {
+    const res = await fetch(
+      `https://ko.wikipedia.org/w/api.php?action=query&prop=extracts|categories|description|pageprops&exintro=1&explaintext=1&exsentences=3&exlimit=10&clshow=!hidden&cllimit=20&ppprop=disambiguation&redirects=1&titles=${encodeURIComponent(
+        unique.join('|')
+      )}&format=json&origin=*`,
+      { headers: WIKI_HEADERS }
+    );
+    if (!res.ok) return result;
+    const data = (await res.json()) as {
+      query?: {
+        redirects?: { from: string; to: string }[];
+        pages?: Record<
+          string,
+          {
+            title?: string;
+            missing?: string;
+            extract?: string;
+            description?: string;
+            categories?: { title: string }[];
+            pageprops?: { disambiguation?: string };
+          }
+        >;
+      };
+    };
+
+    const pages = data.query?.pages;
+    if (!pages) return result;
+
+    const byNormalizedTitle = new Map<string, WikiPageBatchItem>();
+    for (const page of Object.values(pages)) {
+      if (!page.title || page.missing !== undefined) continue;
+      const item: WikiPageBatchItem = {
+        title: page.title,
+        extract: page.extract ?? '',
+        description: page.description ?? '',
+        categories: (page.categories ?? [])
+          .map((c) => c.title.replace(/^분류:/, '').trim())
+          .filter(Boolean),
+        isDisambiguation:
+          page.pageprops !== undefined && 'disambiguation' in page.pageprops,
+      };
+      byNormalizedTitle.set(normalizeTitle(page.title), item);
+      result.set(normalizeTitle(page.title), item);
+    }
+
+    // 리다이렉트 원본 표제어로도 바로 조회할 수 있게 매핑
+    for (const redir of data.query?.redirects ?? []) {
+      const target = byNormalizedTitle.get(normalizeTitle(redir.to));
+      if (target) {
+        result.set(normalizeTitle(redir.from), target);
+      }
+    }
+  } catch {
+    // 네트워크 실패 시 빈 맵 반환
+  }
+  return result;
+}
+
 async function fetchWikiSummary(pageTitle: string): Promise<WikiSummaryResponse | null> {
   try {
     const res = await fetch(
       `https://ko.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pageTitle)}`,
-      { headers: { Accept: 'application/json' } }
+      { headers: WIKI_HEADERS }
     );
     if (!res.ok) return null;
     return (await res.json()) as WikiSummaryResponse;
@@ -448,7 +569,7 @@ async function searchWikiTitles(query: string): Promise<WikiSearchHit[]> {
       `https://ko.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
         query
       )}&srlimit=6&format=json&origin=*`,
-      { headers: { Accept: 'application/json' } }
+      { headers: WIKI_HEADERS }
     );
     if (!res.ok) return [];
     const data = (await res.json()) as {
@@ -458,6 +579,123 @@ async function searchWikiTitles(query: string): Promise<WikiSearchHit[]> {
   } catch {
     return [];
   }
+}
+
+const DISAMBIG_BOILERPLATE_TITLES = new Set([
+  '위키낱말사전',
+  '위키백과',
+  '대한민국',
+  '한국',
+  '미국',
+  '일본',
+  '중국',
+  '영국',
+  '프랑스',
+  '독일',
+  '러시아',
+  '조선',
+  '영어',
+  '한국어',
+]);
+
+async function fetchDisambiguationLinks(pageTitle: string, extract = ''): Promise<string[]> {
+  try {
+    const res = await fetch(
+      `https://ko.wikipedia.org/w/api.php?action=query&prop=links&plnamespace=0&pllimit=30&titles=${encodeURIComponent(
+        pageTitle
+      )}&format=json&origin=*`,
+      { headers: WIKI_HEADERS }
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            links?: { title: string }[];
+          }
+        >;
+      };
+    };
+    const pages = data.query?.pages;
+    if (!pages) return [];
+    const rawLinks: string[] = [];
+    for (const page of Object.values(pages)) {
+      for (const link of page.links ?? []) {
+        const t = link.title.trim();
+        if (!t || DISAMBIG_BOILERPLATE_TITLES.has(t)) continue;
+        if (normalizeTitle(t) === normalizeTitle(pageTitle)) continue;
+        rawLinks.push(t);
+      }
+    }
+
+    // 동음이의어 본문에 등장하는 순서대로 정렬 (위키백과 편집자가 가장 대표적인 뜻을 위에 배치함)
+    const normalizedExtract = extract.toLowerCase();
+    const withPos = rawLinks.map((linkTitle, originalIdx) => {
+      const base = linkTitle.replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase();
+      const pos = base.length >= 2 ? normalizedExtract.indexOf(base) : -1;
+      return { linkTitle, pos, originalIdx };
+    });
+
+    withPos.sort((a, b) => {
+      const aFound = a.pos >= 0;
+      const bFound = b.pos >= 0;
+      if (aFound && bFound) return a.pos - b.pos;
+      if (aFound) return -1;
+      if (bFound) return 1;
+      return a.originalIdx - b.originalIdx;
+    });
+
+    return withPos.map((item) => item.linkTitle);
+  } catch {
+    return [];
+  }
+}
+
+function parseDisambiguationExtractFallback(extract: string): KnowledgeCandidate[] {
+  const cleaned = extract
+    .replace(/^[^\n.]*?(?:뜻을 가지고 있다|여러 뜻이 있다|다음을 가리킨다|다음을 의미한다)\.\s*/, '')
+    .trim();
+  if (!cleaned) return [];
+  const lines = cleaned
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 6);
+
+  const rawItems = lines.slice(0, 5).map((line) => {
+    const m = line.match(
+      /^([^:(은는이가의]+?)(?:\s*\(([^)]{1,24})\))?(?:\s*[:：]|은\s|는\s|이\s|가\s|의\s)/
+    );
+    const base = m ? m[1].trim() : line.split(/[:(]/)[0].trim().slice(0, 18);
+    const paren = m?.[2]?.trim() ?? '';
+    return { base: base || line.slice(0, 16).trim(), paren, line };
+  });
+
+  // 같은 표제어가 반복될 때(예: 한식(韓食) / 한식(寒食)) 괄호 표기를 유지해 구분
+  const baseCounts = new Map<string, number>();
+  for (const item of rawItems) {
+    baseCounts.set(item.base, (baseCounts.get(item.base) ?? 0) + 1);
+  }
+
+  const seenLabels = new Set<string>();
+  const candidates: KnowledgeCandidate[] = [];
+  for (const { base, paren, line } of rawItems) {
+    const needParen = (baseCounts.get(base) ?? 0) > 1 && Boolean(paren);
+    let label = needParen ? `${base}(${paren})` : base;
+    if (seenLabels.has(label)) {
+      label = `${label} ${candidates.length + 1}`;
+    }
+    seenLabels.add(label);
+
+    const taxonomy = classifyKnowledgeTaxonomy(label, line, '');
+    candidates.push({
+      pageTitle: label,
+      major: taxonomy.major,
+      minor: taxonomy.minor,
+      summary: line.endsWith('.') ? line : `${line}.`,
+    });
+  }
+  return candidates;
 }
 
 function normalizeTitle(raw: string): string {
@@ -489,54 +727,163 @@ export async function lookupKnowledgeInfo(rawTitle: string): Promise<KnowledgeLo
   const localPreset = findLocalKnowledgePreset(title);
   if (localPreset) return localPreset;
 
-  // 2) 한국어 위키백과 공개 REST 요약 조회 (API 키 불필요, CORS 허용)
-  const direct = await fetchWikiSummary(title);
-  if (direct && direct.extract && direct.type !== 'disambiguation') {
-    const concise = trimToConciseSummary(direct.extract);
+  // 2) 단일 MediaWiki 배치 호출로 요약 + 공식 분류 + 동음이의어 여부 한 번에 조회 (1 요청!)
+  const directBatch = await fetchWikiBatchPages([title]);
+  const directPage = directBatch.get(normalizeTitle(title));
+
+  if (directPage && directPage.extract && !directPage.isDisambiguation) {
+    const concise = trimToConciseSummary(directPage.extract);
     const taxonomy = classifyKnowledgeTaxonomy(
-      direct.title ?? title,
-      direct.extract,
-      direct.description ?? ''
+      directPage.title,
+      directPage.extract,
+      directPage.description,
+      directPage.categories
     );
     return {
       major: taxonomy.major,
       minor: taxonomy.minor,
       summary: concise,
       source: 'wikipedia',
-      matchedTitle: direct.title ?? title,
+      matchedTitle: directPage.title,
     };
   }
 
-  // 3) 동음이의어 문서이거나 정확한 표제어가 다를 때(예: 한식 -> 한국 요리 / 한식 (절기))
-  //    위키백과 검색으로 관련 후보를 찾아 가장 적합한 문서를 적용하고 후보 목록도 함께 반환
+  // 배치 조회가 실패했을 때 REST 요약 단일 폴백
+  let disambigTitle = directPage?.isDisambiguation ? directPage.title : '';
+  let disambigExtract = directPage?.isDisambiguation ? directPage.extract : '';
+  if (!directPage) {
+    const restDirect = await fetchWikiSummary(title);
+    if (restDirect && restDirect.extract && restDirect.type !== 'disambiguation') {
+      const matchedTitle = restDirect.title ?? title;
+      const concise = trimToConciseSummary(restDirect.extract);
+      const taxonomy = classifyKnowledgeTaxonomy(
+        matchedTitle,
+        restDirect.extract,
+        restDirect.description ?? ''
+      );
+      return {
+        major: taxonomy.major,
+        minor: taxonomy.minor,
+        summary: concise,
+        source: 'wikipedia',
+        matchedTitle,
+      };
+    }
+    if (restDirect?.type === 'disambiguation') {
+      disambigTitle = restDirect.title ?? title;
+      disambigExtract = restDirect.extract ?? '';
+    }
+  }
+
+  // 3) 동음이의어 문서일 경우: 실제 뜻 링크를 1번의 배치 요청으로 한꺼번에 요약+분류 조회
+  if (disambigTitle) {
+    // exintro는 동음이의어 목록(<ul>)을 잘라낼 수 있으므로, 목록 텍스트가 부족하면 REST 요약에서 전체 목록을 가져옴
+    let fullDisambigExtract = disambigExtract;
+    if (!fullDisambigExtract.includes('\n')) {
+      const restDisambig = await fetchWikiSummary(disambigTitle);
+      if (restDisambig?.extract) {
+        fullDisambigExtract = restDisambig.extract;
+      }
+    }
+
+    const disambigLinks = await fetchDisambiguationLinks(disambigTitle, fullDisambigExtract);
+    const targetLinks = disambigLinks.slice(0, 8);
+
+    if (targetLinks.length > 0) {
+      const pagesMap = await fetchWikiBatchPages(targetLinks);
+      const ranked: { candidate: KnowledgeCandidate; score: number }[] = [];
+
+      for (let i = 0; i < targetLinks.length; i++) {
+        const linkTitle = targetLinks[i];
+        const page = pagesMap.get(normalizeTitle(linkTitle));
+        if (!page || !page.extract || page.isDisambiguation) continue;
+
+        const concise = trimToConciseSummary(page.extract);
+        const taxonomy = classifyKnowledgeTaxonomy(
+          page.title,
+          page.extract,
+          page.description,
+          page.categories
+        );
+
+        let score = (targetLinks.length - i) * 3;
+        if (!page.title.includes('(')) score += 4;
+        if (page.extract.toLowerCase().includes(title.toLowerCase())) score += 3;
+
+        ranked.push({
+          score,
+          candidate: {
+            pageTitle: page.title,
+            major: taxonomy.major,
+            minor: taxonomy.minor,
+            summary: concise,
+          },
+        });
+      }
+
+      if (ranked.length > 0) {
+        ranked.sort((a, b) => b.score - a.score);
+        const candidates = ranked.slice(0, 5).map((r) => r.candidate);
+        const primary = candidates[0];
+        return {
+          major: primary.major,
+          minor: primary.minor,
+          summary: primary.summary,
+          source: 'wikipedia',
+          matchedTitle: primary.pageTitle,
+          candidates: candidates.length > 1 ? candidates : undefined,
+        };
+      }
+    }
+
+    // 링크 조회가 실패/제한되더라도 이미 받아온 동음이의어 본문 목록에서 즉시 추출 (무요청 폴백)
+    const fallbackCands = parseDisambiguationExtractFallback(fullDisambigExtract);
+    if (fallbackCands.length > 0) {
+      const primary = fallbackCands[0];
+      return {
+        major: primary.major,
+        minor: primary.minor,
+        summary: primary.summary,
+        source: 'wikipedia',
+        matchedTitle: primary.pageTitle,
+        candidates: fallbackCands.length > 1 ? fallbackCands : undefined,
+      };
+    }
+  }
+
+  // 4) 정확한 표제어가 없거나 띄어쓰기·약어가 다를 때: 위키백과 검색 후 1번의 배치 요청
   const searchHits = await searchWikiTitles(title);
-  const disambigTitle = direct?.type === 'disambiguation' ? normalizeTitle(direct.title ?? title) : '';
+  const disambigNorm = disambigTitle ? normalizeTitle(disambigTitle) : '';
   const filteredHits = searchHits
-    .filter((hit) => normalizeTitle(hit.title) !== disambigTitle)
+    .filter((hit) => normalizeTitle(hit.title) !== disambigNorm)
     .slice(0, 4);
 
   if (filteredHits.length > 0) {
-    const summaries = await Promise.all(filteredHits.map((hit) => fetchWikiSummary(hit.title)));
+    const pagesMap = await fetchWikiBatchPages(filteredHits.map((h) => h.title));
     const ranked: { candidate: KnowledgeCandidate; score: number }[] = [];
 
     for (let i = 0; i < filteredHits.length; i++) {
       const hit = filteredHits[i];
-      const sum = summaries[i];
-      if (!sum || !sum.extract || sum.type === 'disambiguation') continue;
+      const page = pagesMap.get(normalizeTitle(hit.title));
+      if (!page || !page.extract || page.isDisambiguation) continue;
 
-      const pageTitle = sum.title ?? hit.title;
-      const concise = trimToConciseSummary(sum.extract);
-      const taxonomy = classifyKnowledgeTaxonomy(pageTitle, sum.extract, sum.description ?? '');
+      const concise = trimToConciseSummary(page.extract);
+      const taxonomy = classifyKnowledgeTaxonomy(
+        page.title,
+        page.extract,
+        page.description,
+        page.categories
+      );
 
       let score = (filteredHits.length - i) * 2;
-      if (!pageTitle.includes('(')) score += 2;
+      if (!page.title.includes('(')) score += 2;
       if ((hit.size ?? 0) >= 10000) score += 4;
-      if (sum.extract.includes(title) || (hit.snippet ?? '').includes(title)) score += 3;
+      if (page.extract.includes(title) || (hit.snippet ?? '').includes(title)) score += 3;
 
       ranked.push({
         score,
         candidate: {
-          pageTitle,
+          pageTitle: page.title,
           major: taxonomy.major,
           minor: taxonomy.minor,
           summary: concise,
@@ -559,7 +906,7 @@ export async function lookupKnowledgeInfo(rawTitle: string): Promise<KnowledgeLo
     }
   }
 
-  // 4) 로컬 분류 폴백
+  // 5) 로컬 분류 폴백
   const fallback = classifyKnowledgeTaxonomy(title, '');
   if (fallback.major !== '기타') {
     return {
