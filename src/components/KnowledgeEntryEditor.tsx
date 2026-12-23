@@ -117,7 +117,9 @@ export function KnowledgeEntryEditor({
       setLookupHint(
         result.source === 'wikipedia'
           ? `${result.major} - ${result.minor} - ${matchedLabel} (자동 요약 완료)`
-          : `${result.major} - ${result.minor} 분류 자동 지정됨`
+          : result.source === 'wiktionary'
+            ? `${result.major} - ${result.minor} - ${matchedLabel} (낱말사전 요약 완료)`
+            : `${result.major} - ${result.minor} 분류 자동 지정됨`
       );
     } finally {
       if (seq === reqSeqRef.current) {

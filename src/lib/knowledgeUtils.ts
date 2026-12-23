@@ -275,9 +275,11 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
     major: '직업',
     minor: '기술·서비스·전문직',
     keywords: [
-      '직업', '전문직', '직종', '직책', '개발자', '프로그래머', '엔지니어', '건축가',
+      '직업', '전문직', '직종', '직책', '직업으로 하는 사람', '종사하는 사람', '배달하는 사람',
+      '개발자', '프로그래머', '엔지니어', '건축가',
       '요리사', '셰프', '파티시에', '바리스타', '소믈리에', '제빵사', '조향사',
-      '대장장이', '공예가', '목수', '재봉사', '조종사', '파일럿', '승무원', '선장', '항해사',
+      '대장장이', '공예가', '도공', '목수', '재봉사', '조종사', '파일럿', '승무원', '선장', '항해사',
+      '배달부', '배달원', '우체부', '집배원', '택배기사', '운전사', '운전기사', '경비원', '청소부', '상인', '농부', '어부', '광부',
       '소방관', '경찰관', '형사', '탐정', '경호원', '군인', '운동선수', '심판', '코치',
     ],
   },
@@ -486,7 +488,7 @@ export interface KnowledgeLookupResult {
   major: string;
   minor: string;
   summary: string;
-  source: 'preset' | 'wikipedia' | 'local';
+  source: 'preset' | 'wikipedia' | 'wiktionary' | 'local';
   matchedTitle?: string;
   candidates?: KnowledgeCandidate[];
 }
@@ -749,6 +751,97 @@ export function findLocalKnowledgePreset(rawTitle: string): KnowledgeLookupResul
   return null;
 }
 
+function parseWiktionaryExtract(title: string, rawExtract: string): string {
+  if (!rawExtract.trim()) return '';
+
+  // 1) '== 한국어 ==' 섹션만 우선 추출 (없으면 전체 사용)
+  const koHeaderMatch = rawExtract.match(/==\s*한국어\s*==/);
+  let section = rawExtract;
+  if (koHeaderMatch && koHeaderMatch.index !== undefined) {
+    const afterKo = rawExtract.slice(koHeaderMatch.index + koHeaderMatch[0].length);
+    const nextLangMatch = afterKo.match(/\n==[^=]+==\s*\n/);
+    section = nextLangMatch && nextLangMatch.index !== undefined
+      ? afterKo.slice(0, nextLangMatch.index)
+      : afterKo;
+  }
+
+  // 2) 품사 섹션(명사/동사/형용사 등) 본문 추출
+  const posRegex = /===\s*(?:고유\s*명사|의존\s*명사|명사|동사|형용사|부사|관형사|대명사|수사|감탄사)\s*===/;
+  const posMatch = section.match(posRegex);
+  if (posMatch && posMatch.index !== undefined) {
+    const afterPos = section.slice(posMatch.index + posMatch[0].length);
+    const nextSubMatch = afterPos.match(/\n===+[^=]+===+/);
+    section = nextSubMatch && nextSubMatch.index !== undefined
+      ? afterPos.slice(0, nextSubMatch.index)
+      : afterPos;
+  }
+
+  // 3) 어원·발음·로마자·표제어 반복 줄을 제외하고 실제 뜻풀이 추출
+  const normalizedTitle = normalizeTitle(title);
+  const lines = section
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => {
+      if (l.length < 4) return false;
+      if (/^=/.test(l)) return false;
+      if (/^(어원|발음|IPA|로마자|활용|동의어|유의어|반의어|참고|번역|파생어|관련\s*어휘|예문)\s*[:：]?/i.test(l)) {
+        return false;
+      }
+      if (/^\(표준어|IPA\(표기\)|발음:\s*\[/.test(l)) return false;
+      // 표제어 + 로마자/한자 안내 줄 제외 (예: "배달부 (baedalbu) (한자 配達夫)")
+      const withoutParens = l.replace(/\([^)]*\)/g, '').trim();
+      if (normalizeTitle(withoutParens) === normalizedTitle) return false;
+      return true;
+    });
+
+  if (lines.length === 0) return '';
+  return trimToConciseSummary(lines.slice(0, 2).join(' '));
+}
+
+async function fetchWiktionaryDefinition(title: string): Promise<{
+  title: string;
+  summary: string;
+  categories: string[];
+} | null> {
+  try {
+    const res = await fetch(
+      `https://ko.wiktionary.org/w/api.php?action=query&prop=extracts|categories&explaintext=1&clshow=!hidden&cllimit=15&redirects=1&titles=${encodeURIComponent(
+        title
+      )}&format=json&origin=*`,
+      { headers: WIKI_HEADERS }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            title?: string;
+            missing?: string;
+            extract?: string;
+            categories?: { title: string }[];
+          }
+        >;
+      };
+    };
+    const pages = data.query?.pages;
+    if (!pages) return null;
+
+    for (const page of Object.values(pages)) {
+      if (!page.title || page.missing !== undefined || !page.extract) continue;
+      const summary = parseWiktionaryExtract(page.title, page.extract);
+      if (!summary) continue;
+      const categories = (page.categories ?? [])
+        .map((c) => c.title.replace(/^분류:/, '').trim())
+        .filter(Boolean);
+      return { title: page.title, summary, categories };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function lookupKnowledgeInfo(rawTitle: string): Promise<KnowledgeLookupResult | null> {
   const title = rawTitle.trim();
   if (title.length < 1) return null;
@@ -881,7 +974,22 @@ export async function lookupKnowledgeInfo(rawTitle: string): Promise<KnowledgeLo
     }
   }
 
-  // 4) 정확한 표제어가 없거나 띄어쓰기·약어가 다를 때: 위키백과 검색 후 1번의 배치 요청
+  // 4) 위키백과에 정확한 표제어가 없을 때: 한국어 위키낱말사전에서 단어 뜻 먼저 조회 (예: 배달부, 도공)
+  if (!disambigTitle) {
+    const dict = await fetchWiktionaryDefinition(title);
+    if (dict) {
+      const taxonomy = classifyKnowledgeTaxonomy(dict.title, dict.summary, '', dict.categories);
+      return {
+        major: taxonomy.major,
+        minor: taxonomy.minor,
+        summary: dict.summary,
+        source: 'wiktionary',
+        matchedTitle: dict.title,
+      };
+    }
+  }
+
+  // 5) 위키낱말사전에도 없을 때: 위키백과 검색 후 1번의 배치 요청
   const searchHits = await searchWikiTitles(title);
   const disambigNorm = disambigTitle ? normalizeTitle(disambigTitle) : '';
   const filteredHits = searchHits
