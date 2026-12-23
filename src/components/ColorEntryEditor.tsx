@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Pipette, Sparkles } from 'lucide-react';
 import {
-  findColorByName,
   formatRgb,
   getContrastTextColor,
   parseHex,
   parseRgb,
+  resolveColorByName,
   resolveColorFromRgb,
   rgbToHex,
   searchColors,
@@ -40,7 +40,7 @@ export function ColorEntryEditor({
   const base = initialMeta ?? DEFAULT_META;
 
   const [quickInput, setQuickInput] = useState('');
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeDropdown, setActiveDropdown] = useState<'quick' | 'ko' | 'en' | null>(null);
 
   const [koName, setKoName] = useState(
     mode === 'edit' ? initialMeta?.ko || initialTitle : base.ko
@@ -60,11 +60,12 @@ export function ColorEntryEditor({
     setRgbInput(next.rgb);
     setPickerHex(next.hex);
     setQuickInput('');
+    setActiveDropdown(null);
     setMatchHint(null);
     setLocalError(null);
   }, [mode, initialMeta, initialTitle]);
 
-  const applyDictItem = (item: ColorDictItem) => {
+  const applyDictItem = (item: ColorDictItem, hintText?: string) => {
     const rgb = parseHex(item.hex);
     const rgbStr = rgb ? formatRgb(rgb) : '';
     setKoName(item.ko);
@@ -72,12 +73,17 @@ export function ColorEntryEditor({
     setHexInput(item.hex);
     setRgbInput(rgbStr);
     setPickerHex(item.hex);
-    setMatchHint(`사전 일치: ${item.ko} (${item.en})`);
-    setShowSuggestions(false);
+    setMatchHint(hintText ?? `선택됨: ${item.ko} (${item.en})`);
+    setActiveDropdown(null);
     setLocalError(null);
   };
 
-  const applyFromRgb = (r: number, g: number, b: number, source: 'picker' | 'hex' | 'rgb' | 'quick') => {
+  const applyFromRgb = (
+    r: number,
+    g: number,
+    b: number,
+    source: 'picker' | 'hex' | 'rgb' | 'quick'
+  ) => {
     const { meta, isExactName } = resolveColorFromRgb({ r, g, b });
     setKoName(meta.ko);
     setEnName(meta.en);
@@ -92,28 +98,34 @@ export function ColorEntryEditor({
     setLocalError(null);
   };
 
-  // 통합 빠른 입력: 한글 / 영어 / HEX / RGB 아무거나 인식
+  // 통합 빠른 입력: 한글 / 영어 / 수식어 조합 / HEX / RGB 아무거나 인식
   const handleQuickInputChange = (value: string) => {
     setQuickInput(value);
-    setShowSuggestions(true);
+    setActiveDropdown('quick');
 
     const parsedHex = parseHex(value);
     if (parsedHex) {
       applyFromRgb(parsedHex.r, parsedHex.g, parsedHex.b, 'quick');
-      setShowSuggestions(false);
+      setActiveDropdown(null);
       return;
     }
 
     const parsedRgb = parseRgb(value);
     if (parsedRgb) {
       applyFromRgb(parsedRgb.r, parsedRgb.g, parsedRgb.b, 'quick');
-      setShowSuggestions(false);
+      setActiveDropdown(null);
       return;
     }
 
-    const exact = findColorByName(value);
-    if (exact) {
-      applyDictItem(exact);
+    const resolved = resolveColorByName(value);
+    if (resolved) {
+      setKoName(resolved.meta.ko);
+      setEnName(resolved.meta.en);
+      setHexInput(resolved.meta.hex);
+      setRgbInput(resolved.meta.rgb);
+      setPickerHex(resolved.meta.hex);
+      setMatchHint(resolved.hint);
+      setLocalError(null);
     }
   };
 
@@ -125,27 +137,29 @@ export function ColorEntryEditor({
 
   const handleKoChange = (value: string) => {
     setKoName(value);
-    const exact = findColorByName(value);
-    if (exact) {
-      const rgb = parseHex(exact.hex);
-      setEnName(exact.en);
-      setHexInput(exact.hex);
-      setRgbInput(rgb ? formatRgb(rgb) : '');
-      setPickerHex(exact.hex);
-      setMatchHint(`한글 이름으로 자동 완성됨: ${exact.en}`);
+    setActiveDropdown('ko');
+    const resolved = resolveColorByName(value);
+    if (resolved) {
+      setEnName(resolved.meta.en);
+      setHexInput(resolved.meta.hex);
+      setRgbInput(resolved.meta.rgb);
+      setPickerHex(resolved.meta.hex);
+      setMatchHint(resolved.hint);
+      setLocalError(null);
     }
   };
 
   const handleEnChange = (value: string) => {
     setEnName(value);
-    const exact = findColorByName(value);
-    if (exact) {
-      const rgb = parseHex(exact.hex);
-      setKoName(exact.ko);
-      setHexInput(exact.hex);
-      setRgbInput(rgb ? formatRgb(rgb) : '');
-      setPickerHex(exact.hex);
-      setMatchHint(`영어 이름으로 자동 완성됨: ${exact.ko}`);
+    setActiveDropdown('en');
+    const resolved = resolveColorByName(value);
+    if (resolved) {
+      setKoName(resolved.meta.ko);
+      setHexInput(resolved.meta.hex);
+      setRgbInput(resolved.meta.rgb);
+      setPickerHex(resolved.meta.hex);
+      setMatchHint(resolved.hint);
+      setLocalError(null);
     }
   };
 
@@ -165,7 +179,15 @@ export function ColorEntryEditor({
     }
   };
 
-  const suggestions = useMemo(() => searchColors(quickInput, 8), [quickInput]);
+  const quickSuggestions = useMemo(() => searchColors(quickInput, 8), [quickInput]);
+  const koSuggestions = useMemo(
+    () => (koName.trim() ? searchColors(koName, 6) : []),
+    [koName]
+  );
+  const enSuggestions = useMemo(
+    () => (enName.trim() ? searchColors(enName, 6) : []),
+    [enName]
+  );
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -199,6 +221,35 @@ export function ColorEntryEditor({
 
   const contrastText = getContrastTextColor(pickerHex);
 
+  const renderSuggestions = (items: ColorDictItem[], source: 'quick' | 'ko' | 'en') => {
+    if (activeDropdown !== source || items.length === 0) return null;
+    return (
+      <div className="color-suggestions" role="listbox">
+        {items.map((item) => (
+          <button
+            key={`${source}-${item.ko}-${item.hex}`}
+            type="button"
+            className="color-suggestion-item"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              if (source === 'quick') setQuickInput(item.ko);
+              applyDictItem(item);
+            }}
+          >
+            <span
+              className="color-dot-sm"
+              style={{ backgroundColor: item.hex }}
+              aria-hidden="true"
+            />
+            <span className="suggestion-ko">{item.ko}</span>
+            <span className="suggestion-en">{item.en}</span>
+            <span className="suggestion-hex">{item.hex}</span>
+          </button>
+        ))}
+      </div>
+    );
+  };
+
   return (
     <form className="entry-editor" onSubmit={handleSubmit}>
       <div className="entry-editor-head">
@@ -213,7 +264,7 @@ export function ColorEntryEditor({
             취소
           </button>
           <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-            {saving ? '저장 중...' : '저장하기'}
+            {saving ? '저장 중...' : mode === 'create' ? '추가하기' : '저장하기'}
           </button>
         </div>
       </div>
@@ -245,47 +296,22 @@ export function ColorEntryEditor({
       {/* 통합 자동완성 입력창 */}
       <div className="field color-quick-field">
         <label htmlFor="color-quick-input">
-          <Sparkles size={13} className="inline-sparkle" /> 빠른 색 입력 (한글 · 영어 · HEX · RGB
-          아무거나 입력)
+          <Sparkles size={13} className="inline-sparkle" /> 빠른 색 입력 (한글 · 영어 · 수식어 ·
+          HEX · RGB 아무거나 입력)
         </label>
         <div className="color-quick-wrap">
           <input
             id="color-quick-input"
             type="text"
-            placeholder="예: 하늘색, Crimson, #87CEEB, 135, 206, 235"
+            placeholder="예: 하늘색, 연한 보라, 로즈골드, Crimson, #87CEEB, 135, 206, 235"
             value={quickInput}
             onChange={(e) => handleQuickInputChange(e.target.value)}
-            onFocus={() => setShowSuggestions(true)}
-            onBlur={() => window.setTimeout(() => setShowSuggestions(false), 160)}
+            onFocus={() => setActiveDropdown('quick')}
+            onBlur={() => window.setTimeout(() => setActiveDropdown(null), 160)}
             disabled={saving}
             autoComplete="off"
           />
-
-          {showSuggestions && suggestions.length > 0 && (
-            <div className="color-suggestions" role="listbox">
-              {suggestions.map((item) => (
-                <button
-                  key={`${item.ko}-${item.hex}`}
-                  type="button"
-                  className="color-suggestion-item"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    setQuickInput(item.ko);
-                    applyDictItem(item);
-                  }}
-                >
-                  <span
-                    className="color-dot-sm"
-                    style={{ backgroundColor: item.hex }}
-                    aria-hidden="true"
-                  />
-                  <span className="suggestion-ko">{item.ko}</span>
-                  <span className="suggestion-en">{item.en}</span>
-                  <span className="suggestion-hex">{item.hex}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          {renderSuggestions(quickSuggestions, 'quick')}
         </div>
         {matchHint && <span className="color-match-hint">{matchHint}</span>}
       </div>
@@ -296,26 +322,38 @@ export function ColorEntryEditor({
           <label htmlFor="color-ko">
             한글 이름 <span className="req">*</span>
           </label>
-          <input
-            id="color-ko"
-            type="text"
-            placeholder="예: 하늘색"
-            value={koName}
-            onChange={(e) => handleKoChange(e.target.value)}
-            disabled={saving}
-          />
+          <div className="color-quick-wrap">
+            <input
+              id="color-ko"
+              type="text"
+              placeholder="예: 하늘색, 연한 보라, 로즈골드"
+              value={koName}
+              onChange={(e) => handleKoChange(e.target.value)}
+              onFocus={() => setActiveDropdown('ko')}
+              onBlur={() => window.setTimeout(() => setActiveDropdown(null), 160)}
+              disabled={saving}
+              autoComplete="off"
+            />
+            {renderSuggestions(koSuggestions, 'ko')}
+          </div>
         </div>
 
         <div className="field">
           <label htmlFor="color-en">영어 이름</label>
-          <input
-            id="color-en"
-            type="text"
-            placeholder="예: Sky Blue"
-            value={enName}
-            onChange={(e) => handleEnChange(e.target.value)}
-            disabled={saving}
-          />
+          <div className="color-quick-wrap">
+            <input
+              id="color-en"
+              type="text"
+              placeholder="예: Sky Blue, Deep Red"
+              value={enName}
+              onChange={(e) => handleEnChange(e.target.value)}
+              onFocus={() => setActiveDropdown('en')}
+              onBlur={() => window.setTimeout(() => setActiveDropdown(null), 160)}
+              disabled={saving}
+              autoComplete="off"
+            />
+            {renderSuggestions(enSuggestions, 'en')}
+          </div>
         </div>
 
         <div className="field">

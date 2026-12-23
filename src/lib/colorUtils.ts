@@ -19,152 +19,221 @@ export interface RgbTuple {
 }
 
 export const COLOR_DICTIONARY: ColorDictItem[] = [
-  // 무채색 / 흰색 / 회색 / 검정
-  { ko: '하얀색', en: 'White', hex: '#FFFFFF', aliases: ['흰색', '백색', '화이트', '순백'] },
-  { ko: '설백색', en: 'Snow', hex: '#FFFAFA', aliases: ['스노우', '눈색'] },
-  { ko: '상아색', en: 'Ivory', hex: '#FFFFF0', aliases: ['아이보리'] },
-  { ko: '진주색', en: 'Pearl', hex: '#F4F1EA', aliases: ['펄', '백옥색'] },
+  // ================= 무채색 / 흰색 / 회색 / 검정 =================
+  { ko: '하얀색', en: 'White', hex: '#FFFFFF', aliases: ['흰색', '백색', '화이트', '순백', '하양', '흰'] },
+  { ko: '설백색', en: 'Snow', hex: '#FFFAFA', aliases: ['스노우', '눈색', '눈빛'] },
+  { ko: '상아색', en: 'Ivory', hex: '#FFFFF0', aliases: ['아이보리', '미색'] },
+  { ko: '플로럴 화이트', en: 'Floral White', hex: '#FFFAF0', aliases: ['꽃흰색'] },
+  { ko: '시셸', en: 'Seashell', hex: '#FFF5EE', aliases: ['조개껍질색'] },
+  { ko: '올드 레이스', en: 'Old Lace', hex: '#FDF5E6', aliases: ['올드레이스'] },
+  { ko: '앤틱 화이트', en: 'Antique White', hex: '#FAEBD7', aliases: ['앤틱화이트'] },
+  { ko: '진주색', en: 'Pearl', hex: '#F4F1EA', aliases: ['펄', '백옥색', '진주', '오팔색', '오팔'] },
   { ko: '유령흰색', en: 'Ghost White', hex: '#F8F8FF', aliases: ['고스트화이트'] },
-  { ko: '연하늘빛 흰색', en: 'Alice Blue', hex: '#F0F8FF', aliases: ['앨리스블루'] },
+  { ko: '연하늘빛 흰색', en: 'Alice Blue', hex: '#F0F8FF', aliases: ['앨리스블루', '구름색', '청백색'] },
   { ko: '아주르 미스트', en: 'Azure Mist', hex: '#F0FFFF', aliases: ['에저미스트'] },
-  { ko: '크림색', en: 'Cream', hex: '#FFFDD0', aliases: ['크림'] },
+  { ko: '허니듀', en: 'Honeydew', hex: '#F0FFF0', aliases: ['연연두흰색'] },
+  { ko: '크림색', en: 'Cream', hex: '#FFFDD0', aliases: ['크림', '우유색', '밀크'] },
   { ko: '리넨색', en: 'Linen', hex: '#FAF0E6', aliases: ['리넨', '린넨'] },
-  { ko: '베이지', en: 'Beige', hex: '#F5F5DC', aliases: ['베이지색'] },
-  { ko: '은백색', en: 'White Smoke', hex: '#F5F5F5', aliases: ['화이트스모크', '미백색'] },
-  { ko: '백금색', en: 'Platinum', hex: '#E5E4E2', aliases: ['플래티넘'] },
-  { ko: '밝은 회색', en: 'Light Gray', hex: '#D3D3D3', aliases: ['연회색', '라이트그레이', 'Light Grey'] },
-  { ko: '은색', en: 'Silver', hex: '#C0C0C0', aliases: ['실버', '은빛'] },
-  { ko: '회색', en: 'Gray', hex: '#808080', aliases: ['그레이', '잿빛', 'Grey'] },
-  { ko: '어두운 회색', en: 'Dim Gray', hex: '#696969', aliases: ['진회색', '딥그레이'] },
-  { ko: '슬레이트 그레이', en: 'Slate Gray', hex: '#708090', aliases: ['청회색', '슬레이트'] },
-  { ko: '차콜', en: 'Charcoal', hex: '#36454F', aliases: ['차콜그레이', '숯색', '먹색'] },
-  { ko: '흑요석색', en: 'Obsidian', hex: '#1B1D24', aliases: ['옵시디언', '칠흑'] },
-  { ko: '검은색', en: 'Black', hex: '#000000', aliases: ['검정', '검정색', '블랙', '흑색'] },
+  { ko: '베이지', en: 'Beige', hex: '#F5F5DC', aliases: ['베이지색', '에크루', 'Ecru'] },
+  { ko: '은백색', en: 'White Smoke', hex: '#F5F5F5', aliases: ['화이트스모크', '회백색', '안개색'] },
+  { ko: '백금색', en: 'Platinum', hex: '#E5E4E2', aliases: ['플래티넘', '백은색'] },
+  { ko: '게인즈버러', en: 'Gainsboro', hex: '#DCDCDC', aliases: ['연은회색'] },
+  { ko: '밝은 회색', en: 'Light Gray', hex: '#D3D3D3', aliases: ['연회색', '라이트그레이', 'Light Grey', '연회'] },
+  { ko: '은색', en: 'Silver', hex: '#C0C0C0', aliases: ['실버', '은빛', '수은색', '달빛색'] },
+  { ko: '웜그레이', en: 'Warm Gray', hex: '#9E978E', aliases: ['따뜻한회색', '웜그레이색', 'Warm Grey'] },
+  { ko: '쿨그레이', en: 'Cool Gray', hex: '#8C96A0', aliases: ['차가운회색', '쿨그레이색', 'Cool Grey'] },
+  { ko: '중간 회색', en: 'Dark Gray', hex: '#A9A9A9', aliases: ['다크그레이', 'Dark Grey', '티타늄'] },
+  { ko: '회색', en: 'Gray', hex: '#808080', aliases: ['그레이', '잿빛', '쥐색', 'Grey', '납색', '철색'] },
+  { ko: '어두운 회색', en: 'Dim Gray', hex: '#696969', aliases: ['진회색', '딥그레이', 'Dim Grey', '강철색', '아연색'] },
+  { ko: '라이트 슬레이트 그레이', en: 'Light Slate Gray', hex: '#778899', aliases: ['연청회색', '회청색'] },
+  { ko: '슬레이트 그레이', en: 'Slate Gray', hex: '#708090', aliases: ['청회색', '슬레이트', 'Slate Grey'] },
+  { ko: '다크 슬레이트 그레이', en: 'Dark Slate Gray', hex: '#2F4F4F', aliases: ['진청회색', '다크슬레이트'] },
+  { ko: '차콜', en: 'Charcoal', hex: '#36454F', aliases: ['차콜그레이', '숯색', '먹색', '연탄색'] },
+  { ko: '에보니', en: 'Ebony', hex: '#282C34', aliases: ['흑단색', '흑진주'] },
+  { ko: '흑요석색', en: 'Obsidian', hex: '#1B1D24', aliases: ['옵시디언', '칠흑', '오닉스', 'Onyx', '흑옥색'] },
+  { ko: '검은색', en: 'Black', hex: '#000000', aliases: ['검정', '검정색', '블랙', '흑색', '까망', '까만색', '검은'] },
 
-  // 하늘색 / 파란색 계열
-  { ko: '하늘색', en: 'Sky Blue', hex: '#87CEEB', aliases: ['하늘', '스카이블루', '청천색'] },
-  { ko: '연하늘색', en: 'Light Sky Blue', hex: '#87CEFA', aliases: ['연하늘', '라이트스카이블루'] },
-  { ko: '진하늘색', en: 'Deep Sky Blue', hex: '#00BFFF', aliases: ['딥스카이블루', '선명한 하늘색'] },
-  { ko: '파우더 블루', en: 'Powder Blue', hex: '#B0E0E6', aliases: ['파우더블루', '연청색'] },
-  { ko: '연파란색', en: 'Light Blue', hex: '#ADD8E6', aliases: ['라이트블루', '연파랑', '물색'] },
-  { ko: '베이비 블루', en: 'Baby Blue', hex: '#89CFF0', aliases: ['베이비블루'] },
-  { ko: '아이스 블루', en: 'Ice Blue', hex: '#D6F1FF', aliases: ['아이스블루', '빙청색'] },
-  { ko: '도저 블루', en: 'Dodger Blue', hex: '#1E90FF', aliases: ['도저블루'] },
+  // ================= 하늘색 / 파란색 계열 =================
+  { ko: '아이스 블루', en: 'Ice Blue', hex: '#D6F1FF', aliases: ['아이스블루', '빙청색', '빙하색', '얼음색'] },
+  { ko: '파우더 블루', en: 'Powder Blue', hex: '#B0E0E6', aliases: ['파우더블루', '연청색', '파스텔블루'] },
+  { ko: '연파란색', en: 'Light Blue', hex: '#ADD8E6', aliases: ['라이트블루', '연파랑', '물색', '페일블루', 'Pale Blue'] },
+  { ko: '베이비 블루', en: 'Baby Blue', hex: '#89CFF0', aliases: ['베이비블루', '유아블루'] },
+  { ko: '하늘색', en: 'Sky Blue', hex: '#87CEEB', aliases: ['하늘', '스카이블루', '청천색', '맑은하늘색', '소라색'] },
+  { ko: '연하늘색', en: 'Light Sky Blue', hex: '#87CEFA', aliases: ['연하늘', '라이트스카이블루', '밝은하늘색'] },
+  { ko: '진하늘색', en: 'Deep Sky Blue', hex: '#00BFFF', aliases: ['딥스카이블루', '선명한하늘색', '형광하늘색'] },
+  { ko: '네온 블루', en: 'Neon Blue', hex: '#1F51FF', aliases: ['네온블루', '형광파랑', '형광파란색'] },
+  { ko: '도저 블루', en: 'Dodger Blue', hex: '#1E90FF', aliases: ['도저블루', '바다파랑'] },
   { ko: '콘플라워 블루', en: 'Cornflower Blue', hex: '#6495ED', aliases: ['수레국화색', '콘플라워'] },
-  { ko: '세룰리안', en: 'Cerulean', hex: '#007BA7', aliases: ['세룰리안블루', '청벽색'] },
-  { ko: '아주르', en: 'Azure', hex: '#007FFF', aliases: ['아주르블루', '창공색'] },
+  { ko: '데님 블루', en: 'Denim Blue', hex: '#1560BD', aliases: ['데님', '청바지색', 'Denim'] },
+  { ko: '세룰리안', en: 'Cerulean', hex: '#007BA7', aliases: ['세룰리안블루', '청벽색', '벽색'] },
+  { ko: '아주르', en: 'Azure', hex: '#007FFF', aliases: ['아주르블루', '창공색', '에저'] },
   { ko: '스틸 블루', en: 'Steel Blue', hex: '#4682B4', aliases: ['스틸블루', '강청색'] },
-  { ko: '코발트 블루', en: 'Cobalt Blue', hex: '#0047AB', aliases: ['코발트', '코발트색'] },
-  { ko: '사파이어색', en: 'Sapphire', hex: '#0F52BA', aliases: ['사파이어', '청옥색'] },
-  { ko: '로열 블루', en: 'Royal Blue', hex: '#4169E1', aliases: ['로열블루', '감청'] },
-  { ko: '파란색', en: 'Blue', hex: '#0000FF', aliases: ['파랑', '청색', '블루'] },
-  { ko: '울트라마린', en: 'Ultramarine', hex: '#3F00FF', aliases: ['군청색', '청금석색'] },
-  { ko: '감청색', en: 'Medium Blue', hex: '#0000CD', aliases: ['쪽빛', '미디엄블루'] },
-  { ko: '진파란색', en: 'Dark Blue', hex: '#00008B', aliases: ['다크블루', '진파랑'] },
-  { ko: '프러시안 블루', en: 'Prussian Blue', hex: '#003153', aliases: ['프러시안블루', '심해색'] },
-  { ko: '남색', en: 'Navy', hex: '#000080', aliases: ['네이비', '네이비블루'] },
-  { ko: '미드나잇 블루', en: 'Midnight Blue', hex: '#191970', aliases: ['미드나잇블루', '밤하늘색'] },
-  { ko: '페리윙클', en: 'Periwinkle', hex: '#CCCCFF', aliases: ['연청보라'] },
+  { ko: '라이트 스틸 블루', en: 'Light Steel Blue', hex: '#B0C4DE', aliases: ['연강청색', '새벽색'] },
+  { ko: '카뎃 블루', en: 'Cadet Blue', hex: '#5F9EA0', aliases: ['카뎃블루', '회청록'] },
+  { ko: '코발트 블루', en: 'Cobalt Blue', hex: '#0047AB', aliases: ['코발트', '코발트색', 'Cobalt'] },
+  { ko: '사파이어색', en: 'Sapphire', hex: '#0F52BA', aliases: ['사파이어', '청옥색', '청보석색'] },
+  { ko: '로열 블루', en: 'Royal Blue', hex: '#4169E1', aliases: ['로열블루', '로얄블루', '감청'] },
+  { ko: '파란색', en: 'Blue', hex: '#0000FF', aliases: ['파랑', '청색', '블루', '파란', '푸른색', '푸른'] },
+  { ko: '울트라마린', en: 'Ultramarine', hex: '#3F00FF', aliases: ['군청색', '군청', '청금석색', '라피스라줄리', 'Lapis'] },
+  { ko: '감청색', en: 'Medium Blue', hex: '#0000CD', aliases: ['쪽빛', '쪽색', '미디엄블루', '청남색'] },
+  { ko: '진파란색', en: 'Dark Blue', hex: '#00008B', aliases: ['다크블루', '진파랑', '딥블루', '진청색', '진청'] },
+  { ko: '프러시안 블루', en: 'Prussian Blue', hex: '#003153', aliases: ['프러시안블루', '심해색', '남청색'] },
+  { ko: '남색', en: 'Navy', hex: '#000080', aliases: ['네이비', '네이비블루', 'Navy Blue', '곤색'] },
+  { ko: '미드나잇 블루', en: 'Midnight Blue', hex: '#191970', aliases: ['미드나잇블루', '밤하늘색', '심야색'] },
+  { ko: '페리윙클', en: 'Periwinkle', hex: '#CCCCFF', aliases: ['연청보라', '수국파랑'] },
 
-  // 청록 / 민트 / 아쿠아 계열
-  { ko: '시안', en: 'Cyan', hex: '#00FFFF', aliases: ['아쿠아', 'Aqua', '청록빛'] },
-  { ko: '연시안', en: 'Light Cyan', hex: '#E0FFFF', aliases: ['라이트시안'] },
+  // ================= 청록 / 민트 / 아쿠아 계열 =================
+  { ko: '시안', en: 'Cyan', hex: '#00FFFF', aliases: ['아쿠아', 'Aqua', '사이안', '시안블루', '청록빛'] },
+  { ko: '연시안', en: 'Light Cyan', hex: '#E0FFFF', aliases: ['라이트시안', '연아쿠아'] },
+  { ko: '아쿠아 블루', en: 'Aqua Blue', hex: '#38D6E8', aliases: ['아쿠아블루', '물빛', '에메랄드바다'] },
+  { ko: '티파니 블루', en: 'Tiffany Blue', hex: '#0ABAB5', aliases: ['티파니블루', '티파니', '로빈에그블루'] },
   { ko: '아쿠아마린', en: 'Aquamarine', hex: '#7FFFD4', aliases: ['아쿠아마린색', '남옥색'] },
-  { ko: '터키옥색', en: 'Turquoise', hex: '#40E0D0', aliases: ['터콰이즈', '터키석색'] },
+  { ko: '미디엄 아쿠아마린', en: 'Medium Aquamarine', hex: '#66CDAA', aliases: ['중간아쿠아마린'] },
+  { ko: '터키옥색', en: 'Turquoise', hex: '#40E0D0', aliases: ['터콰이즈', '터키석색', '터코이즈'] },
+  { ko: '페일 터키옥색', en: 'Pale Turquoise', hex: '#AFEEEE', aliases: ['연터키옥색', '연터콰이즈'] },
+  { ko: '미디엄 터키옥색', en: 'Medium Turquoise', hex: '#48D1CC', aliases: ['중간터키옥색'] },
   { ko: '진터키옥색', en: 'Dark Turquoise', hex: '#00CED1', aliases: ['다크터콰이즈'] },
-  { ko: '민트색', en: 'Mint', hex: '#98FF98', aliases: ['민트', '박하색'] },
-  { ko: '민트 크림', en: 'Mint Cream', hex: '#F5FFFA', aliases: ['민트크림'] },
-  { ko: '청록색', en: 'Teal', hex: '#008080', aliases: ['틸', '비색', '청록'] },
-  { ko: '진청록색', en: 'Dark Cyan', hex: '#008B8B', aliases: ['다크시안'] },
-  { ko: '청자색', en: 'Celadon', hex: '#ACE1AF', aliases: ['셀라돈', '비취빛'] },
+  { ko: '라이트 시그린', en: 'Light Sea Green', hex: '#20B2AA', aliases: ['연바다초록'] },
+  { ko: '민트색', en: 'Mint', hex: '#98FF98', aliases: ['민트', '박하색', '민트그린', 'Mint Green'] },
+  { ko: '민트 크림', en: 'Mint Cream', hex: '#F5FFFA', aliases: ['민트크림', '연민트'] },
+  { ko: '청록색', en: 'Teal', hex: '#008080', aliases: ['틸', '비색', '청록', '오리색', '틸블루'] },
+  { ko: '진청록색', en: 'Dark Cyan', hex: '#008B8B', aliases: ['다크시안', '진청록'] },
+  { ko: '청자색', en: 'Celadon', hex: '#ACE1AF', aliases: ['셀라돈', '비취빛', '고려청자색'] },
 
-  // 초록색 계열
-  { ko: '비취색', en: 'Jade', hex: '#00A86B', aliases: ['제이드', '옥색'] },
-  { ko: '에메랄드', en: 'Emerald', hex: '#50C878', aliases: ['에메랄드색', '취옥색'] },
-  { ko: '연두색', en: 'Yellow Green', hex: '#9ACD32', aliases: ['연두', '옐로우그린'] },
+  // ================= 초록색 계열 =================
+  { ko: '비취색', en: 'Jade', hex: '#00A86B', aliases: ['제이드', '옥색', '비취'] },
+  { ko: '에메랄드', en: 'Emerald', hex: '#50C878', aliases: ['에메랄드색', '취옥색', '에메랄드그린', 'Emerald Green'] },
+  { ko: '페리도트', en: 'Peridot', hex: '#B4C424', aliases: ['감람석색'] },
+  { ko: '연두색', en: 'Yellow Green', hex: '#9ACD32', aliases: ['연두', '옐로우그린', '청포도색', '새싹연두'] },
+  { ko: '샤르트뢰즈', en: 'Chartreuse', hex: '#7FFF00', aliases: ['형광연두', '형광초록', '네온그린', 'Neon Green'] },
+  { ko: '잔디초록', en: 'Lawn Green', hex: '#7CFC00', aliases: ['잔디색', '풀색'] },
+  { ko: '그린 옐로우', en: 'Green Yellow', hex: '#ADFF2F', aliases: ['황록색', '연두노랑'] },
   { ko: '라임색', en: 'Lime', hex: '#00FF00', aliases: ['라임'] },
   { ko: '라임그린', en: 'Lime Green', hex: '#32CD32', aliases: ['라임초록'] },
-  { ko: '연초록색', en: 'Light Green', hex: '#90EE90', aliases: ['라이트그린', '연녹색'] },
+  { ko: '연초록색', en: 'Light Green', hex: '#90EE90', aliases: ['라이트그린', '연녹색', '연초록', '파스텔그린'] },
+  { ko: '페일 그린', en: 'Pale Green', hex: '#98FB98', aliases: ['연한초록', '연한녹색'] },
   { ko: '봄초록색', en: 'Spring Green', hex: '#00FF7F', aliases: ['스프링그린', '새싹색'] },
+  { ko: '미디엄 스프링 그린', en: 'Medium Spring Green', hex: '#00FA9A', aliases: ['중간봄초록'] },
+  { ko: '미디엄 시그린', en: 'Medium Sea Green', hex: '#3CB371', aliases: ['중간바다초록'] },
   { ko: '바다초록색', en: 'Sea Green', hex: '#2E8B57', aliases: ['시그린'] },
-  { ko: '세이지 그린', en: 'Sage Green', hex: '#9CAF88', aliases: ['세이지'] },
+  { ko: '다크 시그린', en: 'Dark Sea Green', hex: '#8FBC8F', aliases: ['쑥색', '연쑥색'] },
+  { ko: '피스타치오', en: 'Pistachio', hex: '#93C572', aliases: ['피스타치오색', '말차', '말차색', '녹차색', 'Matcha'] },
+  { ko: '세이지 그린', en: 'Sage Green', hex: '#9CAF88', aliases: ['세이지', 'Sage'] },
+  { ko: '아보카도', en: 'Avocado', hex: '#568203', aliases: ['아보카도색', '녹두색'] },
   { ko: '초록색', en: 'Green', hex: '#008000', aliases: ['초록', '녹색', '그린'] },
-  { ko: '숲녹색', en: 'Forest Green', hex: '#228B22', aliases: ['포레스트그린', '숲색'] },
-  { ko: '진초록색', en: 'Dark Green', hex: '#006400', aliases: ['다크그린', '진녹색', '송엽색'] },
+  { ko: '숲녹색', en: 'Forest Green', hex: '#228B22', aliases: ['포레스트그린', '숲색', '포레스트', '솔잎색'] },
+  { ko: '진초록색', en: 'Dark Green', hex: '#006400', aliases: ['다크그린', '진녹색', '송엽색', '딥그린', '진초록'] },
   { ko: '올리브색', en: 'Olive', hex: '#808000', aliases: ['올리브', '올리브그린'] },
-  { ko: '이끼색', en: 'Moss Green', hex: '#8A9A5B', aliases: ['모스그린'] },
-  { ko: '카키색', en: 'Khaki', hex: '#C3B091', aliases: ['카키', '국방색'] },
+  { ko: '올리브 드랩', en: 'Olive Drab', hex: '#6B8E23', aliases: ['올리브드랩', '카키그린'] },
+  { ko: '다크 올리브 그린', en: 'Dark Olive Green', hex: '#556B2F', aliases: ['진올리브', '국방색'] },
+  { ko: '이끼색', en: 'Moss Green', hex: '#8A9A5B', aliases: ['모스그린', '모스'] },
+  { ko: '카키색', en: 'Khaki', hex: '#C3B091', aliases: ['카키'] },
   { ko: '진카키색', en: 'Dark Khaki', hex: '#BDB76B', aliases: ['다크카키'] },
 
-  // 노란색 / 금색 계열
-  { ko: '노란색', en: 'Yellow', hex: '#FFFF00', aliases: ['노랑', '황색', '옐로우'] },
-  { ko: '연노란색', en: 'Light Yellow', hex: '#FFFFE0', aliases: ['라이트옐로우', '연노랑'] },
-  { ko: '레몬색', en: 'Lemon', hex: '#FFF44F', aliases: ['레몬', '레몬옐로우'] },
-  { ko: '레몬 쉬폰', en: 'Lemon Chiffon', hex: '#FFFACD', aliases: ['레몬쉬폰'] },
-  { ko: '개나리색', en: 'Canary Yellow', hex: '#FFEF00', aliases: ['카나리아'] },
-  { ko: '송화색', en: 'Butter Yellow', hex: '#F3E5AB', aliases: ['버터옐로우', '바닐라'] },
-  { ko: '금색', en: 'Gold', hex: '#FFD700', aliases: ['골드', '황금색', '금빛'] },
+  // ================= 노란색 / 금색 계열 =================
+  { ko: '노란색', en: 'Yellow', hex: '#FFFF00', aliases: ['노랑', '황색', '옐로우', '노란', '형광노랑', '네온옐로우'] },
+  { ko: '연노란색', en: 'Light Yellow', hex: '#FFFFE0', aliases: ['라이트옐로우', '연노랑', '파스텔옐로우', '달빛노랑'] },
+  { ko: '콘실크', en: 'Cornsilk', hex: '#FFF8DC', aliases: ['옥수수색', '연크림'] },
+  { ko: '레몬 쉬폰', en: 'Lemon Chiffon', hex: '#FFFACD', aliases: ['레몬쉬폰', '바닐라색', '바닐라', 'Vanilla'] },
+  { ko: '라이트 골든로드 옐로우', en: 'Light Goldenrod Yellow', hex: '#FAFAD2', aliases: ['연금노랑', '별빛색'] },
+  { ko: '레몬색', en: 'Lemon', hex: '#FFF44F', aliases: ['레몬', '레몬옐로우', '바나나색'] },
+  { ko: '개나리색', en: 'Canary Yellow', hex: '#FFEF00', aliases: ['카나리아', '병아리색', '개나리'] },
+  { ko: '송화색', en: 'Butter Yellow', hex: '#F3E5AB', aliases: ['버터옐로우', '버터', '버터색', '커스터드'] },
+  { ko: '페일 골든로드', en: 'Pale Goldenrod', hex: '#EEE8AA', aliases: ['연황금색'] },
+  { ko: '금색', en: 'Gold', hex: '#FFD700', aliases: ['골드', '황금색', '금빛', '황금'] },
   { ko: '샴페인', en: 'Champagne', hex: '#F7E7CE', aliases: ['샴페인골드'] },
-  { ko: '머스타드', en: 'Mustard', hex: '#FFDB58', aliases: ['겨자색', '치자색'] },
-  { ko: '호박색', en: 'Amber', hex: '#FFBF00', aliases: ['앰버', '호박빛'] },
-  { ko: '황토색', en: 'Ochre', hex: '#CC7722', aliases: ['오커', '황토'] },
+  { ko: '머스타드', en: 'Mustard', hex: '#FFDB58', aliases: ['겨자색', '치자색', '머스타드색'] },
+  { ko: '호박색', en: 'Amber', hex: '#FFBF00', aliases: ['앰버', '호박빛', '망고색', '꿀색'] },
+  { ko: '황토색', en: 'Ochre', hex: '#CC7722', aliases: ['오커', '황토', '황동색', 'Brass'] },
   { ko: '골든로드', en: 'Goldenrod', hex: '#DAA520', aliases: ['황금갈색'] },
+  { ko: '다크 골든로드', en: 'Dark Goldenrod', hex: '#B8860B', aliases: ['진황금색'] },
   { ko: '토파즈색', en: 'Topaz', hex: '#FFC87C', aliases: ['토파즈'] },
 
-  // 주황색 / 살구 / 갈색 계열
-  { ko: '주황색', en: 'Orange', hex: '#FFA500', aliases: ['주황', '오렌지', '귤색'] },
-  { ko: '진주황색', en: 'Dark Orange', hex: '#FF8C00', aliases: ['다크오렌지'] },
-  { ko: '감귤색', en: 'Tangerine', hex: '#F28500', aliases: ['탠저린'] },
-  { ko: '살구색', en: 'Apricot', hex: '#FBCEB1', aliases: ['애프리콧', '살구빛'] },
-  { ko: '복숭아색', en: 'Peach', hex: '#FFDAB9', aliases: ['피치', '피치퍼프'] },
+  // ================= 주황색 / 살구 / 갈색 계열 =================
+  { ko: '파파야 휩', en: 'Papaya Whip', hex: '#FFEFD5', aliases: ['연살구'] },
+  { ko: '블랜치드 아몬드', en: 'Blanched Almond', hex: '#FFEBCD', aliases: ['아몬드색'] },
+  { ko: '비스크', en: 'Bisque', hex: '#FFE4C4', aliases: ['살색', '피부색'] },
+  { ko: '모카신', en: 'Moccasin', hex: '#FFE4B5', aliases: ['모카신'] },
+  { ko: '나바호 화이트', en: 'Navajo White', hex: '#FFDEAD', aliases: ['연모래색'] },
+  { ko: '밀색', en: 'Wheat', hex: '#F5DEB3', aliases: ['밀빛', '휘트'] },
+  { ko: '벌리우드', en: 'Burly Wood', hex: '#DEB887', aliases: ['연나무색', '라떼', '라떼색'] },
+  { ko: '주황색', en: 'Orange', hex: '#FFA500', aliases: ['주황', '오렌지', '귤색', '오렌지색'] },
+  { ko: '진주황색', en: 'Dark Orange', hex: '#FF8C00', aliases: ['다크오렌지', '진주황'] },
+  { ko: '감귤색', en: 'Tangerine', hex: '#F28500', aliases: ['탠저린', '당근색', '노을색'] },
+  { ko: '살구색', en: 'Apricot', hex: '#FBCEB1', aliases: ['애프리콧', '살구빛', '살구'] },
+  { ko: '복숭아색', en: 'Peach', hex: '#FFDAB9', aliases: ['피치', '피치퍼프', 'Peach Puff', '복숭아'] },
   { ko: '산호색', en: 'Coral', hex: '#FF7F50', aliases: ['코랄', '코럴'] },
+  { ko: '라이트 코랄', en: 'Light Coral', hex: '#F08080', aliases: ['연산호색', '연코랄'] },
   { ko: '토마토색', en: 'Tomato', hex: '#FF6347', aliases: ['토마토'] },
-  { ko: '주홍색', en: 'Orange Red', hex: '#FF4500', aliases: ['오렌지레드', '다홍색', '버밀리온', 'Vermilion'] },
-  { ko: '테라코타', en: 'Terracotta', hex: '#E2725B', aliases: ['적토색'] },
-  { ko: '연어색', en: 'Salmon', hex: '#FA8072', aliases: ['살몬', '연어빛'] },
-  { ko: '구리색', en: 'Copper', hex: '#B87333', aliases: ['코퍼', '동색'] },
-  { ko: '청동색', en: 'Bronze', hex: '#CD7F32', aliases: ['브론즈'] },
+  { ko: '주홍색', en: 'Orange Red', hex: '#FF4500', aliases: ['오렌지레드', '다홍색', '다홍', '버밀리온', 'Vermilion'] },
+  { ko: '테라코타', en: 'Terracotta', hex: '#E2725B', aliases: ['적토색', '벽돌주황'] },
+  { ko: '연어색', en: 'Salmon', hex: '#FA8072', aliases: ['살몬', '연어빛', '연어'] },
+  { ko: '라이트 살몬', en: 'Light Salmon', hex: '#FFA07A', aliases: ['연연어색'] },
+  { ko: '다크 살몬', en: 'Dark Salmon', hex: '#E9967A', aliases: ['진연어색'] },
+  { ko: '샌디 브라운', en: 'Sandy Brown', hex: '#F4A460', aliases: ['모래갈색', '카라멜', '캐러멜', 'Caramel'] },
+  { ko: '카멜', en: 'Camel', hex: '#C19A6B', aliases: ['카멜색', '낙타색'] },
+  { ko: '구리색', en: 'Copper', hex: '#B87333', aliases: ['코퍼', '동색', '적동색', '구리'] },
+  { ko: '청동색', en: 'Bronze', hex: '#CD7F32', aliases: ['브론즈', '페루', 'Peru'] },
   { ko: '황갈색', en: 'Tan', hex: '#D2B48C', aliases: ['탄', '모래색'] },
-  { ko: '시나몬', en: 'Cinnamon', hex: '#D2691E', aliases: ['초콜릿', 'Chocolate', '계피색'] },
-  { ko: '시에나', en: 'Sienna', hex: '#A0522D', aliases: ['적갈색'] },
-  { ko: '갈색', en: 'Brown', hex: '#8B4513', aliases: ['브라운', '밤색', '고동색', 'Saddle Brown'] },
-  { ko: '다크 브라운', en: 'Dark Brown', hex: '#5C4033', aliases: ['진갈색', '에스프레소'] },
+  { ko: '로지 브라운', en: 'Rosy Brown', hex: '#BC8F8F', aliases: ['장미갈색', '인디브라운'] },
+  { ko: '시나몬', en: 'Cinnamon', hex: '#D2691E', aliases: ['초콜릿', '초콜릿색', 'Chocolate', '계피색'] },
+  { ko: '시에나', en: 'Sienna', hex: '#A0522D', aliases: ['적갈색', '적갈'] },
+  { ko: '마호가니', en: 'Mahogany', hex: '#C04000', aliases: ['마호가니색', '체스트넛'] },
+  { ko: '갈색', en: 'Brown', hex: '#8B4513', aliases: ['브라운', '밤색', '고동색', 'Saddle Brown', '모카', '코코아'] },
+  { ko: '다크 브라운', en: 'Dark Brown', hex: '#5C4033', aliases: ['진갈색', '에스프레소', '커피색', '흑갈색'] },
 
-  // 빨간색 / 분홍색 계열
-  { ko: '빨간색', en: 'Red', hex: '#FF0000', aliases: ['빨강', '적색', '레드'] },
-  { ko: '진홍색', en: 'Crimson', hex: '#DC143C', aliases: ['크림슨', '심홍색', '선홍색'] },
+  // ================= 빨간색 / 분홍색 계열 =================
+  { ko: '빨간색', en: 'Red', hex: '#FF0000', aliases: ['빨강', '적색', '레드', '빨간', '홍색', '붉은색'] },
+  { ko: '진홍색', en: 'Crimson', hex: '#DC143C', aliases: ['크림슨', '심홍색', '선홍색', '진홍'] },
   { ko: '스칼렛', en: 'Scarlet', hex: '#FF2400', aliases: ['주홍', '단청빨강'] },
-  { ko: '루비색', en: 'Ruby', hex: '#E0115F', aliases: ['루비', '홍옥색'] },
-  { ko: '벽돌빨강', en: 'Firebrick', hex: '#B22222', aliases: ['파이어브릭', '벽돌색'] },
-  { ko: '진빨간색', en: 'Dark Red', hex: '#8B0000', aliases: ['다크레드', '암적색', '핏빛'] },
+  { ko: '체리 레드', en: 'Cherry Red', hex: '#D2042D', aliases: ['체리', '체리색', '딸기색', 'Cherry'] },
+  { ko: '인디언 레드', en: 'Indian Red', hex: '#CD5C5C', aliases: ['인디언레드', '인디레드'] },
+  { ko: '루비색', en: 'Ruby', hex: '#E0115F', aliases: ['루비', '홍옥색', '라즈베리', 'Raspberry'] },
+  { ko: '벽돌빨강', en: 'Firebrick', hex: '#B22222', aliases: ['파이어브릭', '벽돌색', '브릭', 'Brick'] },
+  { ko: '진빨간색', en: 'Dark Red', hex: '#8B0000', aliases: ['다크레드', '암적색', '핏빛', '블러드레드', 'Blood Red', '선혈색'] },
   { ko: '적갈빛 밤색', en: 'Maroon', hex: '#800000', aliases: ['마룬', '자갈색'] },
-  { ko: '버건디', en: 'Burgundy', hex: '#800020', aliases: ['버건디색', '와인색', '적포도주색', 'Wine'] },
-  { ko: '가넷색', en: 'Garnet', hex: '#733635', aliases: ['가넷', '석류석색'] },
-  { ko: '분홍색', en: 'Pink', hex: '#FFC0CB', aliases: ['핑크', '분홍'] },
-  { ko: '연분홍색', en: 'Light Pink', hex: '#FFB6C1', aliases: ['라이트핑크', '연분홍', '벚꽃색'] },
-  { ko: '파스텔 핑크', en: 'Misty Rose', hex: '#FFE4E1', aliases: ['미스티로즈', '연장미색'] },
-  { ko: '장미색', en: 'Rose', hex: '#FF007F', aliases: ['로즈', '홍매색'] },
-  { ko: '핫핑크', en: 'Hot Pink', hex: '#FF69B4', aliases: ['진분홍'] },
-  { ko: '딥핑크', en: 'Deep Pink', hex: '#FF1493', aliases: ['진분홍색'] },
-  { ko: '마젠타', en: 'Magenta', hex: '#FF00FF', aliases: ['푸시아', 'Fuchsia', '자홍색'] },
+  { ko: '버건디', en: 'Burgundy', hex: '#800020', aliases: ['버건디색', '와인색', '와인', '적포도주색', '와인레드', 'Wine'] },
+  { ko: '가넷색', en: 'Garnet', hex: '#733635', aliases: ['가넷', '석류석색', '로즈우드'] },
+  { ko: '라벤더 블러시', en: 'Lavender Blush', hex: '#FFF0F5', aliases: ['연분홍흰색'] },
+  { ko: '파스텔 핑크', en: 'Misty Rose', hex: '#FFE4E1', aliases: ['미스티로즈', '연장미색', '파스텔분홍'] },
+  { ko: '베이비 핑크', en: 'Baby Pink', hex: '#F4C2C2', aliases: ['베이비핑크', '벚꽃색', '벚꽃분홍'] },
+  { ko: '로즈골드', en: 'Rose Gold', hex: '#B76E79', aliases: ['로즈골드색', '로즈 골드'] },
+  { ko: '인디 핑크', en: 'Dusty Rose', hex: '#DCAE96', aliases: ['인디핑크', '더스티로즈', '말린장미', '말린장미색'] },
+  { ko: '코랄 핑크', en: 'Coral Pink', hex: '#F88379', aliases: ['코랄핑크', '피치핑크', '복숭아분홍'] },
+  { ko: '분홍색', en: 'Pink', hex: '#FFC0CB', aliases: ['핑크', '분홍', '핑크색'] },
+  { ko: '연분홍색', en: 'Light Pink', hex: '#FFB6C1', aliases: ['라이트핑크', '연분홍', '연핑크'] },
+  { ko: '페일 바이올렛 레드', en: 'Pale Violet Red', hex: '#DB7093', aliases: ['연자홍', '로즈핑크', 'Rose Pink'] },
+  { ko: '미디엄 바이올렛 레드', en: 'Medium Violet Red', hex: '#C71585', aliases: ['진자홍', '연지색'] },
+  { ko: '장미색', en: 'Rose', hex: '#FF007F', aliases: ['로즈', '홍매색', '장미'] },
+  { ko: '핫핑크', en: 'Hot Pink', hex: '#FF69B4', aliases: ['진분홍', '핫 핑크'] },
+  { ko: '딥핑크', en: 'Deep Pink', hex: '#FF1493', aliases: ['진분홍색', '네온핑크', '형광분홍', 'Neon Pink'] },
+  { ko: '마젠타', en: 'Magenta', hex: '#FF00FF', aliases: ['푸시아', 'Fuchsia', '자홍색', '자홍'] },
 
-  // 보라색 계열
+  // ================= 보라색 계열 =================
   { ko: '라벤더', en: 'Lavender', hex: '#E6E6FA', aliases: ['라벤더색', '연보라빛'] },
-  { ko: '연보라색', en: 'Thistle', hex: '#D8BFD8', aliases: ['연보라', '엉겅퀴색'] },
+  { ko: '연보라색', en: 'Thistle', hex: '#D8BFD8', aliases: ['연보라', '엉겅퀴색', '파스텔보라', '파스텔퍼플'] },
   { ko: '라일락', en: 'Lilac', hex: '#C8A2C8', aliases: ['라일락색'] },
   { ko: '모브', en: 'Mauve', hex: '#E0B0FF', aliases: ['모브색', '연자주'] },
   { ko: '오키드', en: 'Orchid', hex: '#DA70D6', aliases: ['난초색'] },
-  { ko: '제비꽃색', en: 'Violet', hex: '#EE82EE', aliases: ['바이올렛'] },
-  { ko: '자수정색', en: 'Amethyst', hex: '#9966CC', aliases: ['아메시스트', '자수정'] },
-  { ko: '청보라색', en: 'Blue Violet', hex: '#8A2BE2', aliases: ['블루바이올렛'] },
+  { ko: '미디엄 오키드', en: 'Medium Orchid', hex: '#BA55D3', aliases: ['중간난초색'] },
+  { ko: '다크 오키드', en: 'Dark Orchid', hex: '#9932CC', aliases: ['진난초색'] },
+  { ko: '제비꽃색', en: 'Violet', hex: '#EE82EE', aliases: ['바이올렛', '제비꽃'] },
+  { ko: '자수정색', en: 'Amethyst', hex: '#9966CC', aliases: ['아메시스트', '자수정', '자옥색'] },
+  { ko: '미디엄 퍼플', en: 'Medium Purple', hex: '#9370DB', aliases: ['중간보라'] },
+  { ko: '슬레이트 블루', en: 'Slate Blue', hex: '#6A5ACD', aliases: ['청보라', '슬레이트블루'] },
+  { ko: '미디엄 슬레이트 블루', en: 'Medium Slate Blue', hex: '#7B68EE', aliases: ['연청보라색'] },
+  { ko: '다크 슬레이트 블루', en: 'Dark Slate Blue', hex: '#483D8B', aliases: ['진청보라'] },
+  { ko: '청보라색', en: 'Blue Violet', hex: '#8A2BE2', aliases: ['블루바이올렛', '네온퍼플', 'Neon Purple'] },
+  { ko: '레베카 퍼플', en: 'Rebecca Purple', hex: '#663399', aliases: ['포도색', '그레이프', 'Grape'] },
   { ko: '보라색', en: 'Purple', hex: '#800080', aliases: ['보라', '자색', '퍼플'] },
-  { ko: '자두색', en: 'Plum', hex: '#8E4585', aliases: ['플럼', '자주색'] },
-  { ko: '진보라색', en: 'Dark Violet', hex: '#9400D3', aliases: ['다크바이올렛'] },
-  { ko: '인디고', en: 'Indigo', hex: '#4B0082', aliases: ['남보라색', '인디고블루'] },
+  { ko: '자두색', en: 'Plum', hex: '#8E4585', aliases: ['플럼', '자주색', '자주', '포도주색'] },
+  { ko: '다크 마젠타', en: 'Dark Magenta', hex: '#8B008B', aliases: ['진자홍색', '진마젠타'] },
+  { ko: '진보라색', en: 'Dark Violet', hex: '#9400D3', aliases: ['다크바이올렛', '진보라', '딥퍼플'] },
+  { ko: '인디고', en: 'Indigo', hex: '#4B0082', aliases: ['남보라색', '인디고블루', '블루베리'] },
 ];
 
 // ============================================================================
-// HEX / RGB 수학 변환 및 파싱
+// HEX / RGB / HSL 수학 변환 및 파싱
 // ============================================================================
 
 export function clampByte(n: number): number {
@@ -200,7 +269,7 @@ export function parseHex(raw: string): RgbTuple | null {
 export function parseRgb(raw: string): RgbTuple | null {
   const trimmed = raw.trim();
   const match = trimmed.match(
-    /^(?:rgba?\s*\(\s*)?(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})(?:\s*(?:,\s*[\d.]+\s*)?\))?$/i
+    /^(?:rgba?\s*\(?\s*)?(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})(?:\s*(?:,\s*[\d.]+\s*)?\)?)?$/i
   );
   if (!match) return null;
   const r = Number(match[1]);
@@ -208,6 +277,54 @@ export function parseRgb(raw: string): RgbTuple | null {
   const b = Number(match[3]);
   if (r > 255 || g > 255 || b > 255) return null;
   return { r, g, b };
+}
+
+interface HslTuple {
+  h: number; // 0..360
+  s: number; // 0..1
+  l: number; // 0..1
+}
+
+function rgbToHsl({ r, g, b }: RgbTuple): HslTuple {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const d = max - min;
+  const l = (max + min) / 2;
+
+  if (d === 0) return { h: 0, s: 0, l };
+
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+  else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+  else h = ((rn - gn) / d + 4) * 60;
+
+  return { h, s, l };
+}
+
+function hslToRgb({ h, s, l }: HslTuple): RgbTuple {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r1 = 0;
+  let g1 = 0;
+  let b1 = 0;
+
+  if (h < 60) [r1, g1, b1] = [c, x, 0];
+  else if (h < 120) [r1, g1, b1] = [x, c, 0];
+  else if (h < 180) [r1, g1, b1] = [0, c, x];
+  else if (h < 240) [r1, g1, b1] = [0, x, c];
+  else if (h < 300) [r1, g1, b1] = [x, 0, c];
+  else [r1, g1, b1] = [c, 0, x];
+
+  return {
+    r: clampByte((r1 + m) * 255),
+    g: clampByte((g1 + m) * 255),
+    b: clampByte((b1 + m) * 255),
+  };
 }
 
 // ============================================================================
@@ -230,7 +347,6 @@ function rgbToLab({ r, g, b }: RgbTuple): LabTuple {
   const gl = linearize(g);
   const bl = linearize(b);
 
-  // sRGB D65 -> XYZ
   const x = (rl * 0.4124564 + gl * 0.3575761 + bl * 0.1804375) / 0.95047;
   const y = rl * 0.2126729 + gl * 0.7151522 + bl * 0.072175;
   const z = (rl * 0.0193339 + gl * 0.119192 + bl * 0.9503041) / 1.08883;
@@ -300,28 +416,167 @@ export function resolveColorFromRgb(rgb: RgbTuple): {
   };
 }
 
+// ============================================================================
+// 스마트 이름 매칭 (접미사 정규화 + 수식어 HSL 자동 계산)
+// ============================================================================
+
 function normalizeQuery(text: string): string {
   return text.trim().toLowerCase().replace(/\s+/g, '');
 }
 
-export function findColorByName(query: string): ColorDictItem | null {
-  const q = normalizeQuery(query);
-  if (!q) return null;
+function stripColorSuffix(normalized: string): string {
+  if (normalized.length <= 1) return normalized;
+  return normalized.replace(/(색상|컬러|색|빛|color)$/i, '');
+}
+
+function findExactDictItem(normalized: string): ColorDictItem | null {
+  if (!normalized) return null;
+  const stripped = stripColorSuffix(normalized);
 
   for (const item of COLOR_DICTIONARY) {
-    if (normalizeQuery(item.ko) === q || normalizeQuery(item.en) === q) {
+    const ko = normalizeQuery(item.ko);
+    const en = normalizeQuery(item.en);
+    if (ko === normalized || en === normalized) return item;
+    if (stripped && (stripColorSuffix(ko) === stripped || stripColorSuffix(en) === stripped)) {
       return item;
     }
-    if (item.aliases?.some((a) => normalizeQuery(a) === q)) {
+    if (
+      item.aliases?.some((a) => {
+        const na = normalizeQuery(a);
+        return na === normalized || (stripped && stripColorSuffix(na) === stripped);
+      })
+    ) {
       return item;
     }
   }
   return null;
 }
 
-export function searchColors(query: string, limit = 8): ColorDictItem[] {
+interface ColorModifierRule {
+  prefixes: string[];
+  koPrefix: string;
+  enPrefix: string;
+  transform: (hsl: HslTuple) => HslTuple;
+}
+
+const MODIFIER_RULES: ColorModifierRule[] = [
+  {
+    prefixes: ['파스텔', '연한', '연', '옅은', '창백한', '페일', '소프트', 'pastel', 'pale', 'soft'],
+    koPrefix: '연한',
+    enPrefix: 'Pastel',
+    transform: (hsl) => ({
+      h: hsl.h,
+      s: Math.min(0.68, Math.max(0.32, hsl.s * 0.72)),
+      l: Math.min(0.88, Math.max(0.76, hsl.l + (1 - hsl.l) * 0.45)),
+    }),
+  },
+  {
+    prefixes: ['밝은', '라이트', '환한', 'light', 'bright'],
+    koPrefix: '밝은',
+    enPrefix: 'Light',
+    transform: (hsl) => ({
+      h: hsl.h,
+      s: Math.min(1, hsl.s * 1.02),
+      l: Math.min(0.84, hsl.l + (1 - hsl.l) * 0.35),
+    }),
+  },
+  {
+    prefixes: ['어두운', '다크', '암', '짙은', '진한', '진', '딥', 'dark', 'deep'],
+    koPrefix: '진한',
+    enPrefix: 'Dark',
+    transform: (hsl) => ({
+      h: hsl.h,
+      s: Math.min(1, hsl.s * 1.05),
+      l: Math.max(0.14, hsl.l * 0.62),
+    }),
+  },
+  {
+    prefixes: ['네온', '형광', '선명한', '비비드', 'neon', 'vivid', 'fluorescent'],
+    koPrefix: '네온',
+    enPrefix: 'Neon',
+    transform: (hsl) => ({
+      h: hsl.h,
+      s: 1,
+      l: Math.min(0.62, Math.max(0.5, hsl.l)),
+    }),
+  },
+  {
+    prefixes: ['탁한', '차분한', '흐린', '더스티', '뮤트', 'dusty', 'muted', 'dull'],
+    koPrefix: '차분한',
+    enPrefix: 'Muted',
+    transform: (hsl) => ({
+      h: hsl.h,
+      s: Math.max(0.12, hsl.s * 0.48),
+      l: Math.min(0.72, Math.max(0.35, hsl.l)),
+    }),
+  },
+];
+
+export interface ResolvedNameColor {
+  meta: ColorMeta;
+  isDerived: boolean;
+  hint: string;
+}
+
+export function findColorByName(query: string): ColorDictItem | null {
+  const normalized = normalizeQuery(query);
+  return findExactDictItem(normalized);
+}
+
+/**
+ * 사전 완전 일치 + 접미사 제거(색/빛/컬러) + 수식어(연한/진한/밝은/어두운/파스텔/네온/탁한 등)
+ * HSL 자동 계산까지 모두 지원하는 통합 이름 해석기
+ */
+export function resolveColorByName(query: string): ResolvedNameColor | null {
+  const normalized = normalizeQuery(query);
+  if (!normalized) return null;
+
+  // 1) 사전 일치 (접미사 색/빛/컬러 유연 처리 포함)
+  const exact = findExactDictItem(normalized);
+  if (exact) {
+    const rgb = parseHex(exact.hex)!;
+    return {
+      meta: {
+        ko: exact.ko,
+        en: exact.en,
+        hex: exact.hex,
+        rgb: formatRgb(rgb),
+      },
+      isDerived: false,
+      hint: `사전 일치: ${exact.ko} (${exact.en})`,
+    };
+  }
+
+  // 2) 수식어 + 기본 색명 자동 계산 (예: "연한 보라", "진한 하늘색", "파스텔 민트", "Deep Blue")
+  for (const rule of MODIFIER_RULES) {
+    for (const prefix of rule.prefixes) {
+      if (normalized.startsWith(prefix) && normalized.length > prefix.length) {
+        const rest = normalized.slice(prefix.length);
+        const base = findExactDictItem(rest);
+        if (base) {
+          const baseRgb = parseHex(base.hex)!;
+          const modifiedRgb = hslToRgb(rule.transform(rgbToHsl(baseRgb)));
+          const hex = rgbToHex(modifiedRgb);
+          const rgb = formatRgb(modifiedRgb);
+          const ko = `${rule.koPrefix} ${base.ko}`;
+          const en = `${rule.enPrefix} ${base.en}`;
+          return {
+            meta: { ko, en, hex, rgb },
+            isDerived: true,
+            hint: `수식어 자동 계산: ${ko} (${en})`,
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+export function searchColors(query: string, limit = 10): ColorDictItem[] {
   const q = normalizeQuery(query);
   if (!q) return COLOR_DICTIONARY.slice(0, limit);
+  const qStripped = stripColorSuffix(q);
 
   const scored: { item: ColorDictItem; score: number }[] = [];
 
@@ -332,15 +587,28 @@ export function searchColors(query: string, limit = 8): ColorDictItem[] {
     const aliases = (item.aliases ?? []).map(normalizeQuery);
 
     let score = 0;
-    if (ko === q || en === q || aliases.includes(q)) {
+    if (
+      ko === q ||
+      en === q ||
+      aliases.includes(q) ||
+      (qStripped &&
+        (stripColorSuffix(ko) === qStripped ||
+          aliases.some((a) => stripColorSuffix(a) === qStripped)))
+    ) {
       score = 100;
-    } else if (ko.startsWith(q) || en.startsWith(q) || aliases.some((a) => a.startsWith(q))) {
+    } else if (
+      ko.startsWith(q) ||
+      en.startsWith(q) ||
+      aliases.some((a) => a.startsWith(q)) ||
+      (qStripped && (ko.startsWith(qStripped) || aliases.some((a) => a.startsWith(qStripped))))
+    ) {
       score = 70;
     } else if (
       ko.includes(q) ||
       en.includes(q) ||
       hex.includes(q) ||
-      aliases.some((a) => a.includes(q))
+      aliases.some((a) => a.includes(q)) ||
+      (qStripped && (ko.includes(qStripped) || aliases.some((a) => a.includes(qStripped))))
     ) {
       score = 40;
     }
@@ -350,10 +618,25 @@ export function searchColors(query: string, limit = 8): ColorDictItem[] {
     }
   }
 
-  return scored
+  const results = scored
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((s) => s.item);
+
+  // 수식어 조합으로 계산된 색도 추천 목록 맨 위에 함께 제시
+  const derived = resolveColorByName(query);
+  if (derived?.isDerived) {
+    return [
+      {
+        ko: derived.meta.ko,
+        en: derived.meta.en,
+        hex: derived.meta.hex,
+      },
+      ...results.slice(0, Math.max(0, limit - 1)),
+    ];
+  }
+
+  return results;
 }
 
 /** 배경색 위에 흰색/어두운 텍스트 중 가독성이 높은 색을 반환 */
