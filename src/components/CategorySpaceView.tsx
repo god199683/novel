@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  CheckSquare,
   ChevronDown,
   ChevronRight,
   Database,
@@ -10,6 +11,7 @@ import {
   Pin,
   Plus,
   Search,
+  Square,
   Trash2,
   X,
 } from 'lucide-react';
@@ -17,6 +19,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { fetchNovelSpaceById, isMissingTableError } from '../lib/novelSpaces';
 import {
   createNovelEntry,
+  deleteNovelEntries,
   deleteNovelEntry,
   fetchAllEntriesBySpace,
   updateNovelEntry,
@@ -25,6 +28,7 @@ import {
   computeCountsFromEntries,
   getCachedSpaceById,
   getCachedSpaceEntries,
+  removeCachedEntries,
   removeCachedEntry,
   setCachedSpaceEntries,
   upsertCachedEntry,
@@ -97,6 +101,10 @@ export function CategorySpaceView() {
   const [saving, setSaving] = useState(false);
   const [deletingEntry, setDeletingEntry] = useState<NovelEntry | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [bulkSelectedIds, setBulkSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const allCategories = useMemo(() => getAllCategoriesForSpace(space), [space]);
@@ -203,6 +211,8 @@ export function CategorySpaceView() {
     setPatternKindFilter('all');
     setPatternClassFilter('all');
     setColorLetterFilter('all');
+    setSelectMode(false);
+    setBulkSelectedIds([]);
     setError(null);
   }, [activeCategoryKey]);
 
@@ -267,6 +277,71 @@ export function CategorySpaceView() {
     if (colorLetterFilter === 'all') return colorSections;
     return colorSections.filter((sec) => sec.letter === colorLetterFilter);
   }, [colorSections, colorLetterFilter]);
+
+  const visibleSelectableIds = useMemo(() => {
+    if (isColorCategory) {
+      const ids: string[] = [];
+      for (const sec of visibleColorSections) {
+        for (const fam of sec.families) {
+          if (fam.parent) ids.push(fam.parent.entry.id);
+          for (const ch of fam.children) ids.push(ch.entry.id);
+        }
+      }
+      return ids;
+    }
+    return filteredEntries.map((item) => item.id);
+  }, [isColorCategory, visibleColorSections, filteredEntries]);
+
+  const bulkSelectedSet = useMemo(() => new Set(bulkSelectedIds), [bulkSelectedIds]);
+  const allVisibleSelected =
+    visibleSelectableIds.length > 0 &&
+    visibleSelectableIds.every((entryId) => bulkSelectedSet.has(entryId));
+
+  const toggleSelectMode = () => {
+    setSelectMode((prev) => {
+      if (prev) setBulkSelectedIds([]);
+      return !prev;
+    });
+  };
+
+  const toggleBulkItem = (entryId: string) => {
+    setBulkSelectedIds((prev) =>
+      prev.includes(entryId) ? prev.filter((item) => item !== entryId) : [...prev, entryId]
+    );
+  };
+
+  const handleToggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleSelectableIds);
+      setBulkSelectedIds((prev) => prev.filter((entryId) => !visibleSet.has(entryId)));
+    } else {
+      setBulkSelectedIds((prev) => Array.from(new Set([...prev, ...visibleSelectableIds])));
+    }
+  };
+
+  const handleConfirmBulkDelete = async () => {
+    if (!id || bulkSelectedIds.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      const targetIds = [...bulkSelectedIds];
+      const targetSet = new Set(targetIds);
+      await deleteNovelEntries(targetIds);
+      const nextAll = allSpaceEntries.filter((item) => !targetSet.has(item.id));
+      setAllSpaceEntries(nextAll);
+      removeCachedEntries(userId, id, targetIds);
+      if (selectedId && targetSet.has(selectedId)) {
+        const remainingInCat = nextAll.filter((item) => item.category === activeCategoryKey);
+        setSelectedId(remainingInCat[0]?.id ?? null);
+        setEditorMode('view');
+      }
+      setBulkSelectedIds([]);
+      setSelectMode(false);
+      setBulkDeleteOpen(false);
+      showToast(`${targetIds.length}개 항목을 삭제했습니다.`);
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
 
   const toggleFamilyCollapse = (familyKey: string) => {
     setCollapsedFamilies((prev) => ({
@@ -407,12 +482,11 @@ export function CategorySpaceView() {
   const handleSavePatternDraft = async (payload: {
     title: string;
     meta: PatternMeta;
-    memo: string;
   }) => {
     if (!id) return;
     setSaving(true);
     setError(null);
-    const serialized = serializePatternContent(payload.meta, payload.memo);
+    const serialized = serializePatternContent(payload.meta, '');
     try {
       if (editorMode === 'create') {
         const created = await createNovelEntry({
@@ -591,22 +665,62 @@ export function CategorySpaceView() {
         )}
 
         <div className="workspace-split">
-          {/* 왼쪽: 자료 목록 + 상단 항목 추가 버튼 */}
+          {/* 왼쪽: 자료 목록 + 상단 항목 추가/선택 버튼 */}
           <aside className="entry-list-pane">
             <div className="entry-list-header">
               <span className="entry-list-title">
                 목록 <strong>{filteredEntries.length}</strong>
               </span>
-              <button
-                type="button"
-                className="btn btn-primary btn-xs"
-                onClick={startCreate}
-                disabled={needsSchemaSetup}
-              >
-                <Plus size={14} />
-                항목 추가
-              </button>
+              <div className="entry-list-header-actions">
+                {entries.length > 0 && (
+                  <button
+                    type="button"
+                    className={`btn btn-ghost btn-xs ${selectMode ? 'is-pinned-btn' : ''}`}
+                    onClick={toggleSelectMode}
+                  >
+                    {selectMode ? '완료' : '선택'}
+                  </button>
+                )}
+                {!selectMode && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-xs"
+                    onClick={startCreate}
+                    disabled={needsSchemaSetup}
+                  >
+                    <Plus size={14} />
+                    항목 추가
+                  </button>
+                )}
+              </div>
             </div>
+
+            {selectMode && (
+              <div className="bulk-action-bar">
+                <button
+                  type="button"
+                  className="bulk-select-all-btn"
+                  onClick={handleToggleSelectAllVisible}
+                  disabled={visibleSelectableIds.length === 0}
+                >
+                  {allVisibleSelected ? (
+                    <CheckSquare size={15} className="bulk-check-active" />
+                  ) : (
+                    <Square size={15} />
+                  )}
+                  <span>{allVisibleSelected ? '선택 해제' : '전체 선택'}</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-xs"
+                  disabled={bulkSelectedIds.length === 0}
+                  onClick={() => setBulkDeleteOpen(true)}
+                >
+                  <Trash2 size={13} />
+                  선택 삭제 ({bulkSelectedIds.length})
+                </button>
+              </div>
+            )}
 
             <div className="entry-list-controls">
               <div className="entry-search-wrap">
@@ -746,20 +860,40 @@ export function CategorySpaceView() {
                               role="button"
                               tabIndex={0}
                               className={`entry-item color-parent-item ${
-                                editorMode !== 'create' && family.parent.entry.id === selectedId
-                                  ? 'is-selected'
-                                  : ''
+                                selectMode
+                                  ? bulkSelectedSet.has(family.parent.entry.id)
+                                    ? 'is-bulk-checked'
+                                    : ''
+                                  : editorMode !== 'create' && family.parent.entry.id === selectedId
+                                    ? 'is-selected'
+                                    : ''
                               }`}
-                              onClick={() => handleSelectEntry(family.parent!.entry)}
+                              onClick={() =>
+                                selectMode
+                                  ? toggleBulkItem(family.parent!.entry.id)
+                                  : handleSelectEntry(family.parent!.entry)
+                              }
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter' || e.key === ' ') {
                                   e.preventDefault();
-                                  handleSelectEntry(family.parent!.entry);
+                                  if (selectMode) {
+                                    toggleBulkItem(family.parent!.entry.id);
+                                  } else {
+                                    handleSelectEntry(family.parent!.entry);
+                                  }
                                 }
                               }}
                             >
                               <div className="color-tree-row">
-                                {hasChildren ? (
+                                {selectMode ? (
+                                  <span className="bulk-checkbox-icon" aria-hidden="true">
+                                    {bulkSelectedSet.has(family.parent.entry.id) ? (
+                                      <CheckSquare size={15} className="bulk-check-active" />
+                                    ) : (
+                                      <Square size={15} />
+                                    )}
+                                  </span>
+                                ) : hasChildren ? (
                                   <button
                                     type="button"
                                     className="tree-toggle-btn"
@@ -827,20 +961,44 @@ export function CategorySpaceView() {
                                     role="button"
                                     tabIndex={0}
                                     className={`entry-item color-child-item ${
-                                      childActive ? 'is-selected' : ''
+                                      selectMode
+                                        ? bulkSelectedSet.has(child.entry.id)
+                                          ? 'is-bulk-checked'
+                                          : ''
+                                        : childActive
+                                          ? 'is-selected'
+                                          : ''
                                     }`}
-                                    onClick={() => handleSelectEntry(child.entry)}
+                                    onClick={() =>
+                                      selectMode
+                                        ? toggleBulkItem(child.entry.id)
+                                        : handleSelectEntry(child.entry)
+                                    }
                                     onKeyDown={(e) => {
                                       if (e.key === 'Enter' || e.key === ' ') {
                                         e.preventDefault();
-                                        handleSelectEntry(child.entry);
+                                        if (selectMode) {
+                                          toggleBulkItem(child.entry.id);
+                                        } else {
+                                          handleSelectEntry(child.entry);
+                                        }
                                       }
                                     }}
                                   >
                                     <div className="color-tree-row">
-                                      <span className="tree-branch-mark" aria-hidden="true">
-                                        └
-                                      </span>
+                                      {selectMode ? (
+                                        <span className="bulk-checkbox-icon" aria-hidden="true">
+                                          {bulkSelectedSet.has(child.entry.id) ? (
+                                            <CheckSquare size={15} className="bulk-check-active" />
+                                          ) : (
+                                            <Square size={15} />
+                                          )}
+                                        </span>
+                                      ) : (
+                                        <span className="tree-branch-mark" aria-hidden="true">
+                                          └
+                                        </span>
+                                      )}
                                       {child.meta && (
                                         <span
                                           className="color-dot-sm"
@@ -881,22 +1039,47 @@ export function CategorySpaceView() {
                     ? parsePatternContent(entry.content)
                     : null;
 
+                  const isBulkChecked = bulkSelectedSet.has(entry.id);
+
                   return (
                     <div
                       key={entry.id}
                       role="button"
                       tabIndex={0}
-                      className={`entry-item ${active ? 'is-selected' : ''}`}
-                      onClick={() => handleSelectEntry(entry)}
+                      className={`entry-item ${
+                        selectMode
+                          ? isBulkChecked
+                            ? 'is-bulk-checked'
+                            : ''
+                          : active
+                            ? 'is-selected'
+                            : ''
+                      }`}
+                      onClick={() =>
+                        selectMode ? toggleBulkItem(entry.id) : handleSelectEntry(entry)
+                      }
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          handleSelectEntry(entry);
+                          if (selectMode) {
+                            toggleBulkItem(entry.id);
+                          } else {
+                            handleSelectEntry(entry);
+                          }
                         }
                       }}
                     >
                       <div className="entry-item-top">
                         <span className="entry-item-title">
+                          {selectMode && (
+                            <span className="bulk-checkbox-icon" aria-hidden="true">
+                              {isBulkChecked ? (
+                                <CheckSquare size={15} className="bulk-check-active" />
+                              ) : (
+                                <Square size={15} />
+                              )}
+                            </span>
+                          )}
                           {parsedColor?.meta && (
                             <span
                               className="color-dot-sm"
@@ -957,7 +1140,6 @@ export function CategorySpaceView() {
                   mode={editorMode}
                   initialMeta={editorMode === 'edit' ? selectedPatternParsed?.meta ?? null : null}
                   initialTitle={editorMode === 'edit' ? selectedEntry?.title ?? '' : ''}
-                  initialMemo={editorMode === 'edit' ? selectedPatternParsed?.memo ?? '' : ''}
                   saving={saving}
                   onCancel={() => {
                     setEditorMode('view');
@@ -1056,7 +1238,6 @@ export function CategorySpaceView() {
                 <PatternEntryReader
                   entry={selectedEntry}
                   meta={selectedPatternParsed.meta}
-                  memo={selectedPatternParsed.memo}
                   formattedDate={formatDate(selectedEntry.updated_at)}
                   onTogglePin={handleTogglePin}
                   onEdit={startEdit}
@@ -1182,6 +1363,59 @@ export function CategorySpaceView() {
                 disabled={deleting}
               >
                 {deleting ? '삭제 중...' : '삭제하기'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {bulkDeleteOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !bulkDeleting) setBulkDeleteOpen(false);
+          }}
+        >
+          <div className="modal-panel modal-panel-sm">
+            <div className="modal-header">
+              <h2 className="danger-title">
+                <Trash2 size={18} />
+                선택 항목 일괄 삭제
+              </h2>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setBulkDeleteOpen(false)}
+                disabled={bulkDeleting}
+                aria-label="닫기"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="delete-body">
+              <p>
+                선택한 <strong>{bulkSelectedIds.length}개</strong> 항목을 모두 삭제할까요?
+              </p>
+              <p className="delete-sub">삭제한 항목은 되돌릴 수 없습니다.</p>
+            </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setBulkDeleteOpen(false)}
+                disabled={bulkDeleting}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={handleConfirmBulkDelete}
+                disabled={bulkDeleting}
+              >
+                {bulkDeleting ? '삭제 중...' : `${bulkSelectedIds.length}개 삭제하기`}
               </button>
             </div>
           </div>

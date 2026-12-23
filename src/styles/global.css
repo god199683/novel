@@ -1734,6 +1734,55 @@ select {
   margin-left: 3px;
 }
 
+.entry-list-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bulk-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 14px;
+  background: #edf6fe;
+  border-bottom: 1px solid var(--border);
+}
+
+.bulk-select-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.bulk-select-all-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bulk-checkbox-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.bulk-check-active {
+  color: var(--accent);
+}
+
+.entry-item.is-bulk-checked {
+  background: #edf6fe;
+}
+
 .entry-list-controls {
   padding: 12px;
   border-bottom: 1px solid var(--border);

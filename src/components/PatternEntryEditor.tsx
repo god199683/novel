@@ -12,17 +12,15 @@ interface PatternEntryEditorProps {
   mode: 'create' | 'edit';
   initialMeta: PatternMeta | null;
   initialTitle: string;
-  initialMemo: string;
   saving: boolean;
   onCancel: () => void;
-  onSave: (payload: { title: string; meta: PatternMeta; memo: string }) => Promise<void>;
+  onSave: (payload: { title: string; meta: PatternMeta }) => Promise<void>;
 }
 
 export function PatternEntryEditor({
   mode,
   initialMeta,
   initialTitle,
-  initialMemo,
   saving,
   onCancel,
   onSave,
@@ -36,7 +34,6 @@ export function PatternEntryEditor({
   );
   const [manualClassification, setManualClassification] = useState(mode === 'edit');
   const [matchHint, setMatchHint] = useState<string | null>(null);
-  const [memo, setMemo] = useState(initialMemo);
   const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,9 +42,8 @@ export function PatternEntryEditor({
     setClassification(initialMeta?.classification ?? '기타');
     setManualClassification(mode === 'edit');
     setMatchHint(null);
-    setMemo(initialMemo);
     setLocalError(null);
-  }, [mode, initialMeta, initialTitle, initialMemo]);
+  }, [mode, initialMeta, initialTitle]);
 
   const runAutoClassify = (nextName: string, nextKind: PatternKind, force = false) => {
     if (manualClassification && !force) return;
@@ -98,7 +94,6 @@ export function PatternEntryEditor({
         name: trimmedName,
         classification: finalClassification,
       },
-      memo,
     });
   };
 
@@ -217,18 +212,6 @@ export function PatternEntryEditor({
           <span>{localError}</span>
         </div>
       )}
-
-      <div className="field">
-        <label htmlFor="pattern-memo">메모 (선택)</label>
-        <textarea
-          id="pattern-memo"
-          rows={5}
-          placeholder="이 모양이나 무늬가 쓰이는 가문, 마법, 상징 등을 필요 시 자유롭게 적어 주세요."
-          value={memo}
-          onChange={(e) => setMemo(e.target.value)}
-          disabled={saving}
-        />
-      </div>
 
       <div className="entry-editor-footer">
         <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={saving}>

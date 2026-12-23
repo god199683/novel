@@ -38,7 +38,8 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   { ko: '은백색', en: 'White Smoke', hex: '#F5F5F5', aliases: ['화이트스모크', '회백색', '안개색'] },
   { ko: '백금색', en: 'Platinum', hex: '#E5E4E2', aliases: ['플래티넘', '백은색'] },
   { ko: '게인즈버러', en: 'Gainsboro', hex: '#DCDCDC', aliases: ['연은회색'] },
-  { ko: '밝은 회색', en: 'Light Gray', hex: '#D3D3D3', aliases: ['연회색', '라이트그레이', 'Light Grey', '연회'] },
+  { ko: '연회색', en: 'Pale Gray', hex: '#E0E0E0', aliases: ['연회', '연한회색'] },
+  { ko: '밝은 회색', en: 'Light Gray', hex: '#D3D3D3', aliases: ['라이트그레이', 'Light Grey'] },
   { ko: '은색', en: 'Silver', hex: '#C0C0C0', aliases: ['실버', '은빛', '수은색', '달빛색'] },
   { ko: '웜그레이', en: 'Warm Gray', hex: '#9E978E', aliases: ['따뜻한회색', '웜그레이색', 'Warm Grey'] },
   { ko: '쿨그레이', en: 'Cool Gray', hex: '#8C96A0', aliases: ['차가운회색', '쿨그레이색', 'Cool Grey'] },
@@ -55,11 +56,13 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
 
   // ================= 하늘색 / 파란색 계열 =================
   { ko: '아이스 블루', en: 'Ice Blue', hex: '#D6F1FF', aliases: ['아이스블루', '빙청색', '빙하색', '얼음색'] },
-  { ko: '파우더 블루', en: 'Powder Blue', hex: '#B0E0E6', aliases: ['파우더블루', '연청색', '파스텔블루'] },
-  { ko: '연파란색', en: 'Light Blue', hex: '#ADD8E6', aliases: ['라이트블루', '연파랑', '물색', '페일블루', 'Pale Blue'] },
+  { ko: '파우더 블루', en: 'Powder Blue', hex: '#B0E0E6', aliases: ['파우더블루', '연청색'] },
+  { ko: '연파란색', en: 'Pale Blue', hex: '#BFE0F0', aliases: ['연파랑', '페일블루', '연한파란색'] },
+  { ko: '밝은 파란색', en: 'Light Blue', hex: '#7EC8E3', aliases: ['라이트블루', '물색'] },
   { ko: '베이비 블루', en: 'Baby Blue', hex: '#89CFF0', aliases: ['베이비블루', '유아블루'] },
   { ko: '하늘색', en: 'Sky Blue', hex: '#87CEEB', aliases: ['하늘', '스카이블루', '청천색', '맑은하늘색', '소라색'] },
-  { ko: '연하늘색', en: 'Light Sky Blue', hex: '#87CEFA', aliases: ['연하늘', '라이트스카이블루', '밝은하늘색'] },
+  { ko: '연하늘색', en: 'Pale Sky Blue', hex: '#C2E5F7', aliases: ['연하늘', '연한하늘색'] },
+  { ko: '밝은 하늘색', en: 'Light Sky Blue', hex: '#87CEFA', aliases: ['라이트스카이블루'] },
   { ko: '진하늘색', en: 'Deep Sky Blue', hex: '#00BFFF', aliases: ['딥스카이블루', '선명한하늘색', '형광하늘색'] },
   { ko: '네온 블루', en: 'Neon Blue', hex: '#1F51FF', aliases: ['네온블루', '형광파랑', '형광파란색'] },
   { ko: '도저 블루', en: 'Dodger Blue', hex: '#1E90FF', aliases: ['도저블루', '바다파랑'] },
@@ -115,8 +118,8 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   { ko: '그린 옐로우', en: 'Green Yellow', hex: '#ADFF2F', aliases: ['황록색', '연두노랑'] },
   { ko: '라임색', en: 'Lime', hex: '#00FF00', aliases: ['라임'] },
   { ko: '라임그린', en: 'Lime Green', hex: '#32CD32', aliases: ['라임초록'] },
-  { ko: '연초록색', en: 'Light Green', hex: '#90EE90', aliases: ['라이트그린', '연녹색', '연초록', '파스텔그린'] },
-  { ko: '페일 그린', en: 'Pale Green', hex: '#98FB98', aliases: ['연한초록', '연한녹색'] },
+  { ko: '밝은 초록색', en: 'Light Green', hex: '#77DD77', aliases: ['라이트그린', '밝은녹색'] },
+  { ko: '연초록색', en: 'Pale Green', hex: '#B4E8B4', aliases: ['연초록', '연녹색', '연한초록', '연한녹색'] },
   { ko: '봄초록색', en: 'Spring Green', hex: '#00FF7F', aliases: ['스프링그린', '새싹색'] },
   { ko: '미디엄 스프링 그린', en: 'Medium Spring Green', hex: '#00FA9A', aliases: ['중간봄초록'] },
   { ko: '미디엄 시그린', en: 'Medium Sea Green', hex: '#3CB371', aliases: ['중간바다초록'] },
@@ -141,7 +144,8 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   // ================= 노란색 / 금색 계열 =================
   { ko: '노란색', en: 'Yellow', hex: '#FFFF00', aliases: ['노랑', '황색', '옐로우', '노란', '누런', '누런색', '샛노란', '형광노랑', '네온옐로우'] },
   { ko: '누르스름한 색', en: 'Yellowish Beige', hex: '#D8CA8C', aliases: ['누르스름', '노르스름', '누런빛'] },
-  { ko: '연노란색', en: 'Light Yellow', hex: '#FFFFE0', aliases: ['라이트옐로우', '연노랑', '파스텔옐로우', '달빛노랑'] },
+  { ko: '연노란색', en: 'Pale Yellow', hex: '#FFF9C4', aliases: ['연노랑', '달빛노랑', '연한노란색'] },
+  { ko: '밝은 노란색', en: 'Light Yellow', hex: '#FFF176', aliases: ['라이트옐로우'] },
   { ko: '콘실크', en: 'Cornsilk', hex: '#FFF8DC', aliases: ['옥수수색', '연크림'] },
   { ko: '레몬 쉬폰', en: 'Lemon Chiffon', hex: '#FFFACD', aliases: ['레몬쉬폰', '바닐라색', '바닐라', 'Vanilla'] },
   { ko: '라이트 골든로드 옐로우', en: 'Light Goldenrod Yellow', hex: '#FAFAD2', aliases: ['연금노랑', '별빛색'] },
@@ -190,7 +194,8 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   { ko: '시에나', en: 'Sienna', hex: '#A0522D', aliases: ['적갈색', '적갈'] },
   { ko: '마호가니', en: 'Mahogany', hex: '#C04000', aliases: ['마호가니색', '체스트넛'] },
   { ko: '갈색', en: 'Brown', hex: '#8B4513', aliases: ['브라운', '밤색', '고동색', 'Saddle Brown', '모카', '코코아'] },
-  { ko: '밝은 갈색', en: 'Light Brown', hex: '#B5651D', aliases: ['연갈색', '연한갈색', '라이트브라운'] },
+  { ko: '연갈색', en: 'Pale Brown', hex: '#C4A484', aliases: ['연한갈색', '밀크티색', '소프트브라운'] },
+  { ko: '밝은 갈색', en: 'Light Brown', hex: '#B5651D', aliases: ['라이트브라운'] },
   { ko: '회갈색', en: 'Gray Brown', hex: '#7A6C63', aliases: ['토프', 'Taupe', '잿빛갈색'] },
   { ko: '검갈색', en: 'Blackish Brown', hex: '#301C12', aliases: ['흑갈색', '검은갈색', '먹갈색'] },
   { ko: '딥 브라운', en: 'Deep Brown', hex: '#4B2E1E', aliases: ['딥브라운', '깊은갈색'] },
@@ -218,7 +223,8 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   { ko: '인디 핑크', en: 'Dusty Rose', hex: '#DCAE96', aliases: ['인디핑크', '더스티로즈', '말린장미', '말린장미색'] },
   { ko: '코랄 핑크', en: 'Coral Pink', hex: '#F88379', aliases: ['코랄핑크', '피치핑크', '복숭아분홍'] },
   { ko: '분홍색', en: 'Pink', hex: '#FFC0CB', aliases: ['핑크', '분홍', '핑크색'] },
-  { ko: '연분홍색', en: 'Light Pink', hex: '#FFB6C1', aliases: ['라이트핑크', '연분홍', '연핑크'] },
+  { ko: '연분홍색', en: 'Pale Pink', hex: '#FADADD', aliases: ['연분홍', '연핑크', '연한분홍'] },
+  { ko: '밝은 분홍색', en: 'Light Pink', hex: '#FFB6C1', aliases: ['라이트핑크'] },
   { ko: '페일 바이올렛 레드', en: 'Pale Violet Red', hex: '#DB7093', aliases: ['연자홍', '로즈핑크', 'Rose Pink'] },
   { ko: '미디엄 바이올렛 레드', en: 'Medium Violet Red', hex: '#C71585', aliases: ['진자홍', '연지색'] },
   { ko: '장미색', en: 'Rose', hex: '#FF007F', aliases: ['로즈', '홍매색', '장미'] },
@@ -228,7 +234,7 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
 
   // ================= 보라색 계열 =================
   { ko: '라벤더', en: 'Lavender', hex: '#E6E6FA', aliases: ['라벤더색', '연보라빛'] },
-  { ko: '연보라색', en: 'Thistle', hex: '#D8BFD8', aliases: ['연보라', '엉겅퀴색', '파스텔보라', '파스텔퍼플'] },
+  { ko: '연보라색', en: 'Pale Purple', hex: '#D8BFD8', aliases: ['연보라', '엉겅퀴색', 'Thistle'] },
   { ko: '라일락', en: 'Lilac', hex: '#C8A2C8', aliases: ['라일락색'] },
   { ko: '모브', en: 'Mauve', hex: '#E0B0FF', aliases: ['모브색', '연자주'] },
   { ko: '오키드', en: 'Orchid', hex: '#DA70D6', aliases: ['난초색'] },
@@ -482,16 +488,23 @@ interface ColorModifierRule {
 
 const MODIFIER_RULES: ColorModifierRule[] = [
   {
-    prefixes: [
-      '파스텔', '연한', '옅은', '여린', '은은한', '부드러운', '창백한', '페일', '소프트', '연',
-      'pastel', 'pale', 'soft',
-    ],
-    koPrefix: '연한',
+    prefixes: ['파스텔', '소프트', '부드러운', 'pastel', 'soft'],
+    koPrefix: '파스텔',
     enPrefix: 'Pastel',
     transform: (hsl) => ({
       h: hsl.h,
-      s: Math.min(0.68, Math.max(0.32, hsl.s * 0.72)),
-      l: Math.min(0.88, Math.max(0.76, hsl.l + (1 - hsl.l) * 0.45)),
+      s: Math.min(0.68, Math.max(0.42, hsl.s * 0.78)),
+      l: Math.min(0.87, Math.max(0.79, hsl.l + (1 - hsl.l) * 0.52)),
+    }),
+  },
+  {
+    prefixes: ['연한', '옅은', '여린', '은은한', '창백한', '페일', '연', 'pale'],
+    koPrefix: '연한',
+    enPrefix: 'Pale',
+    transform: (hsl) => ({
+      h: hsl.h,
+      s: Math.min(0.55, Math.max(0.24, hsl.s * 0.56)),
+      l: Math.min(0.84, Math.max(0.72, hsl.l + (1 - hsl.l) * 0.44)),
     }),
   },
   {
@@ -500,8 +513,8 @@ const MODIFIER_RULES: ColorModifierRule[] = [
     enPrefix: 'Light',
     transform: (hsl) => ({
       h: hsl.h,
-      s: Math.min(1, hsl.s * 1.02),
-      l: Math.min(0.84, hsl.l + (1 - hsl.l) * 0.35),
+      s: Math.min(1, Math.max(hsl.s, hsl.s * 1.03)),
+      l: Math.min(0.78, hsl.l + (1 - hsl.l) * 0.34),
     }),
   },
   {
@@ -510,18 +523,18 @@ const MODIFIER_RULES: ColorModifierRule[] = [
     enPrefix: 'Blackish',
     transform: (hsl) => ({
       h: hsl.h,
-      s: Math.min(0.85, Math.max(0.25, hsl.s * 0.82)),
-      l: Math.max(0.11, Math.min(0.22, hsl.l * 0.4)),
+      s: Math.min(0.76, Math.max(0.22, hsl.s * 0.72)),
+      l: Math.max(0.09, Math.min(0.18, hsl.l * 0.35)),
     }),
   },
   {
     prefixes: ['하얀빛', '뽀얀', '허연', '희', '백', 'whitish'],
     koPrefix: '연백',
-    enPrefix: 'Pale',
+    enPrefix: 'Whitish',
     transform: (hsl) => ({
       h: hsl.h,
-      s: Math.max(0.15, hsl.s * 0.45),
-      l: Math.min(0.92, Math.max(0.82, hsl.l + (1 - hsl.l) * 0.6)),
+      s: Math.max(0.12, hsl.s * 0.35),
+      l: Math.min(0.94, Math.max(0.86, hsl.l + (1 - hsl.l) * 0.7)),
     }),
   },
   {
@@ -530,8 +543,8 @@ const MODIFIER_RULES: ColorModifierRule[] = [
     enPrefix: 'Deep',
     transform: (hsl) => ({
       h: hsl.h,
-      s: Math.min(1, Math.max(0.55, hsl.s * 1.12)),
-      l: Math.max(0.18, Math.min(0.38, hsl.l * 0.68)),
+      s: Math.min(1, Math.max(0.6, hsl.s * 1.15)),
+      l: Math.max(0.19, Math.min(0.36, hsl.l * 0.68)),
     }),
   },
   {
@@ -540,8 +553,8 @@ const MODIFIER_RULES: ColorModifierRule[] = [
     enPrefix: 'Dark',
     transform: (hsl) => ({
       h: hsl.h,
-      s: Math.min(1, hsl.s * 1.05),
-      l: Math.max(0.14, hsl.l * 0.58),
+      s: Math.min(0.95, hsl.s * 0.92),
+      l: Math.max(0.13, hsl.l * 0.54),
     }),
   },
   {
@@ -549,12 +562,12 @@ const MODIFIER_RULES: ColorModifierRule[] = [
       '네온', '형광', '선명한', '강렬한', '비비드', '쨍한', '쨍',
       'neon', 'vivid', 'fluorescent',
     ],
-    koPrefix: '네온',
-    enPrefix: 'Neon',
+    koPrefix: '선명한',
+    enPrefix: 'Vivid',
     transform: (hsl) => ({
       h: hsl.h,
       s: 1,
-      l: Math.min(0.62, Math.max(0.5, hsl.l)),
+      l: Math.min(0.58, Math.max(0.5, hsl.l)),
     }),
   },
   {
@@ -566,8 +579,8 @@ const MODIFIER_RULES: ColorModifierRule[] = [
     enPrefix: 'Muted',
     transform: (hsl) => ({
       h: hsl.h,
-      s: Math.max(0.12, hsl.s * 0.48),
-      l: Math.min(0.72, Math.max(0.35, hsl.l)),
+      s: Math.max(0.12, hsl.s * 0.44),
+      l: Math.min(0.68, Math.max(0.36, hsl.l)),
     }),
   },
 ];

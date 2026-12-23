@@ -144,6 +144,22 @@ export function removeCachedEntry(
   );
 }
 
+export function removeCachedEntries(
+  userId: string | undefined,
+  spaceId: string,
+  entryIds: string[]
+): void {
+  if (!userId || entryIds.length === 0) return;
+  const existing = getCachedSpaceEntries(userId, spaceId);
+  if (!existing) return;
+  const idSet = new Set(entryIds);
+  setCachedSpaceEntries(
+    userId,
+    spaceId,
+    existing.filter((e) => !idSet.has(e.id))
+  );
+}
+
 export function removeCachedEntriesByCategory(
   userId: string | undefined,
   spaceId: string,

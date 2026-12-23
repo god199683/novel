@@ -5,7 +5,6 @@ import type { NovelEntry } from '../types/novel';
 interface PatternEntryReaderProps {
   entry: NovelEntry;
   meta: PatternMeta;
-  memo: string;
   formattedDate: string;
   onTogglePin: (entry: NovelEntry) => void;
   onEdit: (entry: NovelEntry) => void;
@@ -15,7 +14,6 @@ interface PatternEntryReaderProps {
 export function PatternEntryReader({
   entry,
   meta,
-  memo,
   formattedDate,
   onTogglePin,
   onEdit,
@@ -68,8 +66,6 @@ export function PatternEntryReader({
           <div className="color-info-value">{meta.classification}</div>
         </div>
       </div>
-
-      {memo.trim() && <div className="entry-reader-body">{memo}</div>}
     </article>
   );
 }
