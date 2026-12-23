@@ -11,6 +11,7 @@ export interface RelationMeta {
   bond: RelationBond;
   species: RelationSpecies;
   gender: RelationGender | '';
+  surname: string;
   honorific: string;
   birthdate: string;
   wand: string;
@@ -69,6 +70,7 @@ export const DEFAULT_RELATION_META: RelationMeta = {
   bond: 'acquaintance',
   species: 'human',
   gender: '',
+  surname: '',
   honorific: '',
   birthdate: '',
   wand: '',
@@ -111,6 +113,7 @@ export function parseRelationContent(content: string): RelationMeta | null {
       bond,
       species,
       gender,
+      surname: typeof parsed.surname === 'string' ? parsed.surname.trim() : '',
       honorific: typeof parsed.honorific === 'string' ? parsed.honorific : '',
       birthdate: typeof parsed.birthdate === 'string' ? parsed.birthdate : '',
       wand: typeof parsed.wand === 'string' ? parsed.wand : '',
@@ -129,10 +132,17 @@ export interface RelationEntryNode {
   meta: RelationMeta | null;
 }
 
+export interface RelationSurnameGroup {
+  surnameKey: string;
+  label: string;
+  items: RelationEntryNode[];
+}
+
 export interface RelationBondGroup {
   bondKey: RelationBond | 'other';
   label: string;
-  items: RelationEntryNode[];
+  count: number;
+  surnames: RelationSurnameGroup[];
 }
 
 export interface RelationSpeciesSection {
@@ -143,28 +153,34 @@ export interface RelationSpeciesSection {
 }
 
 /**
- * 관계 항목을 대분류(구분: 동물/사람/식물/인외) -> 중분류(관계: 가족/지인/친구/파트너) 트리로 그룹핑합니다.
- * 대분류와 중분류 모두 ㄱㄴㄷ순으로 정렬하며, 기타는 맨 아래에 배치합니다.
+ * 관계 항목을 대분류(구분: 동물/사람/식물/인외) -> 중분류(관계: 가족/지인/친구/파트너) -> 소분류(성) 트리로 그룹핑합니다.
+ * 대분류·중분류·소분류 모두 ㄱㄴㄷ순으로 정렬하며, 미지정/기타는 맨 아래에 배치합니다.
  */
 export function groupRelationEntries(entries: NovelEntry[]): RelationSpeciesSection[] {
   const speciesMap = new Map<
     RelationSpecies | 'other',
-    Map<RelationBond | 'other', RelationEntryNode[]>
+    Map<RelationBond | 'other', Map<string, RelationEntryNode[]>>
   >();
 
   for (const entry of entries) {
     const meta = parseRelationContent(entry.content);
     const sKey: RelationSpecies | 'other' = meta?.species ?? 'other';
     const bKey: RelationBond | 'other' = meta?.bond ?? 'other';
+    const surnameKey = meta?.surname?.trim() || '';
 
     let bondMap = speciesMap.get(sKey);
     if (!bondMap) {
       bondMap = new Map();
       speciesMap.set(sKey, bondMap);
     }
-    const list = bondMap.get(bKey) ?? [];
+    let surnameMap = bondMap.get(bKey);
+    if (!surnameMap) {
+      surnameMap = new Map();
+      bondMap.set(bKey, surnameMap);
+    }
+    const list = surnameMap.get(surnameKey) ?? [];
     list.push({ entry, meta });
-    bondMap.set(bKey, list);
+    surnameMap.set(surnameKey, list);
   }
 
   const labelSpecies = (k: RelationSpecies | 'other') =>
@@ -185,13 +201,29 @@ export function groupRelationEntries(entries: NovelEntry[]): RelationSpeciesSect
           if (b === 'other' && a !== 'other') return -1;
           return labelBond(a).localeCompare(labelBond(b), 'ko');
         })
-        .map(([bondKey, items]) => ({
-          bondKey,
-          label: labelBond(bondKey),
-          items,
-        }));
+        .map(([bondKey, surnameMap]) => {
+          const surnames: RelationSurnameGroup[] = Array.from(surnameMap.entries())
+            .sort(([a], [b]) => {
+              if (!a && b) return 1;
+              if (!b && a) return -1;
+              return a.localeCompare(b, 'ko', { numeric: true });
+            })
+            .map(([surnameKey, items]) => ({
+              surnameKey: surnameKey || '__none__',
+              label: surnameKey || '성 미지정',
+              items,
+            }));
 
-      const count = bonds.reduce((sum, g) => sum + g.items.length, 0);
+          const bondCount = surnames.reduce((sum, s) => sum + s.items.length, 0);
+          return {
+            bondKey,
+            label: labelBond(bondKey),
+            count: bondCount,
+            surnames,
+          };
+        });
+
+      const count = bonds.reduce((sum, g) => sum + g.count, 0);
       return {
         speciesKey,
         label: labelSpecies(speciesKey),

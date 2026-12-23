@@ -44,6 +44,7 @@ export function RelationEntryEditor({
   const [bond, setBond] = useState<RelationBond>(base.bond);
   const [species, setSpecies] = useState<RelationSpecies>(base.species);
   const [gender, setGender] = useState<RelationGender | ''>(base.gender);
+  const [surname, setSurname] = useState(base.surname);
   const [honorific, setHonorific] = useState(base.honorific);
   const [birthdate, setBirthdate] = useState(base.birthdate);
   const [wand, setWand] = useState(base.wand);
@@ -61,6 +62,7 @@ export function RelationEntryEditor({
     setBond(next.bond);
     setSpecies(next.species);
     setGender(next.gender);
+    setSurname(next.surname);
     setHonorific(next.honorific);
     setBirthdate(next.birthdate);
     setWand(next.wand);
@@ -95,6 +97,7 @@ export function RelationEntryEditor({
         bond,
         species,
         gender,
+        surname: surname.trim(),
         honorific: honorific.trim(),
         birthdate: birthdate.trim(),
         wand: wand.trim(),
@@ -261,13 +264,25 @@ export function RelationEntryEditor({
           <input
             id="rel-name"
             type="text"
-            placeholder="예: 해리 포터"
+            placeholder="예: 해리"
             value={name}
             onChange={(e) => {
               setName(e.target.value);
               setLocalError(null);
             }}
             autoFocus
+            disabled={saving}
+          />
+        </div>
+
+        <div className="field">
+          <label htmlFor="rel-surname">성</label>
+          <input
+            id="rel-surname"
+            type="text"
+            placeholder="예: 포터, 위즐리, 김"
+            value={surname}
+            onChange={(e) => setSurname(e.target.value)}
             disabled={saving}
           />
         </div>

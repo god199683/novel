@@ -1664,86 +1664,111 @@ export function CategorySpaceView() {
                           >
                             <div className="knowledge-minor-heading">
                               <span>{bondGroup.label}</span>
-                              <span className="family-child-count">{bondGroup.items.length}</span>
+                              <span className="family-child-count">{bondGroup.count}</span>
                             </div>
 
-                            <div className="color-children-list">
-                              {bondGroup.items.map(({ entry, meta }) => {
-                                const active = editorMode !== 'create' && entry.id === selectedId;
-                                const isBulkChecked = bulkSelectedSet.has(entry.id);
-                                return (
-                                  <div
-                                    key={entry.id}
-                                    role="button"
-                                    tabIndex={0}
-                                    className={`entry-item color-child-item ${
-                                      selectMode
-                                        ? isBulkChecked
-                                          ? 'is-bulk-checked'
-                                          : ''
-                                        : active
-                                          ? 'is-selected'
-                                          : ''
-                                    }`}
-                                    onClick={() =>
-                                      selectMode
-                                        ? toggleBulkItem(entry.id)
-                                        : handleSelectEntry(entry)
-                                    }
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault();
-                                        if (selectMode) {
-                                          toggleBulkItem(entry.id);
-                                        } else {
-                                          handleSelectEntry(entry);
+                            {bondGroup.surnames.map((surnameGroup) => (
+                              <div
+                                key={`${section.speciesKey}-${bondGroup.bondKey}-${surnameGroup.surnameKey}`}
+                                className="relation-surname-group"
+                              >
+                                <div className="relation-surname-heading">
+                                  <span className="relation-surname-label">
+                                    {surnameGroup.label}
+                                  </span>
+                                  <span className="family-child-count">
+                                    {surnameGroup.items.length}
+                                  </span>
+                                </div>
+
+                                <div className="color-children-list">
+                                  {surnameGroup.items.map(({ entry, meta }) => {
+                                    const active =
+                                      editorMode !== 'create' && entry.id === selectedId;
+                                    const isBulkChecked = bulkSelectedSet.has(entry.id);
+                                    return (
+                                      <div
+                                        key={entry.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        className={`entry-item color-child-item relation-surname-item ${
+                                          selectMode
+                                            ? isBulkChecked
+                                              ? 'is-bulk-checked'
+                                              : ''
+                                            : active
+                                              ? 'is-selected'
+                                              : ''
+                                        }`}
+                                        onClick={() =>
+                                          selectMode
+                                            ? toggleBulkItem(entry.id)
+                                            : handleSelectEntry(entry)
                                         }
-                                      }
-                                    }}
-                                  >
-                                    <div className="color-tree-row">
-                                      {selectMode ? (
-                                        <span className="bulk-checkbox-icon" aria-hidden="true">
-                                          {isBulkChecked ? (
-                                            <CheckSquare size={15} className="bulk-check-active" />
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            if (selectMode) {
+                                              toggleBulkItem(entry.id);
+                                            } else {
+                                              handleSelectEntry(entry);
+                                            }
+                                          }
+                                        }}
+                                      >
+                                        <div className="color-tree-row">
+                                          {selectMode ? (
+                                            <span
+                                              className="bulk-checkbox-icon"
+                                              aria-hidden="true"
+                                            >
+                                              {isBulkChecked ? (
+                                                <CheckSquare
+                                                  size={15}
+                                                  className="bulk-check-active"
+                                                />
+                                              ) : (
+                                                <Square size={15} />
+                                              )}
+                                            </span>
                                           ) : (
-                                            <Square size={15} />
+                                            <span className="tree-branch-mark" aria-hidden="true">
+                                              └
+                                            </span>
                                           )}
-                                        </span>
-                                      ) : (
-                                        <span className="tree-branch-mark" aria-hidden="true">
-                                          └
-                                        </span>
-                                      )}
-                                      <div className="color-tree-text">
-                                        <span className="entry-item-title">
-                                          {entry.is_pinned && (
-                                            <Pin size={12} className="pin-inline" />
+                                          <div className="color-tree-text">
+                                            <span className="entry-item-title">
+                                              {entry.is_pinned && (
+                                                <Pin size={12} className="pin-inline" />
+                                              )}
+                                              {entry.title}
+                                            </span>
+                                            {meta && (
+                                              <span className="color-tree-sub">
+                                                {[
+                                                  meta.honorific,
+                                                  meta.gender ? GENDER_LABELS[meta.gender] : '',
+                                                  meta.occupation,
+                                                ]
+                                                  .filter(Boolean)
+                                                  .join(' · ')}
+                                              </span>
+                                            )}
+                                          </div>
+                                          {meta && (
+                                            <span
+                                              className={`affinity-badge is-${meta.affinity}`}
+                                            >
+                                              {AFFINITY_LABELS[meta.affinity]}
+                                            </span>
                                           )}
-                                          {entry.title}
-                                        </span>
-                                        {meta && (
-                                          <span className="color-tree-sub">
-                                            {[
-                                              meta.honorific,
-                                              meta.gender ? GENDER_LABELS[meta.gender] : '',
-                                              meta.occupation,
-                                            ]
-                                              .filter(Boolean)
-                                              .join(' · ')}
-                                          </span>
-                                        )}
+                                        </div>
                                       </div>
-                                      {meta && (
-                                        <span className={`affinity-badge is-${meta.affinity}`}>
-                                          {AFFINITY_LABELS[meta.affinity]}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ))}
                           </div>
                         ))}
                     </div>

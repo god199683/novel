@@ -26,6 +26,7 @@ export function RelationEntryReader({
   onDelete,
 }: RelationEntryReaderProps) {
   const profileItems = [
+    { label: '성', value: meta.surname },
     { label: '호칭', value: meta.honorific },
     { label: '생년월일', value: meta.birthdate },
     { label: '직업', value: meta.occupation },
@@ -46,6 +47,9 @@ export function RelationEntryReader({
             <span className="pattern-class-badge">{SPECIES_LABELS[meta.species]}</span>
             {meta.gender && (
               <span className="pattern-class-badge">{GENDER_LABELS[meta.gender]}</span>
+            )}
+            {meta.surname && (
+              <span className="pattern-class-badge">성 · {meta.surname}</span>
             )}
           </div>
           <h2 className="entry-reader-title">

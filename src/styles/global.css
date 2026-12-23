@@ -2864,6 +2864,31 @@ select {
   color: var(--text-secondary);
 }
 
+.relation-surname-group {
+  border-top: 1px solid #eef6fd;
+}
+
+.relation-surname-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 14px 5px 22px;
+  background: #f4faff;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sky-700);
+}
+
+.relation-surname-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.relation-surname-item {
+  padding-left: 34px;
+}
+
 .spin-icon {
   animation: spin 1s linear infinite;
 }
