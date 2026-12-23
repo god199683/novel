@@ -228,6 +228,7 @@ export const COLOR_DICTIONARY: ColorDictItem[] = [
   { ko: '페일 바이올렛 레드', en: 'Pale Violet Red', hex: '#DB7093', aliases: ['연자홍', '로즈핑크', 'Rose Pink'] },
   { ko: '미디엄 바이올렛 레드', en: 'Medium Violet Red', hex: '#C71585', aliases: ['진자홍', '연지색'] },
   { ko: '장미색', en: 'Rose', hex: '#FF007F', aliases: ['로즈', '홍매색', '장미'] },
+  { ko: '무궁화색', en: 'Hibiscus', hex: '#D86A9C', aliases: ['무궁화', '히비스커스', '진달래색', '진달래'] },
   { ko: '핫핑크', en: 'Hot Pink', hex: '#FF69B4', aliases: ['진분홍', '핫 핑크'] },
   { ko: '딥핑크', en: 'Deep Pink', hex: '#FF1493', aliases: ['진분홍색', '네온핑크', '형광분홍', 'Neon Pink'] },
   { ko: '마젠타', en: 'Magenta', hex: '#FF00FF', aliases: ['푸시아', 'Fuchsia', '자홍색', '자홍'] },
