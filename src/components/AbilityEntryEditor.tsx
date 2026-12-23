@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Sparkles, Zap } from 'lucide-react';
+import { Check, Sparkles, Wand2, Zap } from 'lucide-react';
 import {
   ABILITY_ORIGIN_LABELS,
   ABILITY_ORIGIN_LIST,
   ABILITY_TRIGGER_LABELS,
   ABILITY_TRIGGER_LIST,
+  suggestAbilityEffect,
   type AbilityMeta,
   type AbilityOrigin,
   type AbilityTrigger,
@@ -39,6 +40,11 @@ export function AbilityEntryEditor({
   );
   const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
   const [description, setDescription] = useState(mode === 'edit' ? initialDescription : '');
+  const [manualDescription, setManualDescription] = useState(
+    mode === 'edit' && Boolean(initialDescription.trim())
+  );
+  const [manualTriggers, setManualTriggers] = useState(mode === 'edit');
+  const [autoHint, setAutoHint] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -48,14 +54,42 @@ export function AbilityEntryEditor({
     );
     setTitle(mode === 'edit' ? initialTitle : '');
     setDescription(mode === 'edit' ? initialDescription : '');
+    setManualDescription(mode === 'edit' && Boolean(initialDescription.trim()));
+    setManualTriggers(mode === 'edit');
+    setAutoHint(null);
     setLocalError(null);
   }, [mode, initialMeta, initialTitle, initialDescription]);
 
+  const applySuggestion = (rawName: string, force = false) => {
+    const suggestion = suggestAbilityEffect(rawName);
+    if (!suggestion) {
+      if (!manualDescription || force) {
+        if (force) setAutoHint('이름에서 자동 유추할 키워드를 찾지 못했습니다. 직접 입력해 주세요.');
+        else setAutoHint(null);
+      }
+      return;
+    }
+
+    if (!manualDescription || force) {
+      setDescription(suggestion.description);
+      setAutoHint(suggestion.sourceLabel);
+    }
+    if (!manualTriggers || force) {
+      setTriggers(suggestion.triggers);
+    }
+  };
+
+  const handleTitleChange = (value: string) => {
+    setTitle(value);
+    setLocalError(null);
+    applySuggestion(value, false);
+  };
+
   const toggleTrigger = (target: AbilityTrigger) => {
     setLocalError(null);
+    setManualTriggers(true);
     setTriggers((prev) => {
       if (prev.includes(target)) {
-        // 최소 1개는 선택 유지
         if (prev.length === 1) return prev;
         return prev.filter((item) => item !== target);
       }
@@ -165,26 +199,48 @@ export function AbilityEntryEditor({
         <input
           id="ability-title"
           type="text"
-          placeholder="예: 시간 정지, 검기 해방, 마나 감응"
+          placeholder="예: 시간 정지, 순간이동, 화염 결계, 독 내성, 레질리먼시"
           value={title}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            setLocalError(null);
-          }}
+          onChange={(e) => handleTitleChange(e.target.value)}
           autoFocus
           disabled={saving}
         />
+        {autoHint && (
+          <span className="color-match-hint">
+            <Sparkles size={12} className="inline-sparkle" /> {autoHint}
+          </span>
+        )}
       </div>
 
       {/* 능력 설명 */}
       <div className="field">
-        <label htmlFor="ability-desc">설명</label>
+        <div className="field-label-row">
+          <label htmlFor="ability-desc">설명 (자동 입력 · 자유 수정 가능)</label>
+          {title.trim().length >= 2 && (
+            <button
+              type="button"
+              className="text-link-btn inline-icon-link"
+              onClick={() => {
+                setManualDescription(false);
+                setManualTriggers(false);
+                applySuggestion(title, true);
+              }}
+              disabled={saving}
+            >
+              <Wand2 size={12} />
+              효과 자동 채우기
+            </button>
+          )}
+        </div>
         <textarea
           id="ability-desc"
           rows={10}
-          placeholder="능력의 효과, 발동 조건, 제약이나 특징을 자유롭게 적어 주세요."
+          placeholder="능력 이름을 입력하면 효과 초안이 자동으로 채워집니다. 자유롭게 수정해 주세요."
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            setManualDescription(e.target.value.trim().length > 0);
+          }}
           disabled={saving}
         />
       </div>

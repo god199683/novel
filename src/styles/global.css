@@ -2260,6 +2260,12 @@ select {
   text-decoration: underline;
 }
 
+.inline-icon-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .pattern-filter-bar {
   display: flex;
   flex-direction: column;
