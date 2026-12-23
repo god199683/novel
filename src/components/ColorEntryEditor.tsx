@@ -17,10 +17,9 @@ interface ColorEntryEditorProps {
   mode: 'create' | 'edit';
   initialMeta: ColorMeta | null;
   initialTitle: string;
-  initialMemo: string;
   saving: boolean;
   onCancel: () => void;
-  onSave: (payload: { title: string; meta: ColorMeta; memo: string }) => Promise<void>;
+  onSave: (payload: { title: string; meta: ColorMeta }) => Promise<void>;
 }
 
 const DEFAULT_META: ColorMeta = {
@@ -34,7 +33,6 @@ export function ColorEntryEditor({
   mode,
   initialMeta,
   initialTitle,
-  initialMemo,
   saving,
   onCancel,
   onSave,
@@ -52,7 +50,6 @@ export function ColorEntryEditor({
   const [rgbInput, setRgbInput] = useState(base.rgb);
   const [pickerHex, setPickerHex] = useState(base.hex);
   const [matchHint, setMatchHint] = useState<string | null>(null);
-  const [memo, setMemo] = useState(initialMemo);
   const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,11 +59,10 @@ export function ColorEntryEditor({
     setHexInput(next.hex);
     setRgbInput(next.rgb);
     setPickerHex(next.hex);
-    setMemo(initialMemo);
     setQuickInput('');
     setMatchHint(null);
     setLocalError(null);
-  }, [mode, initialMeta, initialTitle, initialMemo]);
+  }, [mode, initialMeta, initialTitle]);
 
   const applyDictItem = (item: ColorDictItem) => {
     const rgb = parseHex(item.hex);
@@ -198,7 +194,6 @@ export function ColorEntryEditor({
         hex: normalizedHex,
         rgb: normalizedRgb,
       },
-      memo,
     });
   };
 
@@ -353,18 +348,6 @@ export function ColorEntryEditor({
           <span>{localError}</span>
         </div>
       )}
-
-      <div className="field">
-        <label htmlFor="color-memo">소설 설정 메모</label>
-        <textarea
-          id="color-memo"
-          rows={7}
-          placeholder="이 색이 소설 속에서 가지는 의미, 속성, 상징, 등장 인물/마나와의 연관 등을 적어 주세요."
-          value={memo}
-          onChange={(e) => setMemo(e.target.value)}
-          disabled={saving}
-        />
-      </div>
     </form>
   );
 }

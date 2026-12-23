@@ -6,7 +6,6 @@ import type { NovelEntry } from '../types/novel';
 interface ColorEntryReaderProps {
   entry: NovelEntry;
   meta: ColorMeta;
-  memo: string;
   formattedDate: string;
   onTogglePin: (entry: NovelEntry) => void;
   onEdit: (entry: NovelEntry) => void;
@@ -16,7 +15,6 @@ interface ColorEntryReaderProps {
 export function ColorEntryReader({
   entry,
   meta,
-  memo,
   formattedDate,
   onTogglePin,
   onEdit,
@@ -113,16 +111,6 @@ export function ColorEntryReader({
             </button>
           );
         })}
-      </div>
-
-      <div className="entry-reader-body">
-        {memo.trim() ? (
-          memo
-        ) : (
-          <span className="entry-empty-text">
-            작성된 메모가 없습니다. 우측 상단 [편집]을 눌러 색의 의미나 설정을 적어 보세요.
-          </span>
-        )}
       </div>
     </article>
   );

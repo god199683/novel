@@ -281,12 +281,11 @@ export function CategorySpaceView() {
   const handleSaveColorDraft = async (payload: {
     title: string;
     meta: ColorMeta;
-    memo: string;
   }) => {
     if (!space) return;
     setSaving(true);
     setError(null);
-    const serialized = serializeColorContent(payload.meta, payload.memo);
+    const serialized = serializeColorContent(payload.meta, '');
     try {
       if (editorMode === 'create') {
         const created = await createNovelEntry({
@@ -681,7 +680,6 @@ export function CategorySpaceView() {
                   mode={editorMode}
                   initialMeta={editorMode === 'edit' ? selectedColorParsed?.meta ?? null : null}
                   initialTitle={editorMode === 'edit' ? selectedEntry?.title ?? '' : ''}
-                  initialMemo={editorMode === 'edit' ? selectedColorParsed?.memo ?? '' : ''}
                   saving={saving}
                   onCancel={() => {
                     setEditorMode('view');
@@ -763,7 +761,6 @@ export function CategorySpaceView() {
                 <ColorEntryReader
                   entry={selectedEntry}
                   meta={selectedColorParsed.meta}
-                  memo={selectedColorParsed.memo}
                   formattedDate={formatDate(selectedEntry.updated_at)}
                   onTogglePin={handleTogglePin}
                   onEdit={startEdit}
