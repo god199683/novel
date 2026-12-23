@@ -129,36 +129,74 @@ export interface RelationEntryNode {
   meta: RelationMeta | null;
 }
 
-export interface RelationBondSection {
+export interface RelationBondGroup {
   bondKey: RelationBond | 'other';
   label: string;
   items: RelationEntryNode[];
 }
 
-export function groupRelationEntries(entries: NovelEntry[]): RelationBondSection[] {
-  const groups = new Map<RelationBond | 'other', RelationEntryNode[]>();
+export interface RelationSpeciesSection {
+  speciesKey: RelationSpecies | 'other';
+  label: string;
+  count: number;
+  bonds: RelationBondGroup[];
+}
+
+/**
+ * 관계 항목을 대분류(구분: 동물/사람/식물/인외) -> 중분류(관계: 가족/지인/친구/파트너) 트리로 그룹핑합니다.
+ * 대분류와 중분류 모두 ㄱㄴㄷ순으로 정렬하며, 기타는 맨 아래에 배치합니다.
+ */
+export function groupRelationEntries(entries: NovelEntry[]): RelationSpeciesSection[] {
+  const speciesMap = new Map<
+    RelationSpecies | 'other',
+    Map<RelationBond | 'other', RelationEntryNode[]>
+  >();
 
   for (const entry of entries) {
     const meta = parseRelationContent(entry.content);
-    const key: RelationBond | 'other' = meta?.bond ?? 'other';
-    const list = groups.get(key) ?? [];
-    list.push({ entry, meta });
-    groups.set(key, list);
-  }
+    const sKey: RelationSpecies | 'other' = meta?.species ?? 'other';
+    const bKey: RelationBond | 'other' = meta?.bond ?? 'other';
 
-  const order: (RelationBond | 'other')[] = ['family', 'partner', 'friend', 'acquaintance', 'other'];
-  const sections: RelationBondSection[] = [];
-
-  for (const key of order) {
-    const items = groups.get(key);
-    if (items && items.length > 0) {
-      sections.push({
-        bondKey: key,
-        label: key === 'other' ? '기타' : BOND_LABELS[key],
-        items,
-      });
+    let bondMap = speciesMap.get(sKey);
+    if (!bondMap) {
+      bondMap = new Map();
+      speciesMap.set(sKey, bondMap);
     }
+    const list = bondMap.get(bKey) ?? [];
+    list.push({ entry, meta });
+    bondMap.set(bKey, list);
   }
 
-  return sections;
+  const labelSpecies = (k: RelationSpecies | 'other') =>
+    k === 'other' ? '기타' : SPECIES_LABELS[k];
+  const labelBond = (k: RelationBond | 'other') =>
+    k === 'other' ? '기타' : BOND_LABELS[k];
+
+  return Array.from(speciesMap.entries())
+    .sort(([a], [b]) => {
+      if (a === 'other' && b !== 'other') return 1;
+      if (b === 'other' && a !== 'other') return -1;
+      return labelSpecies(a).localeCompare(labelSpecies(b), 'ko');
+    })
+    .map(([speciesKey, bondMap]) => {
+      const bonds: RelationBondGroup[] = Array.from(bondMap.entries())
+        .sort(([a], [b]) => {
+          if (a === 'other' && b !== 'other') return 1;
+          if (b === 'other' && a !== 'other') return -1;
+          return labelBond(a).localeCompare(labelBond(b), 'ko');
+        })
+        .map(([bondKey, items]) => ({
+          bondKey,
+          label: labelBond(bondKey),
+          items,
+        }));
+
+      const count = bonds.reduce((sum, g) => sum + g.items.length, 0);
+      return {
+        speciesKey,
+        label: labelSpecies(speciesKey),
+        count,
+        bonds,
+      };
+    });
 }
