@@ -20,6 +20,7 @@ export const PATTERN_CLASSIFICATION_LIST = [
   '기하·패턴',
   '상징·문장',
   '사물·무기',
+  '캐릭터',
   '기타',
 ] as const;
 
@@ -29,6 +30,23 @@ interface ClassificationRule {
 }
 
 const CLASSIFICATION_RULES: ClassificationRule[] = [
+  {
+    classification: '캐릭터',
+    keywords: [
+      '뽀로로', '크롱', '잔망루피', '루피', '포비', '에디', '패티', '핑크퐁', '아기상어',
+      '카카오프렌즈', '라이언', '어피치', '춘식이', '프로도', '라인프렌즈', '코니', '샐리',
+      '헬로키티', '키티', '마이멜로디', '쿠로미', '시나모롤', '폼폼푸린', '포차코', '산리오',
+      '피카츄', '포켓몬', '이브이', '파이리', '꼬부기', '이상해씨', '잠만보', '도라에몽',
+      '짱구', '흰둥이', '미키마우스', '미니마우스', '미키', '곰돌이푸', '스누피', '찰리브라운',
+      '토토로', '지브리', '가오나시', '스폰지밥', '뚱이', '심슨', '미니언즈', '미니언',
+      '엘사', '올라프', '디즈니', '마리오', '루이지', '커비', '소닉', '치이카와', '하치와레',
+      '우사기', '몰랑이', '몰랑', '펭수', '벨리곰', '최고심', '망그러진곰', '티니핑', '하츄핑',
+      '또봇', '타요', '로보카폴리', '스파이더맨', '배트맨', '아이언맨', '캐릭터', '마스코트',
+      'pororo', 'pikachu', 'pokemon', 'kitty', 'kuromi', 'cinnamoroll', 'mymelody', 'sanrio',
+      'mickey', 'snoopy', 'totoro', 'spongebob', 'minion', 'mario', 'kirby', 'sonic',
+      'chiikawa', 'doraemon', 'character', 'mascot',
+    ],
+  },
   {
     classification: '환상·신수',
     keywords: [
