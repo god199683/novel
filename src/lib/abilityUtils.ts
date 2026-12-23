@@ -281,7 +281,7 @@ const ABILITY_PRESETS: AbilityPreset[] = [
   {
     keywords: ['레질리먼시', '독심술', '마음읽기'],
     triggers: ['active'],
-    description: '상대의 표층 사고와 감정, 기억의 단편을 읽어낸다.',
+    description: '상대의 표층·심층 사고와 감정, 숨겨진 의도, 깊은 기억까지 파고들어 읽어낸다.',
   },
   {
     keywords: ['오클러먼시', '정신방어', '마음닫기'],
