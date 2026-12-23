@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Gem,
   Hammer,
+  Leaf,
   MapPin,
   Package,
   Palette,
@@ -27,6 +28,7 @@ export const CATEGORY_ICON_MAP: Record<DefaultCategoryKey, LucideIcon> = {
   item: Package,
   place: MapPin,
   manastone: Gem,
+  creature: Leaf,
 };
 
 export function getCategoryIcon(key: string): LucideIcon {

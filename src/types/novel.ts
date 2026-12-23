@@ -9,7 +9,8 @@ export type DefaultCategoryKey =
   | 'creation'
   | 'item'
   | 'place'
-  | 'manastone';
+  | 'manastone'
+  | 'creature';
 
 export type MaterialCategoryKey = string;
 
@@ -97,6 +98,11 @@ export const MATERIAL_CATEGORIES: MaterialCategoryMeta[] = [
     key: 'manastone',
     title: '마나석',
     desc: '마나석의 등급, 속성, 산출과 활용법',
+  },
+  {
+    key: 'creature',
+    title: '생명체',
+    desc: '동물과 식물, 마수·약초 등 세계의 생명체 정리',
   },
 ];
 
