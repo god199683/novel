@@ -49,6 +49,15 @@ import {
   type PatternMeta,
 } from '../lib/patternUtils';
 import {
+  ABILITY_TRIGGER_LABELS,
+  groupAbilityEntries,
+  parseAbilityContent,
+  serializeAbilityContent,
+  type AbilityMeta,
+  type AbilityOrigin,
+  type AbilityTrigger,
+} from '../lib/abilityUtils';
+import {
   findCategoryForSpace,
   getAllCategoriesForSpace,
   MATERIAL_CATEGORIES,
@@ -60,9 +69,13 @@ import { ColorEntryEditor } from './ColorEntryEditor';
 import { ColorEntryReader } from './ColorEntryReader';
 import { PatternEntryEditor } from './PatternEntryEditor';
 import { PatternEntryReader } from './PatternEntryReader';
+import { AbilityEntryEditor } from './AbilityEntryEditor';
+import { AbilityEntryReader } from './AbilityEntryReader';
 
 type SortKey = 'updated' | 'title' | 'created';
 type PatternKindFilter = 'all' | PatternKind;
+type AbilityOriginFilter = 'all' | AbilityOrigin;
+type AbilityTriggerFilter = 'all' | AbilityTrigger;
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -92,9 +105,14 @@ export function CategorySpaceView() {
   const [sortBy, setSortBy] = useState<SortKey>('updated');
   const [patternKindFilter, setPatternKindFilter] = useState<PatternKindFilter>('all');
   const [patternClassFilter, setPatternClassFilter] = useState<string>('all');
+  const [abilityOriginFilter, setAbilityOriginFilter] = useState<AbilityOriginFilter>('all');
+  const [abilityTriggerFilter, setAbilityTriggerFilter] = useState<AbilityTriggerFilter>('all');
   const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
   const [collapsedFamilies, setCollapsedFamilies] = useState<Record<string, boolean>>({});
   const [collapsedPatternClasses, setCollapsedPatternClasses] = useState<Record<string, boolean>>(
+    {}
+  );
+  const [collapsedAbilityOrigins, setCollapsedAbilityOrigins] = useState<Record<string, boolean>>(
     {}
   );
 
@@ -129,6 +147,7 @@ export function CategorySpaceView() {
   const activeCategoryKey = categoryMeta.key;
   const isColorCategory = activeCategoryKey === 'color';
   const isPatternCategory = activeCategoryKey === 'pattern';
+  const isAbilityCategory = activeCategoryKey === 'ability';
   const isTitleOnlyCategory = activeCategoryKey === 'world';
   const CategoryIcon = getCategoryIcon(activeCategoryKey);
 
@@ -214,6 +233,8 @@ export function CategorySpaceView() {
     setSearchQuery('');
     setPatternKindFilter('all');
     setPatternClassFilter('all');
+    setAbilityOriginFilter('all');
+    setAbilityTriggerFilter('all');
     setColorLetterFilter('all');
     setSelectMode(false);
     setBulkSelectedIds([]);
@@ -256,6 +277,19 @@ export function CategorySpaceView() {
         }
       }
 
+      if (isAbilityCategory) {
+        const parsed = parseAbilityContent(item.content);
+        if (abilityOriginFilter !== 'all' && parsed.meta?.origin !== abilityOriginFilter) {
+          return false;
+        }
+        if (
+          abilityTriggerFilter !== 'all' &&
+          !(parsed.meta?.triggers ?? []).includes(abilityTriggerFilter)
+        ) {
+          return false;
+        }
+      }
+
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) || item.content.toLowerCase().includes(q)
@@ -270,7 +304,17 @@ export function CategorySpaceView() {
       }
       return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
     });
-  }, [entries, searchQuery, sortBy, isPatternCategory, patternKindFilter, patternClassFilter]);
+  }, [
+    entries,
+    searchQuery,
+    sortBy,
+    isPatternCategory,
+    patternKindFilter,
+    patternClassFilter,
+    isAbilityCategory,
+    abilityOriginFilter,
+    abilityTriggerFilter,
+  ]);
 
   const colorSections = useMemo(() => {
     if (!isColorCategory) return [];
@@ -366,6 +410,18 @@ export function CategorySpaceView() {
     }));
   };
 
+  const abilitySections = useMemo(() => {
+    if (!isAbilityCategory) return [];
+    return groupAbilityEntries(filteredEntries);
+  }, [isAbilityCategory, filteredEntries]);
+
+  const toggleAbilityOriginCollapse = (originKey: string) => {
+    setCollapsedAbilityOrigins((prev) => ({
+      ...prev,
+      [originKey]: !prev[originKey],
+    }));
+  };
+
   const selectedEntry = useMemo(
     () => entries.find((item) => item.id === selectedId) ?? null,
     [entries, selectedId]
@@ -380,6 +436,11 @@ export function CategorySpaceView() {
     if (!isPatternCategory || !selectedEntry) return null;
     return parsePatternContent(selectedEntry.content);
   }, [isPatternCategory, selectedEntry]);
+
+  const selectedAbilityParsed = useMemo(() => {
+    if (!isAbilityCategory || !selectedEntry) return null;
+    return parseAbilityContent(selectedEntry.content);
+  }, [isAbilityCategory, selectedEntry]);
 
   const startCreate = () => {
     setDraftTitle('');
@@ -520,6 +581,44 @@ export function CategorySpaceView() {
         });
         applySavedEntry(updated, false);
         showToast(`「${updated.title}」 자료를 수정했습니다.`);
+      }
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        setNeedsSchemaSetup(true);
+      } else {
+        setError(formatSaveError(err));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveAbilityDraft = async (payload: {
+    title: string;
+    meta: AbilityMeta;
+    description: string;
+  }) => {
+    if (!id) return;
+    setSaving(true);
+    setError(null);
+    const serialized = serializeAbilityContent(payload.meta, payload.description);
+    try {
+      if (editorMode === 'create') {
+        const created = await createNovelEntry({
+          space_id: id,
+          category: 'ability',
+          title: payload.title,
+          content: serialized,
+        });
+        applySavedEntry(created, true);
+        showToast(`「${created.title}」 능력을 추가했습니다.`);
+      } else if (editorMode === 'edit' && selectedEntry) {
+        const updated = await updateNovelEntry(selectedEntry.id, {
+          title: payload.title,
+          content: serialized,
+        });
+        applySavedEntry(updated, false);
+        showToast(`「${updated.title}」 능력을 수정했습니다.`);
       }
     } catch (err) {
       if (isMissingTableError(err)) {
@@ -801,6 +900,48 @@ export function CategorySpaceView() {
                       ))}
                     </select>
                   )}
+                </div>
+              )}
+
+              {isAbilityCategory && (
+                <div className="pattern-filter-bar">
+                  <div className="pattern-kind-pills">
+                    {(
+                      [
+                        ['all', '전체'],
+                        ['unique', '고유'],
+                        ['acquired', '습득'],
+                        ['created', '창조'],
+                      ] as [AbilityOriginFilter, string][]
+                    ).map(([k, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`mini-chip ${abilityOriginFilter === k ? 'is-selected' : ''}`}
+                        onClick={() => setAbilityOriginFilter(k)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pattern-kind-pills">
+                    {(
+                      [
+                        ['all', '전체 형태'],
+                        ['active', '액티브'],
+                        ['passive', '패시브'],
+                      ] as [AbilityTriggerFilter, string][]
+                    ).map(([k, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`mini-chip ${abilityTriggerFilter === k ? 'is-selected' : ''}`}
+                        onClick={() => setAbilityTriggerFilter(k)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -1125,6 +1266,95 @@ export function CategorySpaceView() {
                   );
                 })}
               </div>
+            ) : isAbilityCategory ? (
+              <div className="entry-list color-tree-list">
+                {abilitySections.map((section) => {
+                  const isCollapsed = Boolean(collapsedAbilityOrigins[section.originKey]);
+                  return (
+                    <div key={section.originKey} className="color-letter-section">
+                      <button
+                        type="button"
+                        className="color-letter-heading pattern-group-heading"
+                        onClick={() => toggleAbilityOriginCollapse(section.originKey)}
+                      >
+                        <span className="pattern-group-heading-left">
+                          {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          <span className="color-letter-badge">{section.label}</span>
+                        </span>
+                        <span className="color-letter-count">{section.items.length}개</span>
+                      </button>
+
+                      {!isCollapsed &&
+                        section.items.map(({ entry, meta, description }) => {
+                          const active = editorMode !== 'create' && entry.id === selectedId;
+                          const isBulkChecked = bulkSelectedSet.has(entry.id);
+                          return (
+                            <div
+                              key={entry.id}
+                              role="button"
+                              tabIndex={0}
+                              className={`entry-item pattern-grouped-item ${
+                                selectMode
+                                  ? isBulkChecked
+                                    ? 'is-bulk-checked'
+                                    : ''
+                                  : active
+                                    ? 'is-selected'
+                                    : ''
+                              }`}
+                              onClick={() =>
+                                selectMode ? toggleBulkItem(entry.id) : handleSelectEntry(entry)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  if (selectMode) {
+                                    toggleBulkItem(entry.id);
+                                  } else {
+                                    handleSelectEntry(entry);
+                                  }
+                                }
+                              }}
+                            >
+                              <div className="color-tree-row">
+                                {selectMode && (
+                                  <span className="bulk-checkbox-icon" aria-hidden="true">
+                                    {isBulkChecked ? (
+                                      <CheckSquare size={15} className="bulk-check-active" />
+                                    ) : (
+                                      <Square size={15} />
+                                    )}
+                                  </span>
+                                )}
+                                <div className="color-tree-text">
+                                  <span className="entry-item-title">
+                                    {entry.is_pinned && <Pin size={12} className="pin-inline" />}
+                                    {entry.title}
+                                  </span>
+                                  {description.trim() && (
+                                    <span className="color-tree-sub">{description.trim()}</span>
+                                  )}
+                                </div>
+                                {meta && (
+                                  <div className="ability-row-badges">
+                                    {meta.triggers.map((tr) => (
+                                      <span
+                                        key={tr}
+                                        className={`ability-trigger-badge is-${tr}`}
+                                      >
+                                        {ABILITY_TRIGGER_LABELS[tr]}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <div className="entry-list">
                 {filteredEntries.map((entry) => {
@@ -1242,6 +1472,21 @@ export function CategorySpaceView() {
                   }}
                   onSave={handleSavePatternDraft}
                 />
+              ) : isAbilityCategory ? (
+                <AbilityEntryEditor
+                  mode={editorMode}
+                  initialMeta={editorMode === 'edit' ? selectedAbilityParsed?.meta ?? null : null}
+                  initialTitle={editorMode === 'edit' ? selectedEntry?.title ?? '' : ''}
+                  initialDescription={
+                    editorMode === 'edit' ? selectedAbilityParsed?.description ?? '' : ''
+                  }
+                  saving={saving}
+                  onCancel={() => {
+                    setEditorMode('view');
+                    setError(null);
+                  }}
+                  onSave={handleSaveAbilityDraft}
+                />
               ) : (
                 <form className="entry-editor" onSubmit={handleSaveStandardDraft}>
                   <div className="entry-editor-head">
@@ -1333,6 +1578,16 @@ export function CategorySpaceView() {
                 <PatternEntryReader
                   entry={selectedEntry}
                   meta={selectedPatternParsed.meta}
+                  formattedDate={formatDate(selectedEntry.updated_at)}
+                  onTogglePin={handleTogglePin}
+                  onEdit={startEdit}
+                  onDelete={setDeletingEntry}
+                />
+              ) : isAbilityCategory && selectedAbilityParsed?.meta ? (
+                <AbilityEntryReader
+                  entry={selectedEntry}
+                  meta={selectedAbilityParsed.meta}
+                  description={selectedAbilityParsed.description}
                   formattedDate={formatDate(selectedEntry.updated_at)}
                   onTogglePin={handleTogglePin}
                   onEdit={startEdit}

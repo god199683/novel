@@ -2418,6 +2418,114 @@ select {
   padding: 10px 14px;
 }
 
+/* ==========================================================================
+   Ability (능력) Category Special Editor & Reader
+   ========================================================================== */
+.ability-origin-toggle {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.field-inline-hint {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.trigger-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #f8fbff;
+  color: var(--text-secondary);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.trigger-option:hover {
+  border-color: var(--border-strong);
+  color: var(--accent);
+}
+
+.trigger-option.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.trigger-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(31, 122, 209, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trigger-option.is-active .trigger-check {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.ability-row-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ability-origin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ability-origin-badge.is-unique {
+  background: #e4f1ff;
+  color: #1665b8;
+}
+
+.ability-origin-badge.is-acquired {
+  background: #e4f7f2;
+  color: #166f60;
+}
+
+.ability-origin-badge.is-created {
+  background: #efeafe;
+  color: #5b3db5;
+}
+
+.ability-trigger-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ability-trigger-badge.is-active {
+  background: #fff3e3;
+  color: #b56114;
+}
+
+.ability-trigger-badge.is-passive {
+  background: #edf4fb;
+  color: #3d6386;
+}
+
 .color-family-group {
   border-bottom: 1px solid #edf5fc;
 }
