@@ -2,6 +2,7 @@ import {
   Award,
   BookOpen,
   Compass,
+  FolderOpen,
   Gem,
   Hammer,
   MapPin,
@@ -11,9 +12,9 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import type { MaterialCategoryKey } from '../types/novel';
+import type { DefaultCategoryKey } from '../types/novel';
 
-export const CATEGORY_ICON_MAP: Record<MaterialCategoryKey, LucideIcon> = {
+export const CATEGORY_ICON_MAP: Record<DefaultCategoryKey, LucideIcon> = {
   world: Compass,
   color: Palette,
   pattern: Shapes,
@@ -25,3 +26,10 @@ export const CATEGORY_ICON_MAP: Record<MaterialCategoryKey, LucideIcon> = {
   place: MapPin,
   manastone: Gem,
 };
+
+export function getCategoryIcon(key: string): LucideIcon {
+  if (key in CATEGORY_ICON_MAP) {
+    return CATEGORY_ICON_MAP[key as DefaultCategoryKey];
+  }
+  return FolderOpen;
+}

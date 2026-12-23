@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { clearAllCache } from '../lib/dataCache';
 import {
   extractUsername,
   normalizeUsername,
@@ -105,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: null };
       },
       async signOut(): Promise<void> {
+        clearAllCache();
         await supabase.auth.signOut();
       },
     };

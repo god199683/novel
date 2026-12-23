@@ -22,6 +22,12 @@ import {
   isMissingTableError,
   updateNovelSpace,
 } from '../lib/novelSpaces';
+import {
+  getCachedSpaces,
+  removeCachedSpace,
+  setCachedSpaces,
+  upsertCachedSpace,
+} from '../lib/dataCache';
 import type { NovelSpace, NovelSpaceInput } from '../types/novel';
 import { SpaceModal } from './SpaceModal';
 import { DeleteModal } from './DeleteModal';
@@ -48,10 +54,12 @@ function formatRelativeTime(iso: string): string {
 
 export function HomeView() {
   const navigate = useNavigate();
-  const { username, signOut } = useAuth();
+  const { user, username, signOut } = useAuth();
+  const userId = user?.id;
 
-  const [spaces, setSpaces] = useState<NovelSpace[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getCachedSpaces(userId);
+  const [spaces, setSpaces] = useState<NovelSpace[]>(() => initialCached ?? []);
+  const [loading, setLoading] = useState(() => initialCached === null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [needsSchemaSetup, setNeedsSchemaSetup] = useState(false);
 
@@ -78,22 +86,29 @@ export function HomeView() {
   }, []);
 
   const loadSpaces = useCallback(async () => {
-    setLoading(true);
+    const cached = getCachedSpaces(userId);
+    if (cached) {
+      setSpaces(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setLoadError(null);
     setNeedsSchemaSetup(false);
     try {
       const data = await fetchNovelSpaces();
       setSpaces(data);
+      setCachedSpaces(userId, data);
     } catch (err) {
       if (isMissingTableError(err)) {
         setNeedsSchemaSetup(true);
-      } else {
+      } else if (!cached) {
         setLoadError(err instanceof Error ? err.message : '소설 목록을 불러오지 못했습니다.');
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     loadSpaces();
@@ -163,10 +178,12 @@ export function HomeView() {
     if (editingSpace) {
       const updated = await updateNovelSpace(editingSpace.id, input);
       setSpaces((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      upsertCachedSpace(userId, updated);
       showToast(`「${updated.title}」 이름을 수정했습니다.`);
     } else {
       const created = await createNovelSpace(input);
       setSpaces((prev) => [created, ...prev]);
+      upsertCachedSpace(userId, created);
       showToast(`「${created.title}」 공간을 만들었습니다.`);
     }
   };
@@ -179,6 +196,7 @@ export function HomeView() {
     try {
       const updated = await updateNovelSpace(space.id, { is_favorite: nextFav });
       setSpaces((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      upsertCachedSpace(userId, updated);
     } catch {
       setSpaces((prev) =>
         prev.map((s) => (s.id === space.id ? { ...s, is_favorite: space.is_favorite } : s))
@@ -190,6 +208,7 @@ export function HomeView() {
   const handleDeleteSpace = async (space: NovelSpace) => {
     await deleteNovelSpace(space.id);
     setSpaces((prev) => prev.filter((s) => s.id !== space.id));
+    removeCachedSpace(userId, space.id);
     showToast(`「${space.title}」 공간을 삭제했습니다.`);
   };
 

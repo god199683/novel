@@ -1,62 +1,121 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookMarked, Pencil, Star, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookMarked,
+  Database,
+  Pencil,
+  Plus,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import {
   deleteNovelSpace,
   fetchNovelSpaceById,
   fetchNovelSpaces,
+  isMissingColumnError,
   updateNovelSpace,
 } from '../lib/novelSpaces';
-import { fetchCategoryCounts } from '../lib/novelEntries';
+import { deleteEntriesByCategory, fetchAllEntriesBySpace } from '../lib/novelEntries';
 import {
-  MATERIAL_CATEGORIES,
-  type MaterialCategoryKey,
+  computeCountsFromEntries,
+  getCachedSpaceById,
+  getCachedSpaceEntries,
+  getCachedSpaces,
+  removeCachedEntriesByCategory,
+  removeCachedSpace,
+  setCachedSpaceEntries,
+  setCachedSpaces,
+  upsertCachedSpace,
+} from '../lib/dataCache';
+import {
+  getAllCategoriesForSpace,
+  type CustomCategory,
   type NovelSpace,
   type NovelSpaceInput,
 } from '../types/novel';
-import { CATEGORY_ICON_MAP } from './categoryIcons';
+import { getCategoryIcon } from './categoryIcons';
 import { SpaceModal } from './SpaceModal';
 import { DeleteModal } from './DeleteModal';
+import { CategoryModal } from './CategoryModal';
 
 export function NovelSpaceView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const userId = user?.id;
 
-  const [space, setSpace] = useState<NovelSpace | null>(null);
-  const [allSpaces, setAllSpaces] = useState<NovelSpace[]>([]);
-  const [categoryCounts, setCategoryCounts] = useState<Partial<Record<MaterialCategoryKey, number>>>(
-    {}
-  );
-  const [loading, setLoading] = useState(true);
+  const [space, setSpace] = useState<NovelSpace | null>(() => getCachedSpaceById(userId, id));
+  const [allSpaces, setAllSpaces] = useState<NovelSpace[]>(() => getCachedSpaces(userId) ?? []);
+  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>(() => {
+    const cachedEntries = getCachedSpaceEntries(userId, id);
+    return cachedEntries ? computeCountsFromEntries(cachedEntries) : {};
+  });
+  const [loading, setLoading] = useState(() => !getCachedSpaceById(userId, id));
   const [notFound, setNotFound] = useState(false);
+
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
+  const [catModalOpen, setCatModalOpen] = useState(false);
+  const [editingCat, setEditingCat] = useState<CustomCategory | null>(null);
+  const [deletingCat, setDeletingCat] = useState<CustomCategory | null>(null);
+  const [deletingCatLoading, setDeletingCatLoading] = useState(false);
+  const [needsColumnUpdate, setNeedsColumnUpdate] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  }, []);
+
   const load = useCallback(async () => {
     if (!id) return;
-    setLoading(true);
+    const cachedSpace = getCachedSpaceById(userId, id);
+    const cachedAll = getCachedSpaces(userId);
+    const cachedEntries = getCachedSpaceEntries(userId, id);
+
+    if (cachedSpace) {
+      setSpace(cachedSpace);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    if (cachedAll) setAllSpaces(cachedAll);
+    if (cachedEntries) setCategoryCounts(computeCountsFromEntries(cachedEntries));
     setNotFound(false);
+
     try {
-      const [current, list] = await Promise.all([fetchNovelSpaceById(id), fetchNovelSpaces()]);
+      const [current, list, entriesResult] = await Promise.all([
+        fetchNovelSpaceById(id),
+        fetchNovelSpaces(),
+        fetchAllEntriesBySpace(id).catch(() => null),
+      ]);
+
       setAllSpaces(list);
+      setCachedSpaces(userId, list);
+
       if (!current) {
         setNotFound(true);
       } else {
         setSpace(current);
-        try {
-          const counts = await fetchCategoryCounts(current.id);
-          setCategoryCounts(counts);
-        } catch {
-          // novel_entries 테이블 미생성 시에도 공간 화면은 정상 표시
-          setCategoryCounts({});
+        upsertCachedSpace(userId, current);
+        if (entriesResult) {
+          setCachedSpaceEntries(userId, current.id, entriesResult);
+          setCategoryCounts(computeCountsFromEntries(entriesResult));
         }
       }
     } catch {
-      setNotFound(true);
+      if (!cachedSpace) setNotFound(true);
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, userId]);
 
   useEffect(() => {
     load();
@@ -67,6 +126,7 @@ export function NovelSpaceView() {
     const updated = await updateNovelSpace(space.id, input);
     setSpace(updated);
     setAllSpaces((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    upsertCachedSpace(userId, updated);
   };
 
   const handleToggleFavorite = async () => {
@@ -74,11 +134,76 @@ export function NovelSpaceView() {
     const updated = await updateNovelSpace(space.id, { is_favorite: !space.is_favorite });
     setSpace(updated);
     setAllSpaces((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    upsertCachedSpace(userId, updated);
   };
 
   const handleDelete = async (target: NovelSpace) => {
     await deleteNovelSpace(target.id);
+    removeCachedSpace(userId, target.id);
     navigate('/', { replace: true });
+  };
+
+  const handleSaveCustomCategory = async (input: { title: string; desc: string }) => {
+    if (!space) return;
+    const existing = space.custom_categories ?? [];
+    let nextCategories: CustomCategory[];
+
+    if (editingCat) {
+      nextCategories = existing.map((c) =>
+        c.key === editingCat.key ? { ...c, title: input.title, desc: input.desc } : c
+      );
+    } else {
+      const newKey = `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      nextCategories = [...existing, { key: newKey, title: input.title, desc: input.desc }];
+    }
+
+    try {
+      const updated = await updateNovelSpace(space.id, { custom_categories: nextCategories });
+      setSpace(updated);
+      upsertCachedSpace(userId, updated);
+      setNeedsColumnUpdate(false);
+      showToast(
+        editingCat
+          ? `「${input.title}」 자료 공간을 수정했습니다.`
+          : `「${input.title}」 자료 공간을 추가했습니다.`
+      );
+    } catch (err) {
+      if (isMissingColumnError(err)) {
+        setNeedsColumnUpdate(true);
+        throw new Error(
+          'Supabase에 custom_categories 컬럼이 아직 없습니다. 최신 supabase/schema.sql을 SQL Editor에서 한 번 실행해 주세요.'
+        );
+      }
+      throw err;
+    }
+  };
+
+  const handleConfirmDeleteCategory = async () => {
+    if (!space || !deletingCat) return;
+    setDeletingCatLoading(true);
+    try {
+      const nextCategories = (space.custom_categories ?? []).filter(
+        (c) => c.key !== deletingCat.key
+      );
+      const updated = await updateNovelSpace(space.id, { custom_categories: nextCategories });
+      try {
+        await deleteEntriesByCategory(space.id, deletingCat.key);
+      } catch {
+        // 항목 삭제 실패 시에도 카테고리 제거는 유지
+      }
+      setSpace(updated);
+      upsertCachedSpace(userId, updated);
+      removeCachedEntriesByCategory(userId, space.id, deletingCat.key);
+      setCategoryCounts((prev) => {
+        const next = { ...prev };
+        delete next[deletingCat.key];
+        return next;
+      });
+      showToast(`「${deletingCat.title}」 자료 공간을 삭제했습니다.`);
+      setDeletingCat(null);
+    } finally {
+      setDeletingCatLoading(false);
+    }
   };
 
   if (loading) {
@@ -105,6 +230,8 @@ export function NovelSpaceView() {
       </div>
     );
   }
+
+  const allCategories = getAllCategoriesForSpace(space);
 
   return (
     <div className="app-shell">
@@ -170,33 +297,98 @@ export function NovelSpaceView() {
           </div>
         </section>
 
+        {needsColumnUpdate && (
+          <div className="setup-banner" role="alert">
+            <Database size={20} />
+            <div className="setup-banner-body">
+              <h3>커스텀 자료 공간 저장을 위한 SQL 업데이트가 필요합니다</h3>
+              <p>
+                저장소의 최신 <code>supabase/schema.sql</code>을 Supabase Dashboard → SQL Editor에서
+                한 번 실행하면 원하는 자료 공간을 자유롭게 추가·저장할 수 있습니다.
+              </p>
+            </div>
+          </div>
+        )}
+
         <section className="sections-block">
-          <div className="sections-head">
+          <div className="sections-head sections-head-row">
             <div>
               <h2>
                 <BookMarked size={18} />
-                자료 공간 ({MATERIAL_CATEGORIES.length})
+                자료 공간 ({allCategories.length})
               </h2>
-              <p>원하는 자료 카테고리를 클릭해 바로 들어가 정리하세요.</p>
+              <p>원하는 자료 카테고리를 클릭해 들어가거나 새 자료 공간을 직접 추가하세요.</p>
             </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setEditingCat(null);
+                setCatModalOpen(true);
+              }}
+            >
+              <Plus size={15} />
+              자료 공간 추가
+            </button>
           </div>
 
           <div className="section-cards-grid">
-            {MATERIAL_CATEGORIES.map(({ key, title, desc }) => {
-              const Icon = CATEGORY_ICON_MAP[key];
+            {allCategories.map(({ key, title, desc, isCustom }) => {
+              const Icon = getCategoryIcon(key);
               const count = categoryCounts[key] ?? 0;
               return (
-                <button
+                <div
                   key={key}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   className="section-preview-card is-clickable"
                   onClick={() => navigate(`/space/${space.id}/${key}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      navigate(`/space/${space.id}/${key}`);
+                    }
+                  }}
                 >
                   <div className="section-card-top">
                     <div className="section-preview-icon">
                       <Icon size={20} strokeWidth={1.8} />
                     </div>
-                    <span className="section-count-badge">{count}개</span>
+                    <div className="section-card-top-right">
+                      <span className="section-count-badge">{count}개</span>
+                      {isCustom && (
+                        <div
+                          className="section-custom-actions"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            className="card-icon-btn"
+                            title="자료 공간 편집"
+                            aria-label="자료 공간 편집"
+                            onClick={() => {
+                              setEditingCat({
+                                key,
+                                title,
+                                desc: desc === '직접 만든 자료 공간' ? '' : desc,
+                              });
+                              setCatModalOpen(true);
+                            }}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="card-icon-btn is-danger"
+                            title="자료 공간 삭제"
+                            aria-label="자료 공간 삭제"
+                            onClick={() => setDeletingCat({ key, title, desc })}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <h3>{title}</h3>
                   <p>{desc}</p>
@@ -204,9 +396,24 @@ export function NovelSpaceView() {
                     <span>들어가기</span>
                     <ArrowRight size={14} />
                   </div>
-                </button>
+                </div>
               );
             })}
+
+            <button
+              type="button"
+              className="section-preview-card section-add-card"
+              onClick={() => {
+                setEditingCat(null);
+                setCatModalOpen(true);
+              }}
+            >
+              <div className="section-add-icon">
+                <Plus size={22} />
+              </div>
+              <strong>새 자료 공간 추가</strong>
+              <span>원하는 분류를 직접 만들어 보세요</span>
+            </button>
           </div>
         </section>
       </main>
@@ -223,6 +430,72 @@ export function NovelSpaceView() {
         onClose={() => setDeleteOpen(false)}
         onConfirm={handleDelete}
       />
+
+      <CategoryModal
+        open={catModalOpen}
+        editingCategory={editingCat}
+        onClose={() => setCatModalOpen(false)}
+        onSubmit={handleSaveCustomCategory}
+      />
+
+      {deletingCat && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletingCatLoading) setDeletingCat(null);
+          }}
+        >
+          <div className="modal-panel modal-panel-sm">
+            <div className="modal-header">
+              <h2 className="danger-title">
+                <Trash2 size={18} />
+                자료 공간 삭제
+              </h2>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setDeletingCat(null)}
+                disabled={deletingCatLoading}
+                aria-label="닫기"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="delete-body">
+              <p>
+                <strong>「{deletingCat.title}」</strong> 자료 공간을 삭제할까요?
+              </p>
+              <p className="delete-sub">이 공간 안에 저장된 자료 항목도 함께 삭제됩니다.</p>
+            </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setDeletingCat(null)}
+                disabled={deletingCatLoading}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={handleConfirmDeleteCategory}
+                disabled={deletingCatLoading}
+              >
+                {deletingCatLoading ? '삭제 중...' : '삭제하기'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,18 +1,4 @@
-export interface NovelSpace {
-  id: string;
-  user_id: string;
-  title: string;
-  is_favorite: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface NovelSpaceInput {
-  title: string;
-  is_favorite?: boolean;
-}
-
-export type MaterialCategoryKey =
+export type DefaultCategoryKey =
   | 'world'
   | 'color'
   | 'pattern'
@@ -24,10 +10,35 @@ export type MaterialCategoryKey =
   | 'place'
   | 'manastone';
 
+export type MaterialCategoryKey = string;
+
+export interface CustomCategory {
+  key: string;
+  title: string;
+  desc: string;
+}
+
 export interface MaterialCategoryMeta {
   key: MaterialCategoryKey;
   title: string;
   desc: string;
+  isCustom?: boolean;
+}
+
+export interface NovelSpace {
+  id: string;
+  user_id: string;
+  title: string;
+  is_favorite: boolean;
+  custom_categories: CustomCategory[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NovelSpaceInput {
+  title: string;
+  is_favorite?: boolean;
+  custom_categories?: CustomCategory[];
 }
 
 export const MATERIAL_CATEGORIES: MaterialCategoryMeta[] = [
@@ -83,12 +94,26 @@ export const MATERIAL_CATEGORIES: MaterialCategoryMeta[] = [
   },
 ];
 
-export function isMaterialCategoryKey(value: string | undefined): value is MaterialCategoryKey {
+export function isDefaultCategoryKey(value: string): value is DefaultCategoryKey {
   return MATERIAL_CATEGORIES.some((cat) => cat.key === value);
 }
 
-export function getMaterialCategory(key: MaterialCategoryKey): MaterialCategoryMeta {
-  return MATERIAL_CATEGORIES.find((cat) => cat.key === key) ?? MATERIAL_CATEGORIES[0];
+export function getAllCategoriesForSpace(space: NovelSpace | null): MaterialCategoryMeta[] {
+  const custom = (space?.custom_categories ?? []).map((cat) => ({
+    key: cat.key,
+    title: cat.title,
+    desc: cat.desc || '직접 만든 자료 공간',
+    isCustom: true,
+  }));
+  return [...MATERIAL_CATEGORIES, ...custom];
+}
+
+export function findCategoryForSpace(
+  space: NovelSpace | null,
+  key: string | undefined
+): MaterialCategoryMeta | null {
+  if (!key) return null;
+  return getAllCategoriesForSpace(space).find((cat) => cat.key === key) ?? null;
 }
 
 export interface NovelEntry {

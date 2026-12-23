@@ -229,6 +229,15 @@ export function PatternEntryEditor({
           disabled={saving}
         />
       </div>
+
+      <div className="entry-editor-footer">
+        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={saving}>
+          취소
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {saving ? '저장 중...' : mode === 'create' ? '모양·무늬 추가하기' : '변경사항 저장'}
+        </button>
+      </div>
     </form>
   );
 }

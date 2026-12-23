@@ -1,9 +1,21 @@
 import { supabase } from './supabase';
 import type { MaterialCategoryKey, NovelEntry, NovelEntryInput } from '../types/novel';
 
+export async function fetchAllEntriesBySpace(spaceId: string): Promise<NovelEntry[]> {
+  const { data, error } = await supabase
+    .from('novel_entries')
+    .select('*')
+    .eq('space_id', spaceId)
+    .order('is_pinned', { ascending: false })
+    .order('updated_at', { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []) as NovelEntry[];
+}
+
 export async function fetchCategoryCounts(
   spaceId: string
-): Promise<Partial<Record<MaterialCategoryKey, number>>> {
+): Promise<Record<string, number>> {
   const { data, error } = await supabase
     .from('novel_entries')
     .select('category')
@@ -11,8 +23,8 @@ export async function fetchCategoryCounts(
 
   if (error) throw error;
 
-  const counts: Partial<Record<MaterialCategoryKey, number>> = {};
-  (data ?? []).forEach((row: { category: MaterialCategoryKey }) => {
+  const counts: Record<string, number> = {};
+  (data ?? []).forEach((row: { category: string }) => {
     counts[row.category] = (counts[row.category] ?? 0) + 1;
   });
   return counts;
@@ -73,5 +85,17 @@ export async function updateNovelEntry(
 
 export async function deleteNovelEntry(id: string): Promise<void> {
   const { error } = await supabase.from('novel_entries').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteEntriesByCategory(
+  spaceId: string,
+  category: MaterialCategoryKey
+): Promise<void> {
+  const { error } = await supabase
+    .from('novel_entries')
+    .delete()
+    .eq('space_id', spaceId)
+    .eq('category', category);
   if (error) throw error;
 }

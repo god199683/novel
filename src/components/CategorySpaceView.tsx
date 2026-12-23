@@ -12,14 +12,23 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { fetchNovelSpaceById, isMissingTableError } from '../lib/novelSpaces';
 import {
   createNovelEntry,
   deleteNovelEntry,
-  fetchCategoryCounts,
-  fetchEntriesByCategory,
+  fetchAllEntriesBySpace,
   updateNovelEntry,
 } from '../lib/novelEntries';
+import {
+  computeCountsFromEntries,
+  getCachedSpaceById,
+  getCachedSpaceEntries,
+  removeCachedEntry,
+  setCachedSpaceEntries,
+  upsertCachedEntry,
+  upsertCachedSpace,
+} from '../lib/dataCache';
 import {
   parseColorContent,
   serializeColorContent,
@@ -33,14 +42,13 @@ import {
   type PatternMeta,
 } from '../lib/patternUtils';
 import {
-  getMaterialCategory,
-  isMaterialCategoryKey,
+  findCategoryForSpace,
+  getAllCategoriesForSpace,
   MATERIAL_CATEGORIES,
-  type MaterialCategoryKey,
   type NovelEntry,
   type NovelSpace,
 } from '../types/novel';
-import { CATEGORY_ICON_MAP } from './categoryIcons';
+import { getCategoryIcon } from './categoryIcons';
 import { ColorEntryEditor } from './ColorEntryEditor';
 import { ColorEntryReader } from './ColorEntryReader';
 import { PatternEntryEditor } from './PatternEntryEditor';
@@ -62,22 +70,14 @@ function formatDate(iso: string): string {
 export function CategorySpaceView() {
   const { id, category: rawCategory } = useParams<{ id: string; category: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const userId = user?.id;
 
-  const validCategory: MaterialCategoryKey = isMaterialCategoryKey(rawCategory)
-    ? rawCategory
-    : 'world';
-  const isColorCategory = validCategory === 'color';
-  const isPatternCategory = validCategory === 'pattern';
-  const isTitleOnlyCategory = validCategory === 'world';
-  const categoryMeta = getMaterialCategory(validCategory);
-  const CategoryIcon = CATEGORY_ICON_MAP[validCategory];
-
-  const [space, setSpace] = useState<NovelSpace | null>(null);
-  const [entries, setEntries] = useState<NovelEntry[]>([]);
-  const [categoryCounts, setCategoryCounts] = useState<Partial<Record<MaterialCategoryKey, number>>>(
-    {}
+  const [space, setSpace] = useState<NovelSpace | null>(() => getCachedSpaceById(userId, id));
+  const [allSpaceEntries, setAllSpaceEntries] = useState<NovelEntry[]>(
+    () => getCachedSpaceEntries(userId, id) ?? []
   );
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => getCachedSpaceEntries(userId, id) === null);
   const [needsSchemaSetup, setNeedsSchemaSetup] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -95,6 +95,37 @@ export function CategorySpaceView() {
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  const allCategories = useMemo(() => getAllCategoriesForSpace(space), [space]);
+  const categoryMeta = useMemo(() => {
+    const found = findCategoryForSpace(space, rawCategory);
+    if (found) return found;
+    if (rawCategory) {
+      return {
+        key: rawCategory,
+        title: rawCategory,
+        desc: '직접 만든 자료 공간',
+        isCustom: true,
+      };
+    }
+    return MATERIAL_CATEGORIES[0];
+  }, [space, rawCategory]);
+
+  const activeCategoryKey = categoryMeta.key;
+  const isColorCategory = activeCategoryKey === 'color';
+  const isPatternCategory = activeCategoryKey === 'pattern';
+  const isTitleOnlyCategory = activeCategoryKey === 'world';
+  const CategoryIcon = getCategoryIcon(activeCategoryKey);
+
+  const categoryCounts = useMemo(
+    () => computeCountsFromEntries(allSpaceEntries),
+    [allSpaceEntries]
+  );
+
+  const entries = useMemo(
+    () => allSpaceEntries.filter((item) => item.category === activeCategoryKey),
+    [allSpaceEntries, activeCategoryKey]
+  );
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
@@ -102,53 +133,81 @@ export function CategorySpaceView() {
     }, 2400);
   }, []);
 
-  const loadData = useCallback(async () => {
+  // 소설 공간(id) 단위로 한 번만 병렬 조회 + 캐시 즉시 표시 → 카테고리 전환은 0ms!
+  const loadSpaceData = useCallback(async () => {
     if (!id) return;
-    setLoading(true);
+    const cachedSpace = getCachedSpaceById(userId, id);
+    const cachedEntries = getCachedSpaceEntries(userId, id);
+
+    if (cachedSpace) setSpace(cachedSpace);
+    if (cachedEntries) {
+      setAllSpaceEntries(cachedEntries);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     setNeedsSchemaSetup(false);
+
     try {
-      const currentSpace = await fetchNovelSpaceById(id);
-      if (!currentSpace) {
+      const [spaceRes, entriesRes] = await Promise.all([
+        fetchNovelSpaceById(id),
+        fetchAllEntriesBySpace(id)
+          .then((data) => ({ data, error: null as unknown }))
+          .catch((err) => ({ data: null as NovelEntry[] | null, error: err })),
+      ]);
+
+      if (!spaceRes) {
         navigate('/', { replace: true });
         return;
       }
-      setSpace(currentSpace);
+      setSpace(spaceRes);
+      upsertCachedSpace(userId, spaceRes);
 
-      try {
-        const [list, counts] = await Promise.all([
-          fetchEntriesByCategory(currentSpace.id, validCategory),
-          fetchCategoryCounts(currentSpace.id),
-        ]);
-        setEntries(list);
-        setCategoryCounts(counts);
-        setSelectedId((prev) => {
-          if (prev && list.some((item) => item.id === prev)) return prev;
-          return list[0]?.id ?? null;
-        });
-      } catch (entryErr) {
-        if (isMissingTableError(entryErr)) {
+      if (entriesRes.error) {
+        if (isMissingTableError(entriesRes.error)) {
           setNeedsSchemaSetup(true);
-          setEntries([]);
-        } else {
-          setError(entryErr instanceof Error ? entryErr.message : '자료를 불러오지 못했습니다.');
+          setAllSpaceEntries([]);
+        } else if (!cachedEntries) {
+          setError(
+            entriesRes.error instanceof Error
+              ? entriesRes.error.message
+              : '자료를 불러오지 못했습니다.'
+          );
         }
+      } else if (entriesRes.data) {
+        setAllSpaceEntries(entriesRes.data);
+        setCachedSpaceEntries(userId, spaceRes.id, entriesRes.data);
       }
     } catch {
-      setError('소설 공간 정보를 불러오지 못했습니다.');
+      if (!cachedSpace) {
+        setError('소설 공간 정보를 불러오지 못했습니다.');
+      }
     } finally {
       setLoading(false);
     }
-  }, [id, validCategory, navigate]);
+  }, [id, userId, navigate]);
 
+  useEffect(() => {
+    loadSpaceData();
+  }, [loadSpaceData]);
+
+  // 카테고리 탭 전환 시 네트워크 대기 없이 즉시 선택 초기화
   useEffect(() => {
     setEditorMode('view');
     setSearchQuery('');
     setPatternKindFilter('all');
     setPatternClassFilter('all');
-    setSelectedId(null);
-    loadData();
-  }, [loadData]);
+    setError(null);
+  }, [activeCategoryKey]);
+
+  // 현재 카테고리의 항목 목록이 준비되면 첫 번째 항목 자동 선택
+  useEffect(() => {
+    setSelectedId((prev) => {
+      if (prev && entries.some((item) => item.id === prev)) return prev;
+      return entries[0]?.id ?? null;
+    });
+  }, [entries]);
 
   const availablePatternClasses = useMemo(() => {
     if (!isPatternCategory) return [];
@@ -230,9 +289,27 @@ export function CategorySpaceView() {
     setError(null);
   };
 
+  const formatSaveError = (err: unknown): string => {
+    const msg = err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.';
+    if (msg.toLowerCase().includes('check constraint')) {
+      return '커스텀 자료 공간에 항목을 저장하려면 최신 supabase/schema.sql을 SQL Editor에서 한 번 실행해 주세요.';
+    }
+    return msg;
+  };
+
+  const applySavedEntry = (saved: NovelEntry, isNew: boolean) => {
+    if (!id) return;
+    setAllSpaceEntries((prev) =>
+      isNew ? [saved, ...prev] : prev.map((item) => (item.id === saved.id ? saved : item))
+    );
+    upsertCachedEntry(userId, id, saved);
+    setSelectedId(saved.id);
+    setEditorMode('view');
+  };
+
   const handleSaveStandardDraft = async (e: FormEvent) => {
     e.preventDefault();
-    if (!space) return;
+    if (!id) return;
     if (!draftTitle.trim()) {
       setError('제목을 입력해 주세요.');
       return;
@@ -245,77 +322,60 @@ export function CategorySpaceView() {
     try {
       if (editorMode === 'create') {
         const created = await createNovelEntry({
-          space_id: space.id,
-          category: validCategory,
+          space_id: id,
+          category: activeCategoryKey,
           title: draftTitle.trim(),
           content: finalContent,
         });
-        setEntries((prev) => [created, ...prev]);
-        setCategoryCounts((prev) => ({
-          ...prev,
-          [validCategory]: (prev[validCategory] ?? 0) + 1,
-        }));
-        setSelectedId(created.id);
-        setEditorMode('view');
+        applySavedEntry(created, true);
         showToast(`「${created.title}」 자료를 저장했습니다.`);
       } else if (editorMode === 'edit' && selectedEntry) {
         const updated = await updateNovelEntry(selectedEntry.id, {
           title: draftTitle.trim(),
           content: finalContent,
         });
-        setEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-        setEditorMode('view');
+        applySavedEntry(updated, false);
         showToast(`「${updated.title}」 자료를 수정했습니다.`);
       }
     } catch (err) {
       if (isMissingTableError(err)) {
         setNeedsSchemaSetup(true);
       } else {
-        setError(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
+        setError(formatSaveError(err));
       }
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSaveColorDraft = async (payload: {
-    title: string;
-    meta: ColorMeta;
-  }) => {
-    if (!space) return;
+  const handleSaveColorDraft = async (payload: { title: string; meta: ColorMeta }) => {
+    if (!id) return;
     setSaving(true);
     setError(null);
     const serialized = serializeColorContent(payload.meta, '');
     try {
       if (editorMode === 'create') {
         const created = await createNovelEntry({
-          space_id: space.id,
+          space_id: id,
           category: 'color',
           title: payload.title,
           content: serialized,
         });
-        setEntries((prev) => [created, ...prev]);
-        setCategoryCounts((prev) => ({
-          ...prev,
-          color: (prev.color ?? 0) + 1,
-        }));
-        setSelectedId(created.id);
-        setEditorMode('view');
+        applySavedEntry(created, true);
         showToast(`「${created.title}」 색 자료를 저장했습니다.`);
       } else if (editorMode === 'edit' && selectedEntry) {
         const updated = await updateNovelEntry(selectedEntry.id, {
           title: payload.title,
           content: serialized,
         });
-        setEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-        setEditorMode('view');
+        applySavedEntry(updated, false);
         showToast(`「${updated.title}」 색 자료를 수정했습니다.`);
       }
     } catch (err) {
       if (isMissingTableError(err)) {
         setNeedsSchemaSetup(true);
       } else {
-        setError(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
+        setError(formatSaveError(err));
       }
     } finally {
       setSaving(false);
@@ -327,40 +387,33 @@ export function CategorySpaceView() {
     meta: PatternMeta;
     memo: string;
   }) => {
-    if (!space) return;
+    if (!id) return;
     setSaving(true);
     setError(null);
     const serialized = serializePatternContent(payload.meta, payload.memo);
     try {
       if (editorMode === 'create') {
         const created = await createNovelEntry({
-          space_id: space.id,
+          space_id: id,
           category: 'pattern',
           title: payload.title,
           content: serialized,
         });
-        setEntries((prev) => [created, ...prev]);
-        setCategoryCounts((prev) => ({
-          ...prev,
-          pattern: (prev.pattern ?? 0) + 1,
-        }));
-        setSelectedId(created.id);
-        setEditorMode('view');
+        applySavedEntry(created, true);
         showToast(`「${created.title}」 자료를 저장했습니다.`);
       } else if (editorMode === 'edit' && selectedEntry) {
         const updated = await updateNovelEntry(selectedEntry.id, {
           title: payload.title,
           content: serialized,
         });
-        setEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-        setEditorMode('view');
+        applySavedEntry(updated, false);
         showToast(`「${updated.title}」 자료를 수정했습니다.`);
       }
     } catch (err) {
       if (isMissingTableError(err)) {
         setNeedsSchemaSetup(true);
       } else {
-        setError(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
+        setError(formatSaveError(err));
       }
     } finally {
       setSaving(false);
@@ -368,34 +421,39 @@ export function CategorySpaceView() {
   };
 
   const handleTogglePin = async (entry: NovelEntry) => {
+    if (!id) return;
     const nextPinned = !entry.is_pinned;
-    setEntries((prev) =>
-      prev.map((item) => (item.id === entry.id ? { ...item, is_pinned: nextPinned } : item))
+    const optimistic = { ...entry, is_pinned: nextPinned };
+    setAllSpaceEntries((prev) =>
+      prev.map((item) => (item.id === entry.id ? optimistic : item))
     );
+    upsertCachedEntry(userId, id, optimistic);
     try {
       const updated = await updateNovelEntry(entry.id, { is_pinned: nextPinned });
-      setEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-    } catch {
-      setEntries((prev) =>
-        prev.map((item) => (item.id === entry.id ? { ...item, is_pinned: entry.is_pinned } : item))
+      setAllSpaceEntries((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
       );
+      upsertCachedEntry(userId, id, updated);
+    } catch {
+      setAllSpaceEntries((prev) =>
+        prev.map((item) => (item.id === entry.id ? entry : item))
+      );
+      upsertCachedEntry(userId, id, entry);
       showToast('상단 고정 상태를 변경하지 못했습니다.');
     }
   };
 
   const handleConfirmDelete = async () => {
-    if (!deletingEntry) return;
+    if (!deletingEntry || !id) return;
     setDeleting(true);
     try {
       await deleteNovelEntry(deletingEntry.id);
-      const remaining = entries.filter((item) => item.id !== deletingEntry.id);
-      setEntries(remaining);
-      setCategoryCounts((prev) => ({
-        ...prev,
-        [validCategory]: Math.max(0, (prev[validCategory] ?? 1) - 1),
-      }));
+      const nextAll = allSpaceEntries.filter((item) => item.id !== deletingEntry.id);
+      setAllSpaceEntries(nextAll);
+      removeCachedEntry(userId, id, deletingEntry.id);
       if (selectedId === deletingEntry.id) {
-        setSelectedId(remaining[0]?.id ?? null);
+        const remainingInCat = nextAll.filter((item) => item.category === activeCategoryKey);
+        setSelectedId(remainingInCat[0]?.id ?? null);
         setEditorMode('view');
       }
       showToast(`「${deletingEntry.title}」 자료를 삭제했습니다.`);
@@ -445,18 +503,18 @@ export function CategorySpaceView() {
               disabled={needsSchemaSetup}
             >
               <Plus size={15} />
-              새 자료 추가
+              새 항목 추가
             </button>
           </div>
         </div>
       </header>
 
-      {/* 10개 카테고리 빠른 이동 탭바 */}
+      {/* 카테고리 빠른 이동 탭바 (기본 10개 + 커스텀 자료 공간) */}
       <nav className="category-strip" aria-label="자료 카테고리 빠른 이동">
         <div className="category-strip-inner">
-          {MATERIAL_CATEGORIES.map((cat) => {
-            const Icon = CATEGORY_ICON_MAP[cat.key];
-            const active = cat.key === validCategory;
+          {allCategories.map((cat) => {
+            const Icon = getCategoryIcon(cat.key);
+            const active = cat.key === activeCategoryKey;
             const count = categoryCounts[cat.key] ?? 0;
             return (
               <button
@@ -497,7 +555,7 @@ export function CategorySpaceView() {
                 Editor에서 한 번 더 실행해 주세요. (기존 <code>novel_spaces</code> 데이터는 그대로
                 유지됩니다.)
               </p>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={loadData}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={loadSpaceData}>
                 다시 불러오기
               </button>
             </div>
@@ -511,8 +569,23 @@ export function CategorySpaceView() {
         )}
 
         <div className="workspace-split">
-          {/* 왼쪽: 자료 목록 */}
+          {/* 왼쪽: 자료 목록 + 상단 항목 추가 버튼 */}
           <aside className="entry-list-pane">
+            <div className="entry-list-header">
+              <span className="entry-list-title">
+                목록 <strong>{filteredEntries.length}</strong>
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary btn-xs"
+                onClick={startCreate}
+                disabled={needsSchemaSetup}
+              >
+                <Plus size={14} />
+                항목 추가
+              </button>
+            </div>
+
             <div className="entry-list-controls">
               <div className="entry-search-wrap">
                 <Search size={15} className="search-icon" />
@@ -598,12 +671,12 @@ export function CategorySpaceView() {
                 <FileText size={24} strokeWidth={1.6} />
                 <p>
                   {entries.length === 0
-                    ? `아직 ${categoryMeta.title} 자료가 없습니다.`
-                    : '조건에 맞는 자료가 없습니다.'}
+                    ? `아직 ${categoryMeta.title} 항목이 없습니다.`
+                    : '조건에 맞는 항목이 없습니다.'}
                 </p>
                 {entries.length === 0 && !needsSchemaSetup && (
                   <button type="button" className="btn btn-primary btn-sm" onClick={startCreate}>
-                    <Plus size={14} />첫 자료 작성하기
+                    <Plus size={14} />첫 항목 추가하기
                   </button>
                 )}
               </div>
@@ -705,8 +778,8 @@ export function CategorySpaceView() {
                   <div className="entry-editor-head">
                     <h2>
                       {editorMode === 'create'
-                        ? `새 ${categoryMeta.title} 자료 작성`
-                        : `${categoryMeta.title} 자료 편집`}
+                        ? `새 ${categoryMeta.title} 항목 추가`
+                        : `${categoryMeta.title} 항목 편집`}
                     </h2>
                     <div className="entry-editor-actions">
                       <button
@@ -721,7 +794,7 @@ export function CategorySpaceView() {
                         취소
                       </button>
                       <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-                        {saving ? '저장 중...' : '저장하기'}
+                        {saving ? '저장 중...' : editorMode === 'create' ? '추가하기' : '저장하기'}
                       </button>
                     </div>
                   </div>
@@ -754,6 +827,27 @@ export function CategorySpaceView() {
                       />
                     </div>
                   )}
+
+                  <div className="entry-editor-footer">
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => {
+                        setEditorMode('view');
+                        setError(null);
+                      }}
+                      disabled={saving}
+                    >
+                      취소
+                    </button>
+                    <button type="submit" className="btn btn-primary" disabled={saving}>
+                      {saving
+                        ? '저장 중...'
+                        : editorMode === 'create'
+                          ? '항목 추가하기'
+                          : '변경사항 저장'}
+                    </button>
+                  </div>
                 </form>
               )
             ) : selectedEntry ? (
@@ -835,12 +929,12 @@ export function CategorySpaceView() {
                 </div>
                 <h3>{categoryMeta.title} 공간이 열렸습니다</h3>
                 <p>
-                  새 자료를 추가하거나 왼쪽 목록에서 자료를 선택하면 이곳에서 편하게 확인하고
+                  새 항목을 추가하거나 왼쪽 목록에서 항목을 선택하면 이곳에서 편하게 확인하고
                   관리할 수 있습니다.
                 </p>
                 {!needsSchemaSetup && (
                   <button type="button" className="btn btn-primary" onClick={startCreate}>
-                    <Plus size={16} />새 {categoryMeta.title} 자료 추가
+                    <Plus size={16} />새 {categoryMeta.title} 항목 추가
                   </button>
                 )}
               </div>
@@ -862,7 +956,7 @@ export function CategorySpaceView() {
             <div className="modal-header">
               <h2 className="danger-title">
                 <Trash2 size={18} />
-                자료 삭제
+                항목 삭제
               </h2>
               <button
                 type="button"
@@ -876,9 +970,9 @@ export function CategorySpaceView() {
             </div>
             <div className="delete-body">
               <p>
-                <strong>「{deletingEntry.title}」</strong> 자료를 삭제할까요?
+                <strong>「{deletingEntry.title}」</strong> 항목을 삭제할까요?
               </p>
-              <p className="delete-sub">삭제한 자료는 되돌릴 수 없습니다.</p>
+              <p className="delete-sub">삭제한 항목은 되돌릴 수 없습니다.</p>
             </div>
             <div className="modal-actions">
               <button
