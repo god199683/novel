@@ -1794,6 +1794,335 @@ select {
   color: var(--text-secondary);
 }
 
+/* ==========================================================================
+   Color Category Special Editor & Reader
+   ========================================================================== */
+.color-live-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(24, 43, 61, 0.12);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.color-live-ko {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.color-live-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  opacity: 0.88;
+}
+
+.color-picker-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #182b3d;
+  border: 1px solid rgba(24, 43, 61, 0.14);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.color-picker-btn input[type='color'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.inline-sparkle {
+  vertical-align: -2px;
+  color: var(--accent);
+}
+
+.color-quick-wrap {
+  position: relative;
+}
+
+.color-suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.color-suggestion-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13.5px;
+}
+
+.color-suggestion-item:hover {
+  background: var(--accent-soft);
+}
+
+.color-dot-sm {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(24, 43, 61, 0.18);
+  flex-shrink: 0;
+}
+
+.suggestion-ko {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.suggestion-en {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.suggestion-hex {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.color-match-hint {
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.color-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.color-reader-swatch {
+  margin-top: 20px;
+  padding: 24px 24px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(24, 43, 61, 0.1);
+}
+
+.color-swatch-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.color-swatch-sub {
+  margin-top: 4px;
+  font-size: 13.5px;
+  opacity: 0.88;
+}
+
+.color-info-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.color-info-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #f8fbff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.color-info-card:hover {
+  border-color: var(--border-strong);
+  background: var(--accent-soft);
+}
+
+.color-info-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.color-info-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.copy-icon {
+  color: var(--text-muted);
+}
+
+.copied-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.color-info-value {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text);
+  word-break: break-all;
+}
+
+/* ==========================================================================
+   Pattern (모양무늬) Category Special Editor & Reader
+   ========================================================================== */
+.kind-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.kind-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #f8fbff;
+  color: var(--text-secondary);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.kind-option:hover {
+  border-color: var(--border-strong);
+  color: var(--accent);
+}
+
+.kind-option.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(31, 122, 209, 0.2);
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.text-link-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.text-link-btn:hover {
+  text-decoration: underline;
+}
+
+.pattern-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pattern-kind-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.entry-pattern-tags,
+.pattern-badges-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pattern-badges-row {
+  margin-bottom: 8px;
+}
+
+.pattern-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.pattern-kind-badge.is-shape {
+  background: #e3f2ff;
+  color: #1968b3;
+}
+
+.pattern-kind-badge.is-pattern {
+  background: #e4f6f2;
+  color: #166c61;
+}
+
+.pattern-class-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f6fb;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.pattern-summary-grid {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.pattern-summary-card {
+  padding: 13px 15px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #f8fbff;
+}
+
 .section-preview-icon {
   width: 38px;
   height: 38px;
@@ -1914,5 +2243,10 @@ select {
   .entry-detail-pane {
     padding: 20px 18px;
     min-height: 340px;
+  }
+
+  .color-fields-grid,
+  .color-info-grid {
+    grid-template-columns: 1fr;
   }
 }

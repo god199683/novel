@@ -21,6 +21,18 @@ import {
   updateNovelEntry,
 } from '../lib/novelEntries';
 import {
+  parseColorContent,
+  serializeColorContent,
+  type ColorMeta,
+} from '../lib/colorUtils';
+import {
+  parsePatternContent,
+  PATTERN_KIND_LABELS,
+  serializePatternContent,
+  type PatternKind,
+  type PatternMeta,
+} from '../lib/patternUtils';
+import {
   getMaterialCategory,
   isMaterialCategoryKey,
   MATERIAL_CATEGORIES,
@@ -29,8 +41,13 @@ import {
   type NovelSpace,
 } from '../types/novel';
 import { CATEGORY_ICON_MAP } from './categoryIcons';
+import { ColorEntryEditor } from './ColorEntryEditor';
+import { ColorEntryReader } from './ColorEntryReader';
+import { PatternEntryEditor } from './PatternEntryEditor';
+import { PatternEntryReader } from './PatternEntryReader';
 
 type SortKey = 'updated' | 'title' | 'created';
+type PatternKindFilter = 'all' | PatternKind;
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -49,6 +66,9 @@ export function CategorySpaceView() {
   const validCategory: MaterialCategoryKey = isMaterialCategoryKey(rawCategory)
     ? rawCategory
     : 'world';
+  const isColorCategory = validCategory === 'color';
+  const isPatternCategory = validCategory === 'pattern';
+  const isTitleOnlyCategory = validCategory === 'world';
   const categoryMeta = getMaterialCategory(validCategory);
   const CategoryIcon = CATEGORY_ICON_MAP[validCategory];
 
@@ -63,6 +83,8 @@ export function CategorySpaceView() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('updated');
+  const [patternKindFilter, setPatternKindFilter] = useState<PatternKindFilter>('all');
+  const [patternClassFilter, setPatternClassFilter] = useState<string>('all');
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<'view' | 'create' | 'edit'>('view');
@@ -122,13 +144,40 @@ export function CategorySpaceView() {
   useEffect(() => {
     setEditorMode('view');
     setSearchQuery('');
+    setPatternKindFilter('all');
+    setPatternClassFilter('all');
     setSelectedId(null);
     loadData();
   }, [loadData]);
 
+  const availablePatternClasses = useMemo(() => {
+    if (!isPatternCategory) return [];
+    const set = new Set<string>();
+    entries.forEach((entry) => {
+      const parsed = parsePatternContent(entry.content);
+      if (parsed.meta?.classification) {
+        set.add(parsed.meta.classification);
+      }
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
+  }, [isPatternCategory, entries]);
+
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = entries.filter((item) => {
+      if (isPatternCategory) {
+        const parsed = parsePatternContent(item.content);
+        if (patternKindFilter !== 'all' && parsed.meta?.kind !== patternKindFilter) {
+          return false;
+        }
+        if (
+          patternClassFilter !== 'all' &&
+          parsed.meta?.classification !== patternClassFilter
+        ) {
+          return false;
+        }
+      }
+
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) || item.content.toLowerCase().includes(q)
@@ -143,16 +192,27 @@ export function CategorySpaceView() {
       }
       return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
     });
-  }, [entries, searchQuery, sortBy]);
+  }, [entries, searchQuery, sortBy, isPatternCategory, patternKindFilter, patternClassFilter]);
 
   const selectedEntry = useMemo(
     () => entries.find((item) => item.id === selectedId) ?? null,
     [entries, selectedId]
   );
 
+  const selectedColorParsed = useMemo(() => {
+    if (!isColorCategory || !selectedEntry) return null;
+    return parseColorContent(selectedEntry.content);
+  }, [isColorCategory, selectedEntry]);
+
+  const selectedPatternParsed = useMemo(() => {
+    if (!isPatternCategory || !selectedEntry) return null;
+    return parsePatternContent(selectedEntry.content);
+  }, [isPatternCategory, selectedEntry]);
+
   const startCreate = () => {
     setDraftTitle('');
     setDraftContent('');
+    setError(null);
     setEditorMode('create');
   };
 
@@ -160,21 +220,25 @@ export function CategorySpaceView() {
     setSelectedId(entry.id);
     setDraftTitle(entry.title);
     setDraftContent(entry.content);
+    setError(null);
     setEditorMode('edit');
   };
 
   const handleSelectEntry = (entry: NovelEntry) => {
     setSelectedId(entry.id);
     setEditorMode('view');
+    setError(null);
   };
 
-  const handleSaveDraft = async (e: FormEvent) => {
+  const handleSaveStandardDraft = async (e: FormEvent) => {
     e.preventDefault();
     if (!space) return;
     if (!draftTitle.trim()) {
-      setError('자료 제목을 입력해 주세요.');
+      setError('제목을 입력해 주세요.');
       return;
     }
+
+    const finalContent = isTitleOnlyCategory ? '' : draftContent;
 
     setSaving(true);
     setError(null);
@@ -184,7 +248,7 @@ export function CategorySpaceView() {
           space_id: space.id,
           category: validCategory,
           title: draftTitle.trim(),
-          content: draftContent,
+          content: finalContent,
         });
         setEntries((prev) => [created, ...prev]);
         setCategoryCounts((prev) => ({
@@ -197,7 +261,97 @@ export function CategorySpaceView() {
       } else if (editorMode === 'edit' && selectedEntry) {
         const updated = await updateNovelEntry(selectedEntry.id, {
           title: draftTitle.trim(),
-          content: draftContent,
+          content: finalContent,
+        });
+        setEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+        setEditorMode('view');
+        showToast(`「${updated.title}」 자료를 수정했습니다.`);
+      }
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        setNeedsSchemaSetup(true);
+      } else {
+        setError(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveColorDraft = async (payload: {
+    title: string;
+    meta: ColorMeta;
+    memo: string;
+  }) => {
+    if (!space) return;
+    setSaving(true);
+    setError(null);
+    const serialized = serializeColorContent(payload.meta, payload.memo);
+    try {
+      if (editorMode === 'create') {
+        const created = await createNovelEntry({
+          space_id: space.id,
+          category: 'color',
+          title: payload.title,
+          content: serialized,
+        });
+        setEntries((prev) => [created, ...prev]);
+        setCategoryCounts((prev) => ({
+          ...prev,
+          color: (prev.color ?? 0) + 1,
+        }));
+        setSelectedId(created.id);
+        setEditorMode('view');
+        showToast(`「${created.title}」 색 자료를 저장했습니다.`);
+      } else if (editorMode === 'edit' && selectedEntry) {
+        const updated = await updateNovelEntry(selectedEntry.id, {
+          title: payload.title,
+          content: serialized,
+        });
+        setEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+        setEditorMode('view');
+        showToast(`「${updated.title}」 색 자료를 수정했습니다.`);
+      }
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        setNeedsSchemaSetup(true);
+      } else {
+        setError(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSavePatternDraft = async (payload: {
+    title: string;
+    meta: PatternMeta;
+    memo: string;
+  }) => {
+    if (!space) return;
+    setSaving(true);
+    setError(null);
+    const serialized = serializePatternContent(payload.meta, payload.memo);
+    try {
+      if (editorMode === 'create') {
+        const created = await createNovelEntry({
+          space_id: space.id,
+          category: 'pattern',
+          title: payload.title,
+          content: serialized,
+        });
+        setEntries((prev) => [created, ...prev]);
+        setCategoryCounts((prev) => ({
+          ...prev,
+          pattern: (prev.pattern ?? 0) + 1,
+        }));
+        setSelectedId(created.id);
+        setEditorMode('view');
+        showToast(`「${created.title}」 자료를 저장했습니다.`);
+      } else if (editorMode === 'edit' && selectedEntry) {
+        const updated = await updateNovelEntry(selectedEntry.id, {
+          title: payload.title,
+          content: serialized,
         });
         setEntries((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
         setEditorMode('view');
@@ -365,7 +519,13 @@ export function CategorySpaceView() {
                 <Search size={15} className="search-icon" />
                 <input
                   type="text"
-                  placeholder={`${categoryMeta.title} 내 검색...`}
+                  placeholder={
+                    isColorCategory
+                      ? '한글명, 영어명, HEX, RGB 검색...'
+                      : isPatternCategory
+                        ? '모양, 무늬, 분류 검색...'
+                        : `${categoryMeta.title} 내 검색...`
+                  }
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -380,6 +540,45 @@ export function CategorySpaceView() {
                   </button>
                 )}
               </div>
+
+              {isPatternCategory && (
+                <div className="pattern-filter-bar">
+                  <div className="pattern-kind-pills">
+                    {(
+                      [
+                        ['all', '전체'],
+                        ['shape', '모양'],
+                        ['pattern', '무늬'],
+                      ] as [PatternKindFilter, string][]
+                    ).map(([k, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`mini-chip ${patternKindFilter === k ? 'is-selected' : ''}`}
+                        onClick={() => setPatternKindFilter(k)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {availablePatternClasses.length > 0 && (
+                    <select
+                      className="select-input entry-sort"
+                      value={patternClassFilter}
+                      onChange={(e) => setPatternClassFilter(e.target.value)}
+                      aria-label="분류 필터"
+                    >
+                      <option value="all">모든 분류</option>
+                      {availablePatternClasses.map((cls) => (
+                        <option key={cls} value={cls}>
+                          {cls}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
 
               <select
                 className="select-input entry-sort"
@@ -401,7 +600,7 @@ export function CategorySpaceView() {
                 <p>
                   {entries.length === 0
                     ? `아직 ${categoryMeta.title} 자료가 없습니다.`
-                    : '검색 결과가 없습니다.'}
+                    : '조건에 맞는 자료가 없습니다.'}
                 </p>
                 {entries.length === 0 && !needsSchemaSetup && (
                   <button type="button" className="btn btn-primary btn-sm" onClick={startCreate}>
@@ -413,6 +612,11 @@ export function CategorySpaceView() {
               <div className="entry-list">
                 {filteredEntries.map((entry) => {
                   const active = editorMode !== 'create' && entry.id === selectedId;
+                  const parsedColor = isColorCategory ? parseColorContent(entry.content) : null;
+                  const parsedPattern = isPatternCategory
+                    ? parsePatternContent(entry.content)
+                    : null;
+
                   return (
                     <div
                       key={entry.id}
@@ -429,13 +633,38 @@ export function CategorySpaceView() {
                     >
                       <div className="entry-item-top">
                         <span className="entry-item-title">
+                          {parsedColor?.meta && (
+                            <span
+                              className="color-dot-sm"
+                              style={{ backgroundColor: parsedColor.meta.hex }}
+                              aria-hidden="true"
+                            />
+                          )}
                           {entry.is_pinned && <Pin size={12} className="pin-inline" />}
                           {entry.title}
                         </span>
                       </div>
-                      <p className="entry-item-preview">
-                        {entry.content.trim() || '내용이 비어 있습니다.'}
-                      </p>
+
+                      {isColorCategory && parsedColor?.meta ? (
+                        <p className="entry-item-preview">
+                          {parsedColor.meta.en ? `${parsedColor.meta.en} · ` : ''}
+                          {parsedColor.meta.hex}
+                        </p>
+                      ) : isPatternCategory && parsedPattern?.meta ? (
+                        <div className="entry-pattern-tags">
+                          <span className={`pattern-kind-badge is-${parsedPattern.meta.kind}`}>
+                            {PATTERN_KIND_LABELS[parsedPattern.meta.kind]}
+                          </span>
+                          <span className="pattern-class-badge">
+                            {parsedPattern.meta.classification}
+                          </span>
+                        </div>
+                      ) : !isTitleOnlyCategory ? (
+                        <p className="entry-item-preview">
+                          {entry.content.trim() || '내용이 비어 있습니다.'}
+                        </p>
+                      ) : null}
+
                       <span className="entry-item-date">{formatDate(entry.updated_at)}</span>
                     </div>
                   );
@@ -447,107 +676,161 @@ export function CategorySpaceView() {
           {/* 오른쪽: 읽기 & 작성/편집 패널 */}
           <section className="entry-detail-pane">
             {editorMode === 'create' || editorMode === 'edit' ? (
-              <form className="entry-editor" onSubmit={handleSaveDraft}>
-                <div className="entry-editor-head">
-                  <h2>
-                    {editorMode === 'create'
-                      ? `새 ${categoryMeta.title} 자료 작성`
-                      : `${categoryMeta.title} 자료 편집`}
-                  </h2>
-                  <div className="entry-editor-actions">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => {
-                        setEditorMode('view');
-                        setError(null);
-                      }}
+              isColorCategory ? (
+                <ColorEntryEditor
+                  mode={editorMode}
+                  initialMeta={editorMode === 'edit' ? selectedColorParsed?.meta ?? null : null}
+                  initialTitle={editorMode === 'edit' ? selectedEntry?.title ?? '' : ''}
+                  initialMemo={editorMode === 'edit' ? selectedColorParsed?.memo ?? '' : ''}
+                  saving={saving}
+                  onCancel={() => {
+                    setEditorMode('view');
+                    setError(null);
+                  }}
+                  onSave={handleSaveColorDraft}
+                />
+              ) : isPatternCategory ? (
+                <PatternEntryEditor
+                  mode={editorMode}
+                  initialMeta={editorMode === 'edit' ? selectedPatternParsed?.meta ?? null : null}
+                  initialTitle={editorMode === 'edit' ? selectedEntry?.title ?? '' : ''}
+                  initialMemo={editorMode === 'edit' ? selectedPatternParsed?.memo ?? '' : ''}
+                  saving={saving}
+                  onCancel={() => {
+                    setEditorMode('view');
+                    setError(null);
+                  }}
+                  onSave={handleSavePatternDraft}
+                />
+              ) : (
+                <form className="entry-editor" onSubmit={handleSaveStandardDraft}>
+                  <div className="entry-editor-head">
+                    <h2>
+                      {editorMode === 'create'
+                        ? `새 ${categoryMeta.title} 자료 작성`
+                        : `${categoryMeta.title} 자료 편집`}
+                    </h2>
+                    <div className="entry-editor-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setEditorMode('view');
+                          setError(null);
+                        }}
+                        disabled={saving}
+                      >
+                        취소
+                      </button>
+                      <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+                        {saving ? '저장 중...' : '저장하기'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="entry-title">
+                      제목 <span className="req">*</span>
+                    </label>
+                    <input
+                      id="entry-title"
+                      type="text"
+                      placeholder={`예: ${categoryMeta.title} 항목 이름`}
+                      value={draftTitle}
+                      onChange={(e) => setDraftTitle(e.target.value)}
+                      autoFocus
                       disabled={saving}
-                    >
-                      취소
-                    </button>
-                    <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-                      {saving ? '저장 중...' : '저장하기'}
-                    </button>
+                    />
                   </div>
-                </div>
 
-                <div className="field">
-                  <label htmlFor="entry-title">
-                    제목 <span className="req">*</span>
-                  </label>
-                  <input
-                    id="entry-title"
-                    type="text"
-                    placeholder={`예: ${categoryMeta.title} 항목 이름`}
-                    value={draftTitle}
-                    onChange={(e) => setDraftTitle(e.target.value)}
-                    autoFocus
-                    disabled={saving}
-                  />
-                </div>
-
-                <div className="field entry-content-field">
-                  <label htmlFor="entry-content">내용</label>
-                  <textarea
-                    id="entry-content"
-                    rows={14}
-                    placeholder="설정, 특징, 메모 등을 자유롭게 적어 주세요."
-                    value={draftContent}
-                    onChange={(e) => setDraftContent(e.target.value)}
-                    disabled={saving}
-                  />
-                </div>
-              </form>
-            ) : selectedEntry ? (
-              <article className="entry-reader">
-                <div className="entry-reader-head">
-                  <div>
-                    <h2 className="entry-reader-title">{selectedEntry.title}</h2>
-                    <span className="entry-reader-meta">
-                      마지막 수정: {formatDate(selectedEntry.updated_at)}
-                    </span>
-                  </div>
-                  <div className="entry-reader-actions">
-                    <button
-                      type="button"
-                      className={`btn btn-ghost btn-sm ${
-                        selectedEntry.is_pinned ? 'is-pinned-btn' : ''
-                      }`}
-                      onClick={() => handleTogglePin(selectedEntry)}
-                    >
-                      <Pin size={14} />
-                      {selectedEntry.is_pinned ? '고정됨' : '상단 고정'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => startEdit(selectedEntry)}
-                    >
-                      <Pencil size={14} />
-                      편집
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm is-danger-text"
-                      onClick={() => setDeletingEntry(selectedEntry)}
-                    >
-                      <Trash2 size={14} />
-                      삭제
-                    </button>
-                  </div>
-                </div>
-
-                <div className="entry-reader-body">
-                  {selectedEntry.content.trim() ? (
-                    selectedEntry.content
-                  ) : (
-                    <span className="entry-empty-text">
-                      아직 작성된 내용이 없습니다. 우측 상단 [편집]을 눌러 내용을 채워 보세요.
-                    </span>
+                  {!isTitleOnlyCategory && (
+                    <div className="field entry-content-field">
+                      <label htmlFor="entry-content">내용</label>
+                      <textarea
+                        id="entry-content"
+                        rows={14}
+                        placeholder="설정, 특징, 메모 등을 자유롭게 적어 주세요."
+                        value={draftContent}
+                        onChange={(e) => setDraftContent(e.target.value)}
+                        disabled={saving}
+                      />
+                    </div>
                   )}
-                </div>
-              </article>
+                </form>
+              )
+            ) : selectedEntry ? (
+              isColorCategory && selectedColorParsed?.meta ? (
+                <ColorEntryReader
+                  entry={selectedEntry}
+                  meta={selectedColorParsed.meta}
+                  memo={selectedColorParsed.memo}
+                  formattedDate={formatDate(selectedEntry.updated_at)}
+                  onTogglePin={handleTogglePin}
+                  onEdit={startEdit}
+                  onDelete={setDeletingEntry}
+                />
+              ) : isPatternCategory && selectedPatternParsed?.meta ? (
+                <PatternEntryReader
+                  entry={selectedEntry}
+                  meta={selectedPatternParsed.meta}
+                  memo={selectedPatternParsed.memo}
+                  formattedDate={formatDate(selectedEntry.updated_at)}
+                  onTogglePin={handleTogglePin}
+                  onEdit={startEdit}
+                  onDelete={setDeletingEntry}
+                />
+              ) : (
+                <article className="entry-reader">
+                  <div className="entry-reader-head">
+                    <div>
+                      <h2 className="entry-reader-title">{selectedEntry.title}</h2>
+                      <span className="entry-reader-meta">
+                        마지막 수정: {formatDate(selectedEntry.updated_at)}
+                      </span>
+                    </div>
+                    <div className="entry-reader-actions">
+                      <button
+                        type="button"
+                        className={`btn btn-ghost btn-sm ${
+                          selectedEntry.is_pinned ? 'is-pinned-btn' : ''
+                        }`}
+                        onClick={() => handleTogglePin(selectedEntry)}
+                      >
+                        <Pin size={14} />
+                        {selectedEntry.is_pinned ? '고정됨' : '상단 고정'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => startEdit(selectedEntry)}
+                      >
+                        <Pencil size={14} />
+                        편집
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm is-danger-text"
+                        onClick={() => setDeletingEntry(selectedEntry)}
+                      >
+                        <Trash2 size={14} />
+                        삭제
+                      </button>
+                    </div>
+                  </div>
+
+                  {!isTitleOnlyCategory && (
+                    <div className="entry-reader-body">
+                      {selectedEntry.content.trim() ? (
+                        selectedEntry.content
+                      ) : (
+                        <span className="entry-empty-text">
+                          아직 작성된 내용이 없습니다. 우측 상단 [편집]을 눌러 내용을 채워 보세요.
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </article>
+              )
             ) : (
               <div className="entry-reader-placeholder">
                 <div className="empty-icon">
@@ -555,8 +838,8 @@ export function CategorySpaceView() {
                 </div>
                 <h3>{categoryMeta.title} 공간이 열렸습니다</h3>
                 <p>
-                  새 자료를 추가하거나 왼쪽 목록에서 자료를 선택하면 이곳에서 편하게 읽고 수정할 수
-                  있습니다.
+                  새 자료를 추가하거나 왼쪽 목록에서 자료를 선택하면 이곳에서 편하게 확인하고
+                  관리할 수 있습니다.
                 </p>
                 {!needsSchemaSetup && (
                   <button type="button" className="btn btn-primary" onClick={startCreate}>
