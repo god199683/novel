@@ -2,6 +2,7 @@ export type DefaultCategoryKey =
   | 'world'
   | 'color'
   | 'pattern'
+  | 'relation'
   | 'ability'
   | 'knowledge'
   | 'title'
@@ -56,6 +57,11 @@ export const MATERIAL_CATEGORIES: MaterialCategoryMeta[] = [
     key: 'pattern',
     title: '모양무늬',
     desc: '문양, 상징, 형태와 패턴 설정',
+  },
+  {
+    key: 'relation',
+    title: '관계',
+    desc: '인물·세력·존재 간의 관계와 연결고리 정리',
   },
   {
     key: 'ability',

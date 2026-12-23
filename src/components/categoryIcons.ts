@@ -10,6 +10,7 @@ import {
   Palette,
   Shapes,
   Sparkles,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import type { DefaultCategoryKey } from '../types/novel';
@@ -18,6 +19,7 @@ export const CATEGORY_ICON_MAP: Record<DefaultCategoryKey, LucideIcon> = {
   world: Compass,
   color: Palette,
   pattern: Shapes,
+  relation: Users,
   ability: Sparkles,
   knowledge: BookOpen,
   title: Award,
