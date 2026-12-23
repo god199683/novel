@@ -59,6 +59,7 @@ import {
 } from '../lib/abilityUtils';
 import {
   AFFINITY_LABELS,
+  GENDER_LABELS,
   groupRelationEntries,
   parseRelationContent,
   serializeRelationContent,
@@ -1701,6 +1702,7 @@ export function CategorySpaceView() {
                                       {[
                                         meta.honorific,
                                         SPECIES_LABELS[meta.species],
+                                        meta.gender ? GENDER_LABELS[meta.gender] : '',
                                         meta.occupation,
                                       ]
                                         .filter(Boolean)

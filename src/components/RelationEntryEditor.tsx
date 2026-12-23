@@ -6,10 +6,13 @@ import {
   BOND_LABELS,
   BOND_LIST,
   DEFAULT_RELATION_META,
+  GENDER_LABELS,
+  GENDER_LIST,
   SPECIES_LABELS,
   SPECIES_LIST,
   type RelationAffinity,
   type RelationBond,
+  type RelationGender,
   type RelationMeta,
   type RelationSpecies,
 } from '../lib/relationUtils';
@@ -40,6 +43,7 @@ export function RelationEntryEditor({
   const [affinity, setAffinity] = useState<RelationAffinity>(base.affinity);
   const [bond, setBond] = useState<RelationBond>(base.bond);
   const [species, setSpecies] = useState<RelationSpecies>(base.species);
+  const [gender, setGender] = useState<RelationGender | ''>(base.gender);
   const [honorific, setHonorific] = useState(base.honorific);
   const [birthdate, setBirthdate] = useState(base.birthdate);
   const [wand, setWand] = useState(base.wand);
@@ -56,6 +60,7 @@ export function RelationEntryEditor({
     setAffinity(next.affinity);
     setBond(next.bond);
     setSpecies(next.species);
+    setGender(next.gender);
     setHonorific(next.honorific);
     setBirthdate(next.birthdate);
     setWand(next.wand);
@@ -89,6 +94,7 @@ export function RelationEntryEditor({
         affinity,
         bond,
         species,
+        gender,
         honorific: honorific.trim(),
         birthdate: birthdate.trim(),
         wand: wand.trim(),
@@ -217,6 +223,29 @@ export function RelationEntryEditor({
                 disabled={saving}
               >
                 {SPECIES_LABELS[item]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 성별: 남 / 여 / 중성 / 무성 */}
+      <div className="field">
+        <label>성별</label>
+        <div className="relation-pill-row is-four" role="radiogroup" aria-label="성별 선택">
+          {GENDER_LIST.map((item) => {
+            const active = gender === item;
+            return (
+              <button
+                key={item}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`relation-choice-btn ${active ? 'is-active' : ''}`}
+                onClick={() => setGender(active ? '' : item)}
+                disabled={saving}
+              >
+                {GENDER_LABELS[item]}
               </button>
             );
           })}

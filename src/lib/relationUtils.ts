@@ -3,12 +3,14 @@ import type { NovelEntry } from '../types/novel';
 export type RelationAffinity = 'enemy' | 'distrust' | 'neutral' | 'trust' | 'ally';
 export type RelationBond = 'acquaintance' | 'family' | 'friend' | 'partner';
 export type RelationSpecies = 'human' | 'animal' | 'plant' | 'nonhuman';
+export type RelationGender = 'male' | 'female' | 'androgynous' | 'genderless';
 
 export interface RelationMeta {
   worlds: string[];
   affinity: RelationAffinity;
   bond: RelationBond;
   species: RelationSpecies;
+  gender: RelationGender | '';
   honorific: string;
   birthdate: string;
   wand: string;
@@ -52,11 +54,21 @@ export const SPECIES_LABELS: Record<RelationSpecies, string> = {
   nonhuman: '인외',
 };
 
+export const GENDER_LIST: RelationGender[] = ['male', 'female', 'androgynous', 'genderless'];
+
+export const GENDER_LABELS: Record<RelationGender, string> = {
+  male: '남',
+  female: '여',
+  androgynous: '중성',
+  genderless: '무성',
+};
+
 export const DEFAULT_RELATION_META: RelationMeta = {
   worlds: [],
   affinity: 'neutral',
   bond: 'acquaintance',
   species: 'human',
+  gender: '',
   honorific: '',
   birthdate: '',
   wand: '',
@@ -86,6 +98,9 @@ export function parseRelationContent(content: string): RelationMeta | null {
     const species: RelationSpecies = SPECIES_LIST.includes(parsed.species as RelationSpecies)
       ? (parsed.species as RelationSpecies)
       : 'human';
+    const gender: RelationGender | '' = GENDER_LIST.includes(parsed.gender as RelationGender)
+      ? (parsed.gender as RelationGender)
+      : '';
     const worlds = Array.isArray(parsed.worlds)
       ? parsed.worlds.filter((w): w is string => typeof w === 'string' && w.trim().length > 0)
       : [];
@@ -95,6 +110,7 @@ export function parseRelationContent(content: string): RelationMeta | null {
       affinity,
       bond,
       species,
+      gender,
       honorific: typeof parsed.honorific === 'string' ? parsed.honorific : '',
       birthdate: typeof parsed.birthdate === 'string' ? parsed.birthdate : '',
       wand: typeof parsed.wand === 'string' ? parsed.wand : '',

@@ -2,6 +2,7 @@ import { Compass, Pencil, Pin, Trash2 } from 'lucide-react';
 import {
   AFFINITY_LABELS,
   BOND_LABELS,
+  GENDER_LABELS,
   SPECIES_LABELS,
   type RelationMeta,
 } from '../lib/relationUtils';
@@ -43,6 +44,9 @@ export function RelationEntryReader({
             </span>
             <span className="relation-bond-badge">{BOND_LABELS[meta.bond]}</span>
             <span className="pattern-class-badge">{SPECIES_LABELS[meta.species]}</span>
+            {meta.gender && (
+              <span className="pattern-class-badge">{GENDER_LABELS[meta.gender]}</span>
+            )}
           </div>
           <h2 className="entry-reader-title">
             {entry.title}
