@@ -3029,6 +3029,18 @@ select {
   color: var(--text-secondary);
 }
 
+.knowledge-minor-heading.is-collapsible {
+  width: 100%;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.knowledge-minor-heading.is-collapsible:hover {
+  background: #edf6ff;
+}
+
 .relation-surname-group {
   border-top: 1px solid #eef6fd;
 }
@@ -3042,6 +3054,18 @@ select {
   font-size: 12px;
   font-weight: 600;
   color: var(--sky-700);
+}
+
+.relation-surname-heading.is-collapsible {
+  width: 100%;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.relation-surname-heading.is-collapsible:hover {
+  background: #e7f4ff;
 }
 
 .relation-surname-label {

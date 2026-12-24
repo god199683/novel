@@ -217,24 +217,7 @@ export function CategorySpaceView() {
     parentId: string | null;
   } | null>(null);
   const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
-  const [collapsedFamilies, setCollapsedFamilies] = useState<Record<string, boolean>>({});
-  const [collapsedPatternClasses, setCollapsedPatternClasses] = useState<Record<string, boolean>>(
-    {}
-  );
-  const [collapsedAbilityOrigins, setCollapsedAbilityOrigins] = useState<Record<string, boolean>>(
-    {}
-  );
-  const [collapsedRelationBonds, setCollapsedRelationBonds] = useState<Record<string, boolean>>({});
-  const [collapsedKnowledgeMajors, setCollapsedKnowledgeMajors] = useState<Record<string, boolean>>(
-    {}
-  );
-  const [collapsedTitleOrigins, setCollapsedTitleOrigins] = useState<Record<string, boolean>>({});
-  const [collapsedCreationOrigins, setCollapsedCreationOrigins] = useState<Record<string, boolean>>(
-    {}
-  );
-  const [collapsedCreatureKinds, setCollapsedCreatureKinds] = useState<Record<string, boolean>>({});
-  const [collapsedItemMajors, setCollapsedItemMajors] = useState<Record<string, boolean>>({});
-  const [collapsedPlaceTypes, setCollapsedPlaceTypes] = useState<Record<string, boolean>>({});
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<'view' | 'create' | 'edit'>('view');
@@ -395,6 +378,7 @@ export function CategorySpaceView() {
     setPlaceMapParentId(null);
     setPlaceDraftSeed(null);
     setColorLetterFilter('all');
+    setExpandedGroups({});
     setSelectMode(false);
     setBulkSelectedIds([]);
     setError(null);
@@ -672,10 +656,12 @@ export function CategorySpaceView() {
     }
   };
 
-  const toggleFamilyCollapse = (familyKey: string) => {
-    setCollapsedFamilies((prev) => ({
+  const isSearching = searchQuery.trim().length > 0;
+  const isGroupExpanded = (groupKey: string) => isSearching || Boolean(expandedGroups[groupKey]);
+  const toggleGroupExpanded = (groupKey: string) => {
+    setExpandedGroups((prev) => ({
       ...prev,
-      [familyKey]: !prev[familyKey],
+      [groupKey]: !prev[groupKey],
     }));
   };
 
@@ -684,108 +670,45 @@ export function CategorySpaceView() {
     return groupPatternEntries(filteredEntries);
   }, [isPatternCategory, filteredEntries]);
 
-  const togglePatternClassCollapse = (classification: string) => {
-    setCollapsedPatternClasses((prev) => ({
-      ...prev,
-      [classification]: !prev[classification],
-    }));
-  };
-
   const abilitySections = useMemo(() => {
     if (!isAbilityCategory) return [];
     return groupAbilityEntries(filteredEntries);
   }, [isAbilityCategory, filteredEntries]);
-
-  const toggleAbilityOriginCollapse = (originKey: string) => {
-    setCollapsedAbilityOrigins((prev) => ({
-      ...prev,
-      [originKey]: !prev[originKey],
-    }));
-  };
 
   const relationSections = useMemo(() => {
     if (!isRelationCategory) return [];
     return groupRelationEntries(filteredEntries);
   }, [isRelationCategory, filteredEntries]);
 
-  const toggleRelationBondCollapse = (bondKey: string) => {
-    setCollapsedRelationBonds((prev) => ({
-      ...prev,
-      [bondKey]: !prev[bondKey],
-    }));
-  };
-
   const knowledgeSections = useMemo(() => {
     if (!isKnowledgeCategory) return [];
     return groupKnowledgeEntries(filteredEntries);
   }, [isKnowledgeCategory, filteredEntries]);
-
-  const toggleKnowledgeMajorCollapse = (major: string) => {
-    setCollapsedKnowledgeMajors((prev) => ({
-      ...prev,
-      [major]: !prev[major],
-    }));
-  };
 
   const titleSections = useMemo(() => {
     if (!isTitleCategory) return [];
     return groupTitleEntries(filteredEntries);
   }, [isTitleCategory, filteredEntries]);
 
-  const toggleTitleOriginCollapse = (originKey: string) => {
-    setCollapsedTitleOrigins((prev) => ({
-      ...prev,
-      [originKey]: !prev[originKey],
-    }));
-  };
-
   const creationSections = useMemo(() => {
     if (!isCreationCategory) return [];
     return groupCreationEntries(filteredEntries);
   }, [isCreationCategory, filteredEntries]);
-
-  const toggleCreationOriginCollapse = (originKey: string) => {
-    setCollapsedCreationOrigins((prev) => ({
-      ...prev,
-      [originKey]: !prev[originKey],
-    }));
-  };
 
   const creatureSections = useMemo(() => {
     if (!isCreatureCategory) return [];
     return groupCreatureEntries(filteredEntries);
   }, [isCreatureCategory, filteredEntries]);
 
-  const toggleCreatureKindCollapse = (kindKey: string) => {
-    setCollapsedCreatureKinds((prev) => ({
-      ...prev,
-      [kindKey]: !prev[kindKey],
-    }));
-  };
-
   const itemSections = useMemo(() => {
     if (!isItemCategory) return [];
     return groupItemEntries(filteredEntries);
   }, [isItemCategory, filteredEntries]);
 
-  const toggleItemMajorCollapse = (major: string) => {
-    setCollapsedItemMajors((prev) => ({
-      ...prev,
-      [major]: !prev[major],
-    }));
-  };
-
   const placeSections = useMemo(() => {
     if (!isPlaceCategory) return [];
     return groupPlaceEntries(filteredEntries);
   }, [isPlaceCategory, filteredEntries]);
-
-  const togglePlaceTypeCollapse = (typeKey: string) => {
-    setCollapsedPlaceTypes((prev) => ({
-      ...prev,
-      [typeKey]: !prev[typeKey],
-    }));
-  };
 
   const allPlaceNodes = useMemo<PlaceEntryNode[]>(() => {
     if (!isPlaceCategory) return [];
@@ -2114,204 +2037,238 @@ export function CategorySpaceView() {
               </div>
             ) : isColorCategory ? (
               <div className="entry-list color-tree-list">
-                {visibleColorSections.map((section) => (
-                  <div key={section.letter} className="color-letter-section">
-                    <div className="color-letter-heading">
-                      <span className="color-letter-badge">{section.letter}</span>
-                      <span className="color-letter-count">{section.count}개</span>
-                    </div>
-
-                    {section.families.map((family) => {
-                      const hasChildren = family.children.length > 0;
-                      const isCollapsed = Boolean(collapsedFamilies[family.familyKey]);
-
-                      return (
-                        <div key={family.familyKey} className="color-family-group">
-                          {family.parent ? (
-                            <div
-                              role="button"
-                              tabIndex={0}
-                              className={`entry-item color-parent-item ${
-                                selectMode
-                                  ? bulkSelectedSet.has(family.parent.entry.id)
-                                    ? 'is-bulk-checked'
-                                    : ''
-                                  : editorMode !== 'create' && family.parent.entry.id === selectedId
-                                    ? 'is-selected'
-                                    : ''
-                              }`}
-                              onClick={() =>
-                                selectMode
-                                  ? toggleBulkItem(family.parent!.entry.id)
-                                  : handleSelectEntry(family.parent!.entry)
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  if (selectMode) {
-                                    toggleBulkItem(family.parent!.entry.id);
-                                  } else {
-                                    handleSelectEntry(family.parent!.entry);
-                                  }
-                                }
-                              }}
-                            >
-                              <div className="color-tree-row">
-                                {selectMode ? (
-                                  <span className="bulk-checkbox-icon" aria-hidden="true">
-                                    {bulkSelectedSet.has(family.parent.entry.id) ? (
-                                      <CheckSquare size={15} className="bulk-check-active" />
-                                    ) : (
-                                      <Square size={15} />
-                                    )}
-                                  </span>
-                                ) : hasChildren ? (
-                                  <button
-                                    type="button"
-                                    className="tree-toggle-btn"
-                                    aria-label={isCollapsed ? '하위 색 펼치기' : '하위 색 접기'}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      toggleFamilyCollapse(family.familyKey);
-                                    }}
-                                  >
-                                    {isCollapsed ? (
-                                      <ChevronRight size={14} />
-                                    ) : (
-                                      <ChevronDown size={14} />
-                                    )}
-                                  </button>
-                                ) : (
-                                  <span className="tree-toggle-spacer" aria-hidden="true" />
-                                )}
-                                {family.parent.meta && (
-                                  <span
-                                    className="color-dot-sm"
-                                    style={{ backgroundColor: family.parent.meta.hex }}
-                                    aria-hidden="true"
-                                  />
-                                )}
-                                <div className="color-tree-text">
-                                  <span className="entry-item-title">
-                                    {family.parent.entry.is_pinned && (
-                                      <Pin size={12} className="pin-inline" />
-                                    )}
-                                    {family.parent.entry.title}
-                                  </span>
-                                  <span className="color-tree-sub">
-                                    {family.parent.enName}
-                                    {family.parent.meta?.hex ? ` · ${family.parent.meta.hex}` : ''}
-                                  </span>
-                                </div>
-                                {hasChildren && (
-                                  <span className="family-child-count">
-                                    +{family.children.length}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
+                {visibleColorSections.map((section) => {
+                  const letterKey = `color-letter:${section.letter}`;
+                  const isLetterExpanded =
+                    colorLetterFilter === section.letter || isGroupExpanded(letterKey);
+                  return (
+                    <div key={section.letter} className="color-letter-section">
+                      <button
+                        type="button"
+                        className="color-letter-heading pattern-group-heading"
+                        onClick={() => toggleGroupExpanded(letterKey)}
+                      >
+                        <span className="pattern-group-heading-left">
+                          {isLetterExpanded ? (
+                            <ChevronDown size={14} />
                           ) : (
-                            <button
-                              type="button"
-                              className="color-virtual-parent"
-                              onClick={() => toggleFamilyCollapse(family.familyKey)}
-                            >
-                              {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                              <span className="virtual-parent-name">{family.familyLabel}</span>
-                              <span className="family-child-count">{family.children.length}</span>
-                            </button>
+                            <ChevronRight size={14} />
                           )}
+                          <span className="color-letter-badge">{section.letter}</span>
+                        </span>
+                        <span className="color-letter-count">{section.count}개</span>
+                      </button>
 
-                          {hasChildren && !isCollapsed && (
-                            <div className="color-children-list">
-                              {family.children.map((child) => {
-                                const childActive =
-                                  editorMode !== 'create' && child.entry.id === selectedId;
-                                return (
-                                  <div
-                                    key={child.entry.id}
-                                    role="button"
-                                    tabIndex={0}
-                                    className={`entry-item color-child-item ${
-                                      selectMode
-                                        ? bulkSelectedSet.has(child.entry.id)
-                                          ? 'is-bulk-checked'
-                                          : ''
-                                        : childActive
-                                          ? 'is-selected'
-                                          : ''
-                                    }`}
-                                    onClick={() =>
-                                      selectMode
-                                        ? toggleBulkItem(child.entry.id)
-                                        : handleSelectEntry(child.entry)
-                                    }
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault();
-                                        if (selectMode) {
-                                          toggleBulkItem(child.entry.id);
-                                        } else {
-                                          handleSelectEntry(child.entry);
-                                        }
+                      {isLetterExpanded &&
+                        section.families.map((family) => {
+                          const hasChildren = family.children.length > 0;
+                          const famKey = `color-family:${family.familyKey}`;
+                          const isCollapsed = !isGroupExpanded(famKey);
+
+                          return (
+                            <div key={family.familyKey} className="color-family-group">
+                              {family.parent ? (
+                                <div
+                                  role="button"
+                                  tabIndex={0}
+                                  className={`entry-item color-parent-item ${
+                                    selectMode
+                                      ? bulkSelectedSet.has(family.parent.entry.id)
+                                        ? 'is-bulk-checked'
+                                        : ''
+                                      : editorMode !== 'create' &&
+                                          family.parent.entry.id === selectedId
+                                        ? 'is-selected'
+                                        : ''
+                                  }`}
+                                  onClick={() =>
+                                    selectMode
+                                      ? toggleBulkItem(family.parent!.entry.id)
+                                      : handleSelectEntry(family.parent!.entry)
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      if (selectMode) {
+                                        toggleBulkItem(family.parent!.entry.id);
+                                      } else {
+                                        handleSelectEntry(family.parent!.entry);
                                       }
-                                    }}
-                                  >
-                                    <div className="color-tree-row">
-                                      {selectMode ? (
-                                        <span className="bulk-checkbox-icon" aria-hidden="true">
-                                          {bulkSelectedSet.has(child.entry.id) ? (
-                                            <CheckSquare size={15} className="bulk-check-active" />
-                                          ) : (
-                                            <Square size={15} />
-                                          )}
-                                        </span>
-                                      ) : (
-                                        <span className="tree-branch-mark" aria-hidden="true">
-                                          └
-                                        </span>
-                                      )}
-                                      {child.meta && (
-                                        <span
-                                          className="color-dot-sm"
-                                          style={{ backgroundColor: child.meta.hex }}
-                                          aria-hidden="true"
-                                        />
-                                      )}
-                                      <div className="color-tree-text">
-                                        <span className="entry-item-title">
-                                          {child.entry.is_pinned && (
-                                            <Pin size={12} className="pin-inline" />
-                                          )}
-                                          {child.entry.title}
-                                        </span>
-                                        <span className="color-tree-sub">
-                                          {child.enName}
-                                          {child.meta?.hex ? ` · ${child.meta.hex}` : ''}
-                                        </span>
-                                      </div>
+                                    }
+                                  }}
+                                >
+                                  <div className="color-tree-row">
+                                    {selectMode ? (
+                                      <span className="bulk-checkbox-icon" aria-hidden="true">
+                                        {bulkSelectedSet.has(family.parent.entry.id) ? (
+                                          <CheckSquare size={15} className="bulk-check-active" />
+                                        ) : (
+                                          <Square size={15} />
+                                        )}
+                                      </span>
+                                    ) : hasChildren ? (
+                                      <button
+                                        type="button"
+                                        className="tree-toggle-btn"
+                                        aria-label={isCollapsed ? '하위 색 펼치기' : '하위 색 접기'}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          toggleGroupExpanded(famKey);
+                                        }}
+                                      >
+                                        {isCollapsed ? (
+                                          <ChevronRight size={14} />
+                                        ) : (
+                                          <ChevronDown size={14} />
+                                        )}
+                                      </button>
+                                    ) : (
+                                      <span className="tree-toggle-spacer" aria-hidden="true" />
+                                    )}
+                                    {family.parent.meta && (
+                                      <span
+                                        className="color-dot-sm"
+                                        style={{ backgroundColor: family.parent.meta.hex }}
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                    <div className="color-tree-text">
+                                      <span className="entry-item-title">
+                                        {family.parent.entry.is_pinned && (
+                                          <Pin size={12} className="pin-inline" />
+                                        )}
+                                        {family.parent.entry.title}
+                                      </span>
+                                      <span className="color-tree-sub">
+                                        {family.parent.enName}
+                                        {family.parent.meta?.hex
+                                          ? ` · ${family.parent.meta.hex}`
+                                          : ''}
+                                      </span>
                                     </div>
+                                    {hasChildren && (
+                                      <span className="family-child-count">
+                                        +{family.children.length}
+                                      </span>
+                                    )}
                                   </div>
-                                );
-                              })}
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="color-virtual-parent"
+                                  onClick={() => toggleGroupExpanded(famKey)}
+                                >
+                                  {isCollapsed ? (
+                                    <ChevronRight size={14} />
+                                  ) : (
+                                    <ChevronDown size={14} />
+                                  )}
+                                  <span className="virtual-parent-name">{family.familyLabel}</span>
+                                  <span className="family-child-count">
+                                    {family.children.length}
+                                  </span>
+                                </button>
+                              )}
+
+                              {hasChildren && !isCollapsed && (
+                                <div className="color-children-list">
+                                  {family.children.map((child) => {
+                                    const childActive =
+                                      editorMode !== 'create' && child.entry.id === selectedId;
+                                    return (
+                                      <div
+                                        key={child.entry.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        className={`entry-item color-child-item ${
+                                          selectMode
+                                            ? bulkSelectedSet.has(child.entry.id)
+                                              ? 'is-bulk-checked'
+                                              : ''
+                                            : childActive
+                                              ? 'is-selected'
+                                              : ''
+                                        }`}
+                                        onClick={() =>
+                                          selectMode
+                                            ? toggleBulkItem(child.entry.id)
+                                            : handleSelectEntry(child.entry)
+                                        }
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            if (selectMode) {
+                                              toggleBulkItem(child.entry.id);
+                                            } else {
+                                              handleSelectEntry(child.entry);
+                                            }
+                                          }
+                                        }}
+                                      >
+                                        <div className="color-tree-row">
+                                          {selectMode ? (
+                                            <span
+                                              className="bulk-checkbox-icon"
+                                              aria-hidden="true"
+                                            >
+                                              {bulkSelectedSet.has(child.entry.id) ? (
+                                                <CheckSquare
+                                                  size={15}
+                                                  className="bulk-check-active"
+                                                />
+                                              ) : (
+                                                <Square size={15} />
+                                              )}
+                                            </span>
+                                          ) : (
+                                            <span className="tree-branch-mark" aria-hidden="true">
+                                              └
+                                            </span>
+                                          )}
+                                          {child.meta && (
+                                            <span
+                                              className="color-dot-sm"
+                                              style={{ backgroundColor: child.meta.hex }}
+                                              aria-hidden="true"
+                                            />
+                                          )}
+                                          <div className="color-tree-text">
+                                            <span className="entry-item-title">
+                                              {child.entry.is_pinned && (
+                                                <Pin size={12} className="pin-inline" />
+                                              )}
+                                              {child.entry.title}
+                                            </span>
+                                            <span className="color-tree-sub">
+                                              {child.enName}
+                                              {child.meta?.hex ? ` · ${child.meta.hex}` : ''}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))}
+                          );
+                        })}
+                    </div>
+                  );
+                })}
               </div>
             ) : isPatternCategory ? (
               <div className="entry-list color-tree-list">
                 {patternSections.map((section) => {
-                  const isCollapsed = Boolean(collapsedPatternClasses[section.classification]);
+                  const groupKey = `pattern:${section.classification}`;
+                  const isCollapsed = !isGroupExpanded(groupKey);
                   return (
                     <div key={section.classification} className="color-letter-section">
                       <button
                         type="button"
                         className="color-letter-heading pattern-group-heading"
-                        onClick={() => togglePatternClassCollapse(section.classification)}
+                        onClick={() => toggleGroupExpanded(groupKey)}
                       >
                         <span className="pattern-group-heading-left">
                           {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
@@ -2384,13 +2341,14 @@ export function CategorySpaceView() {
             ) : isAbilityCategory ? (
               <div className="entry-list color-tree-list">
                 {abilitySections.map((section) => {
-                  const isCollapsed = Boolean(collapsedAbilityOrigins[section.originKey]);
+                  const groupKey = `ability:${section.originKey}`;
+                  const isCollapsed = !isGroupExpanded(groupKey);
                   return (
                     <div key={section.originKey} className="color-letter-section">
                       <button
                         type="button"
                         className="color-letter-heading pattern-group-heading"
-                        onClick={() => toggleAbilityOriginCollapse(section.originKey)}
+                        onClick={() => toggleGroupExpanded(groupKey)}
                       >
                         <span className="pattern-group-heading-left">
                           {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
@@ -2473,13 +2431,14 @@ export function CategorySpaceView() {
             ) : isRelationCategory ? (
               <div className="entry-list color-tree-list">
                 {relationSections.map((section) => {
-                  const isCollapsed = Boolean(collapsedRelationBonds[section.speciesKey]);
+                  const speciesKey = `rel-species:${section.speciesKey}`;
+                  const isCollapsed = !isGroupExpanded(speciesKey);
                   return (
                     <div key={section.speciesKey} className="color-letter-section">
                       <button
                         type="button"
                         className="color-letter-heading pattern-group-heading"
-                        onClick={() => toggleRelationBondCollapse(section.speciesKey)}
+                        onClick={() => toggleGroupExpanded(speciesKey)}
                       >
                         <span className="pattern-group-heading-left">
                           {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
@@ -2489,32 +2448,209 @@ export function CategorySpaceView() {
                       </button>
 
                       {!isCollapsed &&
-                        section.bonds.map((bondGroup) => (
-                          <div
-                            key={`${section.speciesKey}-${bondGroup.bondKey}`}
-                            className="color-family-group"
-                          >
-                            <div className="knowledge-minor-heading">
-                              <span>{bondGroup.label}</span>
-                              <span className="family-child-count">{bondGroup.count}</span>
-                            </div>
-
-                            {bondGroup.surnames.map((surnameGroup) => (
-                              <div
-                                key={`${section.speciesKey}-${bondGroup.bondKey}-${surnameGroup.surnameKey}`}
-                                className="relation-surname-group"
+                        section.bonds.map((bondGroup) => {
+                          const bondKey = `rel-bond:${section.speciesKey}:${bondGroup.bondKey}`;
+                          const isBondExpanded = isGroupExpanded(bondKey);
+                          return (
+                            <div
+                              key={`${section.speciesKey}-${bondGroup.bondKey}`}
+                              className="color-family-group"
+                            >
+                              <button
+                                type="button"
+                                className="knowledge-minor-heading is-collapsible"
+                                onClick={() => toggleGroupExpanded(bondKey)}
                               >
-                                <div className="relation-surname-heading">
-                                  <span className="relation-surname-label">
-                                    {surnameGroup.label}
-                                  </span>
-                                  <span className="family-child-count">
-                                    {surnameGroup.items.length}
-                                  </span>
-                                </div>
+                                <span className="pattern-group-heading-left">
+                                  {isBondExpanded ? (
+                                    <ChevronDown size={13} />
+                                  ) : (
+                                    <ChevronRight size={13} />
+                                  )}
+                                  <span>{bondGroup.label}</span>
+                                </span>
+                                <span className="family-child-count">{bondGroup.count}</span>
+                              </button>
 
+                              {isBondExpanded &&
+                                bondGroup.surnames.map((surnameGroup) => {
+                                  const surnameKey = `rel-surname:${section.speciesKey}:${bondGroup.bondKey}:${surnameGroup.surnameKey}`;
+                                  const isSurnameExpanded = isGroupExpanded(surnameKey);
+                                  return (
+                                    <div
+                                      key={`${section.speciesKey}-${bondGroup.bondKey}-${surnameGroup.surnameKey}`}
+                                      className="relation-surname-group"
+                                    >
+                                      <button
+                                        type="button"
+                                        className="relation-surname-heading is-collapsible"
+                                        onClick={() => toggleGroupExpanded(surnameKey)}
+                                      >
+                                        <span className="relation-surname-label">
+                                          {isSurnameExpanded ? (
+                                            <ChevronDown size={12} />
+                                          ) : (
+                                            <ChevronRight size={12} />
+                                          )}
+                                          {surnameGroup.label}
+                                        </span>
+                                        <span className="family-child-count">
+                                          {surnameGroup.items.length}
+                                        </span>
+                                      </button>
+
+                                      {isSurnameExpanded && (
+                                        <div className="color-children-list">
+                                          {surnameGroup.items.map(({ entry, meta }) => {
+                                            const active =
+                                              editorMode !== 'create' && entry.id === selectedId;
+                                            const isBulkChecked = bulkSelectedSet.has(entry.id);
+                                            return (
+                                              <div
+                                                key={entry.id}
+                                                role="button"
+                                                tabIndex={0}
+                                                className={`entry-item color-child-item relation-surname-item ${
+                                                  selectMode
+                                                    ? isBulkChecked
+                                                      ? 'is-bulk-checked'
+                                                      : ''
+                                                    : active
+                                                      ? 'is-selected'
+                                                      : ''
+                                                }`}
+                                                onClick={() =>
+                                                  selectMode
+                                                    ? toggleBulkItem(entry.id)
+                                                    : handleSelectEntry(entry)
+                                                }
+                                                onKeyDown={(e) => {
+                                                  if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault();
+                                                    if (selectMode) {
+                                                      toggleBulkItem(entry.id);
+                                                    } else {
+                                                      handleSelectEntry(entry);
+                                                    }
+                                                  }
+                                                }}
+                                              >
+                                                <div className="color-tree-row">
+                                                  {selectMode ? (
+                                                    <span
+                                                      className="bulk-checkbox-icon"
+                                                      aria-hidden="true"
+                                                    >
+                                                      {isBulkChecked ? (
+                                                        <CheckSquare
+                                                          size={15}
+                                                          className="bulk-check-active"
+                                                        />
+                                                      ) : (
+                                                        <Square size={15} />
+                                                      )}
+                                                    </span>
+                                                  ) : (
+                                                    <span
+                                                      className="tree-branch-mark"
+                                                      aria-hidden="true"
+                                                    >
+                                                      └
+                                                    </span>
+                                                  )}
+                                                  <div className="color-tree-text">
+                                                    <span className="entry-item-title">
+                                                      {entry.is_pinned && (
+                                                        <Pin size={12} className="pin-inline" />
+                                                      )}
+                                                      {entry.title}
+                                                    </span>
+                                                    {meta && (
+                                                      <span className="color-tree-sub">
+                                                        {[
+                                                          meta.honorific,
+                                                          meta.gender
+                                                            ? GENDER_LABELS[meta.gender]
+                                                            : '',
+                                                          meta.occupation,
+                                                        ]
+                                                          .filter(Boolean)
+                                                          .join(' · ')}
+                                                      </span>
+                                                    )}
+                                                  </div>
+                                                  {meta && (
+                                                    <span
+                                                      className={`affinity-badge is-${meta.affinity}`}
+                                                    >
+                                                      {AFFINITY_LABELS[meta.affinity]}
+                                                    </span>
+                                                  )}
+                                                </div>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                            </div>
+                          );
+                        })}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : isKnowledgeCategory ? (
+              <div className="entry-list color-tree-list">
+                {knowledgeSections.map((section) => {
+                  const majorKey = `know-major:${section.major}`;
+                  const isCollapsed = !isGroupExpanded(majorKey);
+                  return (
+                    <div key={section.major} className="color-letter-section">
+                      <button
+                        type="button"
+                        className="color-letter-heading pattern-group-heading"
+                        onClick={() => toggleGroupExpanded(majorKey)}
+                      >
+                        <span className="pattern-group-heading-left">
+                          {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          <span className="color-letter-badge">{section.major}</span>
+                        </span>
+                        <span className="color-letter-count">{section.count}개</span>
+                      </button>
+
+                      {!isCollapsed &&
+                        section.minors.map((minorGroup) => {
+                          const minorKey = `know-minor:${section.major}:${minorGroup.minor}`;
+                          const isMinorExpanded = isGroupExpanded(minorKey);
+                          return (
+                            <div
+                              key={`${section.major}-${minorGroup.minor}`}
+                              className="color-family-group"
+                            >
+                              <button
+                                type="button"
+                                className="knowledge-minor-heading is-collapsible"
+                                onClick={() => toggleGroupExpanded(minorKey)}
+                              >
+                                <span className="pattern-group-heading-left">
+                                  {isMinorExpanded ? (
+                                    <ChevronDown size={13} />
+                                  ) : (
+                                    <ChevronRight size={13} />
+                                  )}
+                                  <span>{minorGroup.minor}</span>
+                                </span>
+                                <span className="family-child-count">
+                                  {minorGroup.items.length}
+                                </span>
+                              </button>
+
+                              {isMinorExpanded && (
                                 <div className="color-children-list">
-                                  {surnameGroup.items.map(({ entry, meta }) => {
+                                  {minorGroup.items.map(({ entry, summary }) => {
                                     const active =
                                       editorMode !== 'create' && entry.id === selectedId;
                                     const isBulkChecked = bulkSelectedSet.has(entry.id);
@@ -2523,7 +2659,7 @@ export function CategorySpaceView() {
                                         key={entry.id}
                                         role="button"
                                         tabIndex={0}
-                                        className={`entry-item color-child-item relation-surname-item ${
+                                        className={`entry-item color-child-item ${
                                           selectMode
                                             ? isBulkChecked
                                               ? 'is-bulk-checked'
@@ -2575,130 +2711,21 @@ export function CategorySpaceView() {
                                               )}
                                               {entry.title}
                                             </span>
-                                            {meta && (
+                                            {summary.trim() && (
                                               <span className="color-tree-sub">
-                                                {[
-                                                  meta.honorific,
-                                                  meta.gender ? GENDER_LABELS[meta.gender] : '',
-                                                  meta.occupation,
-                                                ]
-                                                  .filter(Boolean)
-                                                  .join(' · ')}
+                                                {summary.trim()}
                                               </span>
                                             )}
                                           </div>
-                                          {meta && (
-                                            <span
-                                              className={`affinity-badge is-${meta.affinity}`}
-                                            >
-                                              {AFFINITY_LABELS[meta.affinity]}
-                                            </span>
-                                          )}
                                         </div>
                                       </div>
                                     );
                                   })}
                                 </div>
-                              </div>
-                            ))}
-                          </div>
-                        ))}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : isKnowledgeCategory ? (
-              <div className="entry-list color-tree-list">
-                {knowledgeSections.map((section) => {
-                  const isCollapsed = Boolean(collapsedKnowledgeMajors[section.major]);
-                  return (
-                    <div key={section.major} className="color-letter-section">
-                      <button
-                        type="button"
-                        className="color-letter-heading pattern-group-heading"
-                        onClick={() => toggleKnowledgeMajorCollapse(section.major)}
-                      >
-                        <span className="pattern-group-heading-left">
-                          {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                          <span className="color-letter-badge">{section.major}</span>
-                        </span>
-                        <span className="color-letter-count">{section.count}개</span>
-                      </button>
-
-                      {!isCollapsed &&
-                        section.minors.map((minorGroup) => (
-                          <div key={`${section.major}-${minorGroup.minor}`} className="color-family-group">
-                            <div className="knowledge-minor-heading">
-                              <span>{minorGroup.minor}</span>
-                              <span className="family-child-count">{minorGroup.items.length}</span>
+                              )}
                             </div>
-
-                            <div className="color-children-list">
-                              {minorGroup.items.map(({ entry, summary }) => {
-                                const active = editorMode !== 'create' && entry.id === selectedId;
-                                const isBulkChecked = bulkSelectedSet.has(entry.id);
-                                return (
-                                  <div
-                                    key={entry.id}
-                                    role="button"
-                                    tabIndex={0}
-                                    className={`entry-item color-child-item ${
-                                      selectMode
-                                        ? isBulkChecked
-                                          ? 'is-bulk-checked'
-                                          : ''
-                                        : active
-                                          ? 'is-selected'
-                                          : ''
-                                    }`}
-                                    onClick={() =>
-                                      selectMode
-                                        ? toggleBulkItem(entry.id)
-                                        : handleSelectEntry(entry)
-                                    }
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault();
-                                        if (selectMode) {
-                                          toggleBulkItem(entry.id);
-                                        } else {
-                                          handleSelectEntry(entry);
-                                        }
-                                      }
-                                    }}
-                                  >
-                                    <div className="color-tree-row">
-                                      {selectMode ? (
-                                        <span className="bulk-checkbox-icon" aria-hidden="true">
-                                          {isBulkChecked ? (
-                                            <CheckSquare size={15} className="bulk-check-active" />
-                                          ) : (
-                                            <Square size={15} />
-                                          )}
-                                        </span>
-                                      ) : (
-                                        <span className="tree-branch-mark" aria-hidden="true">
-                                          └
-                                        </span>
-                                      )}
-                                      <div className="color-tree-text">
-                                        <span className="entry-item-title">
-                                          {entry.is_pinned && (
-                                            <Pin size={12} className="pin-inline" />
-                                          )}
-                                          {entry.title}
-                                        </span>
-                                        {summary.trim() && (
-                                          <span className="color-tree-sub">{summary.trim()}</span>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                     </div>
                   );
                 })}
@@ -2706,13 +2733,14 @@ export function CategorySpaceView() {
             ) : isTitleCategory ? (
               <div className="entry-list color-tree-list">
                 {titleSections.map((section) => {
-                  const isCollapsed = Boolean(collapsedTitleOrigins[section.originKey]);
+                  const groupKey = `title:${section.originKey}`;
+                  const isCollapsed = !isGroupExpanded(groupKey);
                   return (
                     <div key={section.originKey} className="color-letter-section">
                       <button
                         type="button"
                         className="color-letter-heading pattern-group-heading"
-                        onClick={() => toggleTitleOriginCollapse(section.originKey)}
+                        onClick={() => toggleGroupExpanded(groupKey)}
                       >
                         <span className="pattern-group-heading-left">
                           {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
@@ -2783,13 +2811,14 @@ export function CategorySpaceView() {
             ) : isCreationCategory ? (
               <div className="entry-list color-tree-list">
                 {creationSections.map((section) => {
-                  const isCollapsed = Boolean(collapsedCreationOrigins[section.originKey]);
+                  const originKey = `creation-origin:${section.originKey}`;
+                  const isCollapsed = !isGroupExpanded(originKey);
                   return (
                     <div key={section.originKey} className="color-letter-section">
                       <button
                         type="button"
                         className="color-letter-heading pattern-group-heading"
-                        onClick={() => toggleCreationOriginCollapse(section.originKey)}
+                        onClick={() => toggleGroupExpanded(originKey)}
                       >
                         <span className="pattern-group-heading-left">
                           {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
@@ -2799,91 +2828,117 @@ export function CategorySpaceView() {
                       </button>
 
                       {!isCollapsed &&
-                        section.kinds.map((kindGroup) => (
-                          <div
-                            key={`${section.originKey}-${kindGroup.kindKey}`}
-                            className="color-family-group"
-                          >
-                            <div className="knowledge-minor-heading">
-                              <span>{kindGroup.label}</span>
-                              <span className="family-child-count">{kindGroup.items.length}</span>
-                            </div>
+                        section.kinds.map((kindGroup) => {
+                          const kindKey = `creation-kind:${section.originKey}:${kindGroup.kindKey}`;
+                          const isKindExpanded = isGroupExpanded(kindKey);
+                          return (
+                            <div
+                              key={`${section.originKey}-${kindGroup.kindKey}`}
+                              className="color-family-group"
+                            >
+                              <button
+                                type="button"
+                                className="knowledge-minor-heading is-collapsible"
+                                onClick={() => toggleGroupExpanded(kindKey)}
+                              >
+                                <span className="pattern-group-heading-left">
+                                  {isKindExpanded ? (
+                                    <ChevronDown size={13} />
+                                  ) : (
+                                    <ChevronRight size={13} />
+                                  )}
+                                  <span>{kindGroup.label}</span>
+                                </span>
+                                <span className="family-child-count">
+                                  {kindGroup.items.length}
+                                </span>
+                              </button>
 
-                            <div className="color-children-list">
-                              {kindGroup.items.map(({ entry, meta }) => {
-                                const active = editorMode !== 'create' && entry.id === selectedId;
-                                const isBulkChecked = bulkSelectedSet.has(entry.id);
-                                return (
-                                  <div
-                                    key={entry.id}
-                                    role="button"
-                                    tabIndex={0}
-                                    className={`entry-item color-child-item ${
-                                      selectMode
-                                        ? isBulkChecked
-                                          ? 'is-bulk-checked'
-                                          : ''
-                                        : active
-                                          ? 'is-selected'
-                                          : ''
-                                    }`}
-                                    onClick={() =>
-                                      selectMode
-                                        ? toggleBulkItem(entry.id)
-                                        : handleSelectEntry(entry)
-                                    }
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault();
-                                        if (selectMode) {
-                                          toggleBulkItem(entry.id);
-                                        } else {
-                                          handleSelectEntry(entry);
+                              {isKindExpanded && (
+                                <div className="color-children-list">
+                                  {kindGroup.items.map(({ entry, meta }) => {
+                                    const active =
+                                      editorMode !== 'create' && entry.id === selectedId;
+                                    const isBulkChecked = bulkSelectedSet.has(entry.id);
+                                    return (
+                                      <div
+                                        key={entry.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        className={`entry-item color-child-item ${
+                                          selectMode
+                                            ? isBulkChecked
+                                              ? 'is-bulk-checked'
+                                              : ''
+                                            : active
+                                              ? 'is-selected'
+                                              : ''
+                                        }`}
+                                        onClick={() =>
+                                          selectMode
+                                            ? toggleBulkItem(entry.id)
+                                            : handleSelectEntry(entry)
                                         }
-                                      }
-                                    }}
-                                  >
-                                    <div className="color-tree-row">
-                                      {selectMode ? (
-                                        <span className="bulk-checkbox-icon" aria-hidden="true">
-                                          {isBulkChecked ? (
-                                            <CheckSquare size={15} className="bulk-check-active" />
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            if (selectMode) {
+                                              toggleBulkItem(entry.id);
+                                            } else {
+                                              handleSelectEntry(entry);
+                                            }
+                                          }
+                                        }}
+                                      >
+                                        <div className="color-tree-row">
+                                          {selectMode ? (
+                                            <span
+                                              className="bulk-checkbox-icon"
+                                              aria-hidden="true"
+                                            >
+                                              {isBulkChecked ? (
+                                                <CheckSquare
+                                                  size={15}
+                                                  className="bulk-check-active"
+                                                />
+                                              ) : (
+                                                <Square size={15} />
+                                              )}
+                                            </span>
                                           ) : (
-                                            <Square size={15} />
+                                            <span className="tree-branch-mark" aria-hidden="true">
+                                              └
+                                            </span>
                                           )}
-                                        </span>
-                                      ) : (
-                                        <span className="tree-branch-mark" aria-hidden="true">
-                                          └
-                                        </span>
-                                      )}
-                                      <div className="color-tree-text">
-                                        <span className="entry-item-title">
-                                          {entry.is_pinned && (
-                                            <Pin size={12} className="pin-inline" />
-                                          )}
-                                          {entry.title}
-                                        </span>
-                                        {meta && (
-                                          <span className="color-tree-sub">
-                                            {[
-                                              meta.usages
-                                                .map((u) => CREATION_USAGE_LABELS[u])
-                                                .join('·'),
-                                              meta.ownership ? `소유권: ${meta.ownership}` : '',
-                                            ]
-                                              .filter(Boolean)
-                                              .join(' · ')}
-                                          </span>
-                                        )}
+                                          <div className="color-tree-text">
+                                            <span className="entry-item-title">
+                                              {entry.is_pinned && (
+                                                <Pin size={12} className="pin-inline" />
+                                              )}
+                                              {entry.title}
+                                            </span>
+                                            {meta && (
+                                              <span className="color-tree-sub">
+                                                {[
+                                                  meta.usages
+                                                    .map((u) => CREATION_USAGE_LABELS[u])
+                                                    .join('·'),
+                                                  meta.ownership ? `소유권: ${meta.ownership}` : '',
+                                                ]
+                                                  .filter(Boolean)
+                                                  .join(' · ')}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
                                       </div>
-                                    </div>
-                                  </div>
-                                );
-                              })}
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                     </div>
                   );
                 })}
@@ -2891,13 +2946,14 @@ export function CategorySpaceView() {
             ) : isCreatureCategory ? (
               <div className="entry-list color-tree-list">
                 {creatureSections.map((section) => {
-                  const isCollapsed = Boolean(collapsedCreatureKinds[section.kindKey]);
+                  const groupKey = `creature:${section.kindKey}`;
+                  const isCollapsed = !isGroupExpanded(groupKey);
                   return (
                     <div key={section.kindKey} className="color-letter-section">
                       <button
                         type="button"
                         className="color-letter-heading pattern-group-heading"
-                        onClick={() => toggleCreatureKindCollapse(section.kindKey)}
+                        onClick={() => toggleGroupExpanded(groupKey)}
                       >
                         <span className="pattern-group-heading-left">
                           {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
@@ -2968,13 +3024,14 @@ export function CategorySpaceView() {
             ) : isItemCategory ? (
               <div className="entry-list color-tree-list">
                 {itemSections.map((section) => {
-                  const isCollapsed = Boolean(collapsedItemMajors[section.major]);
+                  const majorKey = `item-major:${section.major}`;
+                  const isCollapsed = !isGroupExpanded(majorKey);
                   return (
                     <div key={section.major} className="color-letter-section">
                       <button
                         type="button"
                         className="color-letter-heading pattern-group-heading"
-                        onClick={() => toggleItemMajorCollapse(section.major)}
+                        onClick={() => toggleGroupExpanded(majorKey)}
                       >
                         <span className="pattern-group-heading-left">
                           {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
@@ -2984,120 +3041,157 @@ export function CategorySpaceView() {
                       </button>
 
                       {!isCollapsed &&
-                        section.minors.map((minorGroup) => (
-                          <div
-                            key={`${section.major}-${minorGroup.minorKey}`}
-                            className="color-family-group"
-                          >
-                            <div className="knowledge-minor-heading">
-                              <span>{minorGroup.label}</span>
-                              <span className="family-child-count">{minorGroup.count}</span>
-                            </div>
-
-                            {minorGroup.subs.map((subGroup) => (
-                              <div
-                                key={`${section.major}-${minorGroup.minorKey}-${subGroup.subKey}`}
-                                className={subGroup.label ? 'relation-surname-group' : ''}
+                        section.minors.map((minorGroup) => {
+                          const minorKey = `item-minor:${section.major}:${minorGroup.minorKey}`;
+                          const isMinorExpanded = isGroupExpanded(minorKey);
+                          return (
+                            <div
+                              key={`${section.major}-${minorGroup.minorKey}`}
+                              className="color-family-group"
+                            >
+                              <button
+                                type="button"
+                                className="knowledge-minor-heading is-collapsible"
+                                onClick={() => toggleGroupExpanded(minorKey)}
                               >
-                                {subGroup.label && (
-                                  <div className="relation-surname-heading">
-                                    <span className="relation-surname-label">{subGroup.label}</span>
-                                    <span className="family-child-count">
-                                      {subGroup.items.length}
-                                    </span>
-                                  </div>
-                                )}
+                                <span className="pattern-group-heading-left">
+                                  {isMinorExpanded ? (
+                                    <ChevronDown size={13} />
+                                  ) : (
+                                    <ChevronRight size={13} />
+                                  )}
+                                  <span>{minorGroup.label}</span>
+                                </span>
+                                <span className="family-child-count">{minorGroup.count}</span>
+                              </button>
 
-                                <div className="color-children-list">
-                                  {subGroup.items.map(({ entry, meta, description }) => {
-                                    const active =
-                                      editorMode !== 'create' && entry.id === selectedId;
-                                    const isBulkChecked = bulkSelectedSet.has(entry.id);
-                                    return (
-                                      <div
-                                        key={entry.id}
-                                        role="button"
-                                        tabIndex={0}
-                                        className={`entry-item color-child-item ${
-                                          subGroup.label ? 'relation-surname-item' : ''
-                                        } ${
-                                          selectMode
-                                            ? isBulkChecked
-                                              ? 'is-bulk-checked'
-                                              : ''
-                                            : active
-                                              ? 'is-selected'
-                                              : ''
-                                        }`}
-                                        onClick={() =>
-                                          selectMode
-                                            ? toggleBulkItem(entry.id)
-                                            : handleSelectEntry(entry)
-                                        }
-                                        onKeyDown={(e) => {
-                                          if (e.key === 'Enter' || e.key === ' ') {
-                                            e.preventDefault();
-                                            if (selectMode) {
-                                              toggleBulkItem(entry.id);
-                                            } else {
-                                              handleSelectEntry(entry);
-                                            }
-                                          }
-                                        }}
-                                      >
-                                        <div className="color-tree-row">
-                                          {selectMode ? (
-                                            <span
-                                              className="bulk-checkbox-icon"
-                                              aria-hidden="true"
-                                            >
-                                              {isBulkChecked ? (
-                                                <CheckSquare
-                                                  size={15}
-                                                  className="bulk-check-active"
-                                                />
-                                              ) : (
-                                                <Square size={15} />
-                                              )}
-                                            </span>
-                                          ) : (
-                                            <span className="tree-branch-mark" aria-hidden="true">
-                                              └
-                                            </span>
-                                          )}
-                                          <div className="color-tree-text">
-                                            <span className="entry-item-title">
-                                              {entry.is_pinned && (
-                                                <Pin size={12} className="pin-inline" />
-                                              )}
-                                              {entry.title}
-                                              {meta?.detail && (
-                                                <span className="item-detail-inline">
-                                                  {' '}
-                                                  ({meta.detail})
-                                                </span>
-                                              )}
-                                            </span>
-                                            {description.trim() && (
-                                              <span className="color-tree-sub">
-                                                {description.trim()}
-                                              </span>
+                              {isMinorExpanded &&
+                                minorGroup.subs.map((subGroup) => {
+                                  const subKey = `item-sub:${section.major}:${minorGroup.minorKey}:${subGroup.subKey}`;
+                                  const isSubExpanded =
+                                    !subGroup.label || isGroupExpanded(subKey);
+                                  return (
+                                    <div
+                                      key={`${section.major}-${minorGroup.minorKey}-${subGroup.subKey}`}
+                                      className={subGroup.label ? 'relation-surname-group' : ''}
+                                    >
+                                      {subGroup.label && (
+                                        <button
+                                          type="button"
+                                          className="relation-surname-heading is-collapsible"
+                                          onClick={() => toggleGroupExpanded(subKey)}
+                                        >
+                                          <span className="relation-surname-label">
+                                            {isSubExpanded ? (
+                                              <ChevronDown size={12} />
+                                            ) : (
+                                              <ChevronRight size={12} />
                                             )}
-                                          </div>
-                                          {meta?.isElectronic && (
-                                            <span className="ability-trigger-badge is-active">
-                                              전자
-                                            </span>
-                                          )}
+                                            {subGroup.label}
+                                          </span>
+                                          <span className="family-child-count">
+                                            {subGroup.items.length}
+                                          </span>
+                                        </button>
+                                      )}
+
+                                      {isSubExpanded && (
+                                        <div className="color-children-list">
+                                          {subGroup.items.map(({ entry, meta, description }) => {
+                                            const active =
+                                              editorMode !== 'create' && entry.id === selectedId;
+                                            const isBulkChecked = bulkSelectedSet.has(entry.id);
+                                            return (
+                                              <div
+                                                key={entry.id}
+                                                role="button"
+                                                tabIndex={0}
+                                                className={`entry-item color-child-item ${
+                                                  subGroup.label ? 'relation-surname-item' : ''
+                                                } ${
+                                                  selectMode
+                                                    ? isBulkChecked
+                                                      ? 'is-bulk-checked'
+                                                      : ''
+                                                    : active
+                                                      ? 'is-selected'
+                                                      : ''
+                                                }`}
+                                                onClick={() =>
+                                                  selectMode
+                                                    ? toggleBulkItem(entry.id)
+                                                    : handleSelectEntry(entry)
+                                                }
+                                                onKeyDown={(e) => {
+                                                  if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault();
+                                                    if (selectMode) {
+                                                      toggleBulkItem(entry.id);
+                                                    } else {
+                                                      handleSelectEntry(entry);
+                                                    }
+                                                  }
+                                                }}
+                                              >
+                                                <div className="color-tree-row">
+                                                  {selectMode ? (
+                                                    <span
+                                                      className="bulk-checkbox-icon"
+                                                      aria-hidden="true"
+                                                    >
+                                                      {isBulkChecked ? (
+                                                        <CheckSquare
+                                                          size={15}
+                                                          className="bulk-check-active"
+                                                        />
+                                                      ) : (
+                                                        <Square size={15} />
+                                                      )}
+                                                    </span>
+                                                  ) : (
+                                                    <span
+                                                      className="tree-branch-mark"
+                                                      aria-hidden="true"
+                                                    >
+                                                      └
+                                                    </span>
+                                                  )}
+                                                  <div className="color-tree-text">
+                                                    <span className="entry-item-title">
+                                                      {entry.is_pinned && (
+                                                        <Pin size={12} className="pin-inline" />
+                                                      )}
+                                                      {entry.title}
+                                                      {meta?.detail && (
+                                                        <span className="item-detail-inline">
+                                                          {' '}
+                                                          ({meta.detail})
+                                                        </span>
+                                                      )}
+                                                    </span>
+                                                    {description.trim() && (
+                                                      <span className="color-tree-sub">
+                                                        {description.trim()}
+                                                      </span>
+                                                    )}
+                                                  </div>
+                                                  {meta?.isElectronic && (
+                                                    <span className="ability-trigger-badge is-active">
+                                                      전자
+                                                    </span>
+                                                  )}
+                                                </div>
+                                              </div>
+                                            );
+                                          })}
                                         </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ))}
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                            </div>
+                          );
+                        })}
                     </div>
                   );
                 })}
@@ -3105,13 +3199,14 @@ export function CategorySpaceView() {
             ) : isPlaceCategory ? (
               <div className="entry-list color-tree-list">
                 {placeSections.map((section) => {
-                  const isCollapsed = Boolean(collapsedPlaceTypes[section.typeKey]);
+                  const groupKey = `place:${section.typeKey}`;
+                  const isCollapsed = !isGroupExpanded(groupKey);
                   return (
                     <div key={section.typeKey} className="color-letter-section">
                       <button
                         type="button"
                         className="color-letter-heading pattern-group-heading"
-                        onClick={() => togglePlaceTypeCollapse(section.typeKey)}
+                        onClick={() => toggleGroupExpanded(groupKey)}
                       >
                         <span className="pattern-group-heading-left">
                           {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
