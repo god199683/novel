@@ -736,6 +736,12 @@ const ABILITY_PRESETS: AbilityPreset[] = [
       '의식을 여러 갈래의 독립된 사고 회로로 분할해 전투 판단·마법 연산·다중 시전을 동시에 오차 없이 처리한다.',
   },
   {
+    keywords: ['멀티태스킹', 'multitasking', '다중작업', '동시수행', '동시처리', '병렬처리'],
+    triggers: ['passive'],
+    description:
+      '서로 다른 다수의 행동·신체 동작·마법 시전·감각 탐색·복합 업무를 집중력 분산이나 효율 저하 없이 동시에 완벽한 숙련도로 수행한다.',
+  },
+  {
     keywords: ['마력증폭', '마나증폭', '오버드라이브'],
     triggers: ['active', 'passive'],
     description:
@@ -1427,6 +1433,11 @@ const DESC_CONCEPT_RULES: {
     matchAll: [/(다중|동시|여러|모든\s*언어)/, /(출력|발화|통역|전달|구사)/],
     names: ['다중 언어 출력', '동시 통역', '만국어 구사'],
     triggers: ['active', 'passive'],
+  },
+  {
+    matchAll: [/(다수|여러|서로\s*다른)/, /(행동|작업|업무|과업|동작)/, /(동시에|병렬|분산\s*없이)/],
+    names: ['멀티태스킹', '다중 수행', '완전 동시처리'],
+    triggers: ['passive'],
   },
   {
     matchAll: [/(사고|생각)/, /(가속|고속|빠르게|병렬|동시에)/],
