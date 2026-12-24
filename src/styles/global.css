@@ -3306,4 +3306,624 @@ select {
   .relation-selector-grid {
     grid-template-columns: 1fr;
   }
+
+  .workspace-split.is-map-mode {
+    grid-template-columns: 1fr;
+  }
+
+  .sysmap-viewport {
+    height: 400px;
+  }
+}
+
+/* ============================================================================
+ * 공간 — 애니/웹툰 스타일 시스템 HUD 맵
+ * ============================================================================ */
+
+.place-view-switcher {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #f2f8ff;
+  gap: 4px;
+}
+
+.place-view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.place-view-tab:hover {
+  color: var(--accent);
+}
+
+.place-view-tab.is-active {
+  background: #ffffff;
+  color: var(--accent);
+  box-shadow: 0 2px 8px rgba(30, 128, 224, 0.14);
+}
+
+.workspace-split.is-map-mode {
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+}
+
+.sysmap-pane {
+  min-width: 0;
+}
+
+.sysmap-shell {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  border: 1.5px solid #b8dcfb;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(34, 130, 220, 0.1);
+  overflow: hidden;
+}
+
+.sysmap-hud-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(90deg, #ecf7ff 0%, #f8fcff 100%);
+  border-bottom: 1px solid #d7ecff;
+  flex-wrap: wrap;
+}
+
+.sysmap-hud-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sysmap-hud-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sysmap-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #1d86e8;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.sysmap-pulse-icon {
+  animation: sysmapPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes sysmapPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.sysmap-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.sysmap-crumb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.sysmap-crumb-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sysmap-crumb-btn:hover {
+  background: #e1f1ff;
+  color: var(--accent);
+}
+
+.sysmap-crumb-btn.is-current {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.sysmap-world-select {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  width: auto;
+}
+
+.sysmap-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #fbfdff;
+  border-bottom: 1px solid #e6f2fc;
+  flex-wrap: wrap;
+}
+
+.sysmap-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.sysmap-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+.sysmap-tool-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--accent);
+}
+
+.sysmap-tool-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.sysmap-tool-btn.is-portal.is-active {
+  background: #7c4dff;
+  border-color: #7c4dff;
+  color: #ffffff;
+}
+
+.sysmap-zoom-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sysmap-coord-readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #eef7ff;
+  color: var(--sky-700);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sysmap-icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sysmap-icon-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--accent);
+}
+
+.sysmap-zoom-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  min-width: 36px;
+  text-align: center;
+}
+
+.sysmap-mode-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 14px;
+  background: #e6f4ff;
+  border-bottom: 1px solid #c5e3fc;
+  color: #145da6;
+  font-size: 12.5px;
+}
+
+.sysmap-viewport {
+  position: relative;
+  height: 540px;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  background-color: #f6fbff;
+  background-image:
+    linear-gradient(to right, rgba(42, 142, 232, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(42, 142, 232, 0.08) 1px, transparent 1px),
+    radial-gradient(circle at 50% 50%, rgba(92, 180, 255, 0.08), transparent 72%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+  cursor: grab;
+}
+
+.sysmap-viewport:active {
+  cursor: grabbing;
+}
+
+.sysmap-viewport.is-mode-place {
+  cursor: crosshair;
+}
+
+.sysmap-viewport.is-mode-road,
+.sysmap-viewport.is-mode-portal {
+  cursor: pointer;
+}
+
+.sysmap-corner {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-color: #4ea5f5;
+  border-style: solid;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.sysmap-corner.is-tl {
+  top: 10px;
+  left: 10px;
+  border-width: 2px 0 0 2px;
+}
+
+.sysmap-corner.is-tr {
+  top: 10px;
+  right: 10px;
+  border-width: 2px 2px 0 0;
+}
+
+.sysmap-corner.is-bl {
+  bottom: 10px;
+  left: 10px;
+  border-width: 0 0 2px 2px;
+}
+
+.sysmap-corner.is-br {
+  bottom: 10px;
+  right: 10px;
+  border-width: 0 2px 2px 0;
+}
+
+.sysmap-world-stage {
+  position: relative;
+  transform-origin: 0 0;
+}
+
+.sysmap-svg-layer {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.sysmap-radar-bg circle,
+.sysmap-radar-bg line {
+  fill: none;
+  stroke: rgba(42, 142, 232, 0.14);
+  stroke-width: 1;
+}
+
+.sysmap-edge-hit {
+  cursor: pointer;
+}
+
+.sysmap-edge-road {
+  stroke: #3495ee;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.sysmap-edge-portal {
+  stroke: #7c4dff;
+  stroke-width: 2.4;
+  stroke-dasharray: 7 5;
+  stroke-linecap: round;
+  animation: sysmapPortalFlow 1.4s linear infinite;
+}
+
+@keyframes sysmapPortalFlow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.sysmap-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: grab;
+  z-index: 2;
+}
+
+.sysmap-marker:active {
+  cursor: grabbing;
+}
+
+.sysmap-marker-pin {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 2px solid var(--marker-color, #1e88e5);
+  color: var(--marker-color, #1e88e5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(24, 108, 194, 0.18);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sysmap-marker:hover .sysmap-marker-pin {
+  transform: scale(1.08);
+}
+
+.sysmap-marker.is-selected .sysmap-marker-pin {
+  background: var(--marker-color, #1e88e5);
+  color: #ffffff;
+  box-shadow: 0 0 0 5px rgba(42, 142, 232, 0.22), 0 6px 16px rgba(24, 108, 194, 0.28);
+}
+
+.sysmap-marker.is-connect-origin .sysmap-marker-pin {
+  box-shadow: 0 0 0 6px rgba(124, 77, 255, 0.28);
+}
+
+.sysmap-sub-badge {
+  position: absolute;
+  top: -7px;
+  right: -8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #0f3d6e;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  border: 1.5px solid #ffffff;
+}
+
+.sysmap-marker-label {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #cce4fb;
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(20, 80, 145, 0.09);
+}
+
+.sysmap-marker.is-selected .sysmap-marker-label {
+  border-color: var(--marker-color, #1e88e5);
+  color: var(--marker-color, #1e88e5);
+}
+
+.sysmap-empty-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  padding: 20px;
+}
+
+.sysmap-empty-overlay p {
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px dashed #9ecbf7;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.sysmap-link-modal {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  width: 268px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #a8d4fb;
+  background: #ffffff;
+  box-shadow: 0 14px 32px rgba(20, 80, 145, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sysmap-link-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.sysmap-link-modal-pair {
+  margin: 0;
+  font-size: 12px;
+  color: var(--sky-700);
+  font-weight: 700;
+}
+
+.sysmap-link-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.sysmap-unplaced-tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: #f4faff;
+  border-top: 1px solid #d7ecff;
+  flex-wrap: wrap;
+}
+
+.sysmap-unplaced-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sky-700);
+  flex-shrink: 0;
+}
+
+.sysmap-unplaced-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.place-coord-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: #f1f8ff;
+  border: 1px solid #d3e9fd;
+  color: var(--sky-700);
+  font-size: 12px;
+}
+
+.place-type-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.place-type-badge.is-safe {
+  background: #e4f7f1;
+  color: #0e7c62;
+}
+
+.place-type-badge.is-city {
+  background: #e4f2ff;
+  color: #166cc2;
+}
+
+.place-type-badge.is-building {
+  background: #ebeffa;
+  color: #395599;
+}
+
+.place-type-badge.is-dungeon {
+  background: #ffe9ec;
+  color: #bd2d38;
+}
+
+.place-type-badge.is-dimension {
+  background: #f1ebff;
+  color: #6234d9;
+}
+
+.place-type-badge.is-nature {
+  background: #e7f6ec;
+  color: #217b46;
+}
+
+.place-type-choice.is-safe.is-active {
+  background: #12997a;
+  border-color: #12997a;
+}
+
+.place-type-choice.is-city.is-active {
+  background: #1e88e5;
+  border-color: #1e88e5;
+}
+
+.place-type-choice.is-building.is-active {
+  background: #4a6bb5;
+  border-color: #4a6bb5;
+}
+
+.place-type-choice.is-dungeon.is-active {
+  background: #d64550;
+  border-color: #d64550;
+}
+
+.place-type-choice.is-dimension.is-active {
+  background: #7c4dff;
+  border-color: #7c4dff;
+}
+
+.place-type-choice.is-nature.is-active {
+  background: #2e9d5b;
+  border-color: #2e9d5b;
+}
+
+.place-link-chip.is-portal {
+  border-color: #cbb6ff;
+  color: #6234d9;
+  background: #f6f2ff;
 }

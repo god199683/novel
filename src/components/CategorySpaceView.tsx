@@ -7,6 +7,8 @@ import {
   ChevronRight,
   Database,
   FileText,
+  List,
+  Map as MapIcon,
   Pencil,
   Pin,
   Plus,
@@ -107,6 +109,18 @@ import {
   type ItemMeta,
 } from '../lib/itemUtils';
 import {
+  DEFAULT_PLACE_META,
+  groupPlaceEntries,
+  parsePlaceContent,
+  PLACE_TYPE_LABELS,
+  PLACE_TYPE_LIST,
+  serializePlaceContent,
+  type PlaceConnectionKind,
+  type PlaceEntryNode,
+  type PlaceMeta,
+  type PlaceType,
+} from '../lib/placeUtils';
+import {
   findCategoryForSpace,
   getAllCategoriesForSpace,
   MATERIAL_CATEGORIES,
@@ -132,6 +146,9 @@ import { CreatureEntryEditor } from './CreatureEntryEditor';
 import { CreatureEntryReader } from './CreatureEntryReader';
 import { ItemEntryEditor } from './ItemEntryEditor';
 import { ItemEntryReader } from './ItemEntryReader';
+import { PlaceEntryEditor } from './PlaceEntryEditor';
+import { PlaceEntryReader } from './PlaceEntryReader';
+import { PlaceSystemMap } from './PlaceSystemMap';
 
 type SortKey = 'updated' | 'title' | 'created';
 type PatternKindFilter = 'all' | PatternKind;
@@ -144,6 +161,7 @@ type CreationOriginFilter = 'all' | CreationOrigin;
 type CreationKindFilter = 'all' | CreationKind;
 type CreationUsageFilter = 'all' | CreationUsage;
 type CreatureKindFilter = 'all' | CreatureKind;
+type PlaceTypeFilter = 'all' | PlaceType;
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -188,6 +206,16 @@ export function CategorySpaceView() {
   const [itemMajorFilter, setItemMajorFilter] = useState<string>('all');
   const [itemMinorFilter, setItemMinorFilter] = useState<string>('all');
   const [itemElectronicOnly, setItemElectronicOnly] = useState(false);
+  const [placeViewMode, setPlaceViewMode] = useState<'map' | 'list'>('map');
+  const [placeTypeFilter, setPlaceTypeFilter] = useState<PlaceTypeFilter>('all');
+  const [placeWorldFilter, setPlaceWorldFilter] = useState<string>('all');
+  const [placeMapParentId, setPlaceMapParentId] = useState<string | null>(null);
+  const [placeDraftSeed, setPlaceDraftSeed] = useState<{
+    x: number;
+    y: number;
+    world: string;
+    parentId: string | null;
+  } | null>(null);
   const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
   const [collapsedFamilies, setCollapsedFamilies] = useState<Record<string, boolean>>({});
   const [collapsedPatternClasses, setCollapsedPatternClasses] = useState<Record<string, boolean>>(
@@ -206,6 +234,7 @@ export function CategorySpaceView() {
   );
   const [collapsedCreatureKinds, setCollapsedCreatureKinds] = useState<Record<string, boolean>>({});
   const [collapsedItemMajors, setCollapsedItemMajors] = useState<Record<string, boolean>>({});
+  const [collapsedPlaceTypes, setCollapsedPlaceTypes] = useState<Record<string, boolean>>({});
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<'view' | 'create' | 'edit'>('view');
@@ -245,6 +274,7 @@ export function CategorySpaceView() {
   const isCreationCategory = activeCategoryKey === 'creation';
   const isCreatureCategory = activeCategoryKey === 'creature';
   const isItemCategory = activeCategoryKey === 'item';
+  const isPlaceCategory = activeCategoryKey === 'place';
   const isTitleOnlyCategory = activeCategoryKey === 'world';
   const CategoryIcon = getCategoryIcon(activeCategoryKey);
 
@@ -360,6 +390,10 @@ export function CategorySpaceView() {
     setItemMajorFilter('all');
     setItemMinorFilter('all');
     setItemElectronicOnly(false);
+    setPlaceTypeFilter('all');
+    setPlaceWorldFilter('all');
+    setPlaceMapParentId(null);
+    setPlaceDraftSeed(null);
     setColorLetterFilter('all');
     setSelectMode(false);
     setBulkSelectedIds([]);
@@ -506,6 +540,16 @@ export function CategorySpaceView() {
         }
       }
 
+      if (isPlaceCategory) {
+        const parsed = parsePlaceContent(item.content);
+        if (placeTypeFilter !== 'all' && parsed.meta.placeType !== placeTypeFilter) {
+          return false;
+        }
+        if (placeWorldFilter !== 'all' && parsed.meta.world !== placeWorldFilter) {
+          return false;
+        }
+      }
+
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) || item.content.toLowerCase().includes(q)
@@ -548,6 +592,9 @@ export function CategorySpaceView() {
     itemMajorFilter,
     itemMinorFilter,
     itemElectronicOnly,
+    isPlaceCategory,
+    placeTypeFilter,
+    placeWorldFilter,
   ]);
 
   const colorSections = useMemo(() => {
@@ -728,6 +775,32 @@ export function CategorySpaceView() {
     }));
   };
 
+  const placeSections = useMemo(() => {
+    if (!isPlaceCategory) return [];
+    return groupPlaceEntries(filteredEntries);
+  }, [isPlaceCategory, filteredEntries]);
+
+  const togglePlaceTypeCollapse = (typeKey: string) => {
+    setCollapsedPlaceTypes((prev) => ({
+      ...prev,
+      [typeKey]: !prev[typeKey],
+    }));
+  };
+
+  const allPlaceNodes = useMemo<PlaceEntryNode[]>(() => {
+    if (!isPlaceCategory) return [];
+    return entries.map((entry) => {
+      const parsed = parsePlaceContent(entry.content);
+      return { entry, meta: parsed.meta, description: parsed.description };
+    });
+  }, [isPlaceCategory, entries]);
+
+  const placeNodeMap = useMemo(() => {
+    const map = new Map<string, PlaceEntryNode>();
+    for (const n of allPlaceNodes) map.set(n.entry.id, n);
+    return map;
+  }, [allPlaceNodes]);
+
   const selectedEntry = useMemo(
     () => entries.find((item) => item.id === selectedId) ?? null,
     [entries, selectedId]
@@ -778,9 +851,51 @@ export function CategorySpaceView() {
     return parseItemContent(selectedEntry.content);
   }, [isItemCategory, selectedEntry]);
 
+  const selectedPlaceNode = useMemo(() => {
+    if (!isPlaceCategory || !selectedEntry) return null;
+    return placeNodeMap.get(selectedEntry.id) ?? null;
+  }, [isPlaceCategory, selectedEntry, placeNodeMap]);
+
+  const selectedPlaceParent = useMemo(() => {
+    if (!selectedPlaceNode?.meta.parentId) return null;
+    return placeNodeMap.get(selectedPlaceNode.meta.parentId) ?? null;
+  }, [selectedPlaceNode, placeNodeMap]);
+
+  const selectedPlaceChildren = useMemo(() => {
+    if (!selectedPlaceNode) return [];
+    return allPlaceNodes.filter((n) => n.meta.parentId === selectedPlaceNode.entry.id);
+  }, [selectedPlaceNode, allPlaceNodes]);
+
+  const selectedPlaceConnections = useMemo(() => {
+    if (!selectedPlaceNode) return [];
+    const results: { node: PlaceEntryNode; kind: PlaceConnectionKind; label: string }[] = [];
+    for (const conn of selectedPlaceNode.meta.connections) {
+      const target = placeNodeMap.get(conn.targetId);
+      if (target) {
+        results.push({ node: target, kind: conn.kind, label: conn.label });
+      }
+    }
+    return results;
+  }, [selectedPlaceNode, placeNodeMap]);
+
   const startCreate = () => {
     setDraftTitle('');
     setDraftContent('');
+    setPlaceDraftSeed(
+      isPlaceCategory
+        ? {
+            x: 500,
+            y: 320,
+            world:
+              placeMapParentId
+                ? placeNodeMap.get(placeMapParentId)?.meta.world ?? ''
+                : placeWorldFilter === 'all'
+                  ? ''
+                  : placeWorldFilter,
+            parentId: placeMapParentId,
+          }
+        : null
+    );
     setError(null);
     setEditorMode('create');
   };
@@ -1191,6 +1306,124 @@ export function CategorySpaceView() {
     }
   };
 
+  const handleSavePlaceDraft = async (payload: {
+    title: string;
+    meta: PlaceMeta;
+    description: string;
+  }) => {
+    if (!id) return;
+    setSaving(true);
+    setError(null);
+    const serialized = serializePlaceContent(payload.meta, payload.description);
+    try {
+      if (editorMode === 'create') {
+        const created = await createNovelEntry({
+          space_id: id,
+          category: 'place',
+          title: payload.title,
+          content: serialized,
+        });
+        applySavedEntry(created, true);
+        setPlaceDraftSeed(null);
+        showToast(`「${created.title}」 공간을 추가했습니다.`);
+      } else if (editorMode === 'edit' && selectedEntry) {
+        const updated = await updateNovelEntry(selectedEntry.id, {
+          title: payload.title,
+          content: serialized,
+        });
+        applySavedEntry(updated, false);
+        showToast(`「${updated.title}」 공간을 수정했습니다.`);
+      }
+    } catch (err) {
+      if (isMissingTableError(err)) {
+        setNeedsSchemaSetup(true);
+      } else {
+        setError(formatSaveError(err));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const persistPlaceMetaUpdate = async (entryId: string, updater: (meta: PlaceMeta) => PlaceMeta) => {
+    if (!id) return;
+    const node = placeNodeMap.get(entryId);
+    if (!node) return;
+    const nextMeta = updater(node.meta);
+    const nextContent = serializePlaceContent(nextMeta, node.description);
+    const optimistic: NovelEntry = { ...node.entry, content: nextContent };
+
+    setAllSpaceEntries((prev) => prev.map((e) => (e.id === entryId ? optimistic : e)));
+    upsertCachedEntry(userId, id, optimistic);
+
+    try {
+      const updated = await updateNovelEntry(entryId, { content: nextContent });
+      setAllSpaceEntries((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+      upsertCachedEntry(userId, id, updated);
+    } catch {
+      setAllSpaceEntries((prev) => prev.map((e) => (e.id === entryId ? node.entry : e)));
+      upsertCachedEntry(userId, id, node.entry);
+      showToast('맵 변경사항을 저장하지 못했습니다.');
+    }
+  };
+
+  const handleMovePlace = async (entryId: string, x: number, y: number) => {
+    await persistPlaceMetaUpdate(entryId, (meta) => ({
+      ...meta,
+      x,
+      y,
+      hasPlaced: true,
+    }));
+  };
+
+  const handlePlaceUnplaced = async (entryId: string, x: number, y: number) => {
+    await persistPlaceMetaUpdate(entryId, (meta) => ({
+      ...meta,
+      x,
+      y,
+      hasPlaced: true,
+    }));
+    setSelectedId(entryId);
+    setEditorMode('view');
+    showToast('시스템 맵에 공간을 배치했습니다.');
+  };
+
+  const handleUpsertPlaceConnection = async (
+    fromId: string,
+    toId: string,
+    kind: PlaceConnectionKind,
+    label: string
+  ) => {
+    if (fromId === toId) return;
+    const cleanLabel = label.trim();
+    const upsertOn = (meta: PlaceMeta, targetId: string): PlaceMeta => {
+      const filtered = meta.connections.filter((c) => c.targetId !== targetId);
+      return {
+        ...meta,
+        connections: [...filtered, { targetId, kind, label: cleanLabel }],
+      };
+    };
+    await Promise.all([
+      persistPlaceMetaUpdate(fromId, (m) => upsertOn(m, toId)),
+      persistPlaceMetaUpdate(toId, (m) => upsertOn(m, fromId)),
+    ]);
+    showToast(kind === 'portal' ? '포털 연결을 저장했습니다.' : '이동 경로를 저장했습니다.');
+  };
+
+  const handleRemovePlaceConnection = async (fromId: string, toId: string) => {
+    await Promise.all([
+      persistPlaceMetaUpdate(fromId, (m) => ({
+        ...m,
+        connections: m.connections.filter((c) => c.targetId !== toId),
+      })),
+      persistPlaceMetaUpdate(toId, (m) => ({
+        ...m,
+        connections: m.connections.filter((c) => c.targetId !== fromId),
+      })),
+    ]);
+    showToast('연결을 삭제했습니다.');
+  };
+
   const handleTogglePin = async (entry: NovelEntry) => {
     if (!id) return;
     const nextPinned = !entry.is_pinned;
@@ -1314,6 +1547,31 @@ export function CategorySpaceView() {
               <p className="category-desc">{categoryMeta.desc}</p>
             </div>
           </div>
+
+          {isPlaceCategory && (
+            <div className="place-view-switcher" role="tablist" aria-label="공간 보기 방식">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={placeViewMode === 'map'}
+                className={`place-view-tab ${placeViewMode === 'map' ? 'is-active' : ''}`}
+                onClick={() => setPlaceViewMode('map')}
+              >
+                <MapIcon size={14} />
+                시스템 맵
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={placeViewMode === 'list'}
+                className={`place-view-tab ${placeViewMode === 'list' ? 'is-active' : ''}`}
+                onClick={() => setPlaceViewMode('list')}
+              >
+                <List size={14} />
+                목록 보기
+              </button>
+            </div>
+          )}
         </section>
 
         {needsSchemaSetup && (
@@ -1339,9 +1597,40 @@ export function CategorySpaceView() {
           </div>
         )}
 
-        <div className="workspace-split">
-          {/* 왼쪽: 자료 목록 + 상단 항목 추가/선택 버튼 */}
-          <aside className="entry-list-pane">
+        <div
+          className={`workspace-split ${
+            isPlaceCategory && placeViewMode === 'map' ? 'is-map-mode' : ''
+          }`}
+        >
+          {/* 왼쪽: 시스템 맵 또는 자료 목록 */}
+          {isPlaceCategory && placeViewMode === 'map' ? (
+            <div className="sysmap-pane">
+              <PlaceSystemMap
+                allNodes={allPlaceNodes}
+                availableWorlds={availableWorlds}
+                worldFilter={placeWorldFilter}
+                onWorldFilterChange={setPlaceWorldFilter}
+                currentParentId={placeMapParentId}
+                onChangeParentId={setPlaceMapParentId}
+                selectedId={selectedId}
+                onSelectPlace={(entryId) => {
+                  setSelectedId(entryId);
+                  setEditorMode('view');
+                  setError(null);
+                }}
+                onCreateAtPoint={(coords) => {
+                  setPlaceDraftSeed(coords);
+                  setError(null);
+                  setEditorMode('create');
+                }}
+                onMovePlace={handleMovePlace}
+                onPlaceUnplaced={handlePlaceUnplaced}
+                onUpsertConnection={handleUpsertPlaceConnection}
+                onRemoveConnection={handleRemovePlaceConnection}
+              />
+            </div>
+          ) : (
+            <aside className="entry-list-pane">
             <div className="entry-list-header">
               <span className="entry-list-title">
                 목록 <strong>{filteredEntries.length}</strong>
@@ -1739,6 +2028,45 @@ export function CategorySpaceView() {
                       {availableItemMinors.map((m) => (
                         <option key={m} value={m}>
                           {m}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
+
+              {isPlaceCategory && (
+                <div className="pattern-filter-bar">
+                  <div className="pattern-kind-pills">
+                    <button
+                      type="button"
+                      className={`mini-chip ${placeTypeFilter === 'all' ? 'is-selected' : ''}`}
+                      onClick={() => setPlaceTypeFilter('all')}
+                    >
+                      전체
+                    </button>
+                    {PLACE_TYPE_LIST.map((pt) => (
+                      <button
+                        key={pt}
+                        type="button"
+                        className={`mini-chip ${placeTypeFilter === pt ? 'is-selected' : ''}`}
+                        onClick={() => setPlaceTypeFilter(pt)}
+                      >
+                        {PLACE_TYPE_LABELS[pt]}
+                      </button>
+                    ))}
+                  </div>
+                  {availableWorlds.length > 0 && (
+                    <select
+                      className="select-input entry-sort"
+                      value={placeWorldFilter}
+                      onChange={(e) => setPlaceWorldFilter(e.target.value)}
+                      aria-label="세계관 필터"
+                    >
+                      <option value="all">모든 세계관</option>
+                      {availableWorlds.map((w) => (
+                        <option key={w} value={w}>
+                          {w}
                         </option>
                       ))}
                     </select>
@@ -2788,6 +3116,88 @@ export function CategorySpaceView() {
                   );
                 })}
               </div>
+            ) : isPlaceCategory ? (
+              <div className="entry-list color-tree-list">
+                {placeSections.map((section) => {
+                  const isCollapsed = Boolean(collapsedPlaceTypes[section.typeKey]);
+                  return (
+                    <div key={section.typeKey} className="color-letter-section">
+                      <button
+                        type="button"
+                        className="color-letter-heading pattern-group-heading"
+                        onClick={() => togglePlaceTypeCollapse(section.typeKey)}
+                      >
+                        <span className="pattern-group-heading-left">
+                          {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                          <span className="color-letter-badge">{section.label}</span>
+                        </span>
+                        <span className="color-letter-count">{section.items.length}곳</span>
+                      </button>
+
+                      {!isCollapsed &&
+                        section.items.map(({ entry, meta, description }) => {
+                          const active = editorMode !== 'create' && entry.id === selectedId;
+                          const isBulkChecked = bulkSelectedSet.has(entry.id);
+                          const parentTitle = meta.parentId
+                            ? placeNodeMap.get(meta.parentId)?.entry.title
+                            : '';
+                          return (
+                            <div
+                              key={entry.id}
+                              role="button"
+                              tabIndex={0}
+                              className={`entry-item pattern-grouped-item ${
+                                selectMode
+                                  ? isBulkChecked
+                                    ? 'is-bulk-checked'
+                                    : ''
+                                  : active
+                                    ? 'is-selected'
+                                    : ''
+                              }`}
+                              onClick={() =>
+                                selectMode ? toggleBulkItem(entry.id) : handleSelectEntry(entry)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  if (selectMode) {
+                                    toggleBulkItem(entry.id);
+                                  } else {
+                                    handleSelectEntry(entry);
+                                  }
+                                }
+                              }}
+                            >
+                              <div className="color-tree-row">
+                                {selectMode && (
+                                  <span className="bulk-checkbox-icon" aria-hidden="true">
+                                    {isBulkChecked ? (
+                                      <CheckSquare size={15} className="bulk-check-active" />
+                                    ) : (
+                                      <Square size={15} />
+                                    )}
+                                  </span>
+                                )}
+                                <div className="color-tree-text">
+                                  <span className="entry-item-title">
+                                    {entry.is_pinned && <Pin size={12} className="pin-inline" />}
+                                    {entry.title}
+                                  </span>
+                                  <span className="color-tree-sub">
+                                    {[meta.world, parentTitle ? `${parentTitle} 내부` : '', description.trim()]
+                                      .filter(Boolean)
+                                      .join(' · ') || '시스템 맵에 배치 가능'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <div className="entry-list">
                 {filteredEntries.map((entry) => {
@@ -2877,6 +3287,7 @@ export function CategorySpaceView() {
               </div>
             )}
           </aside>
+          )}
 
           {/* 오른쪽: 읽기 & 작성/편집 패널 */}
           <section className="entry-detail-pane">
@@ -3007,6 +3418,38 @@ export function CategorySpaceView() {
                     setError(null);
                   }}
                   onSave={handleSaveItemDraft}
+                />
+              ) : isPlaceCategory ? (
+                <PlaceEntryEditor
+                  mode={editorMode}
+                  initialMeta={
+                    editorMode === 'edit'
+                      ? selectedPlaceNode?.meta ?? null
+                      : placeDraftSeed
+                        ? {
+                            ...DEFAULT_PLACE_META,
+                            x: placeDraftSeed.x,
+                            y: placeDraftSeed.y,
+                            world: placeDraftSeed.world,
+                            parentId: placeDraftSeed.parentId,
+                            hasPlaced: true,
+                          }
+                        : null
+                  }
+                  initialTitle={editorMode === 'edit' ? selectedEntry?.title ?? '' : ''}
+                  initialDescription={
+                    editorMode === 'edit' ? selectedPlaceNode?.description ?? '' : ''
+                  }
+                  availableWorlds={availableWorlds}
+                  allPlaceEntries={entries}
+                  editingEntryId={editorMode === 'edit' ? selectedEntry?.id ?? null : null}
+                  saving={saving}
+                  onCancel={() => {
+                    setEditorMode('view');
+                    setPlaceDraftSeed(null);
+                    setError(null);
+                  }}
+                  onSave={handleSavePlaceDraft}
                 />
               ) : (
                 <form className="entry-editor" onSubmit={handleSaveStandardDraft}>
@@ -3169,6 +3612,27 @@ export function CategorySpaceView() {
                   meta={selectedItemParsed.meta}
                   description={selectedItemParsed.description}
                   formattedDate={formatDate(selectedEntry.updated_at)}
+                  onTogglePin={handleTogglePin}
+                  onEdit={startEdit}
+                  onDelete={setDeletingEntry}
+                />
+              ) : isPlaceCategory && selectedPlaceNode ? (
+                <PlaceEntryReader
+                  entry={selectedEntry}
+                  meta={selectedPlaceNode.meta}
+                  description={selectedPlaceNode.description}
+                  formattedDate={formatDate(selectedEntry.updated_at)}
+                  parentNode={selectedPlaceParent}
+                  childNodes={selectedPlaceChildren}
+                  connectedNodes={selectedPlaceConnections}
+                  onOpenSubMap={(targetId) => {
+                    setPlaceMapParentId(targetId);
+                    setPlaceViewMode('map');
+                  }}
+                  onSelectPlace={(targetEntry) => {
+                    setSelectedId(targetEntry.id);
+                    setEditorMode('view');
+                  }}
                   onTogglePin={handleTogglePin}
                   onEdit={startEdit}
                   onDelete={setDeletingEntry}
