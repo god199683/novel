@@ -2736,12 +2736,34 @@ select {
   min-width: 0;
 }
 
+.relation-seg-row.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .relation-seg-row.is-four {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .relation-seg-row.is-five {
   grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.relation-seg-row.is-eight {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.relation-selector-inline-row.is-creation-kinds {
+  padding-bottom: 0;
+  padding-top: 6px;
+  border-bottom: none;
+  border-top: 1px solid #e6f2fc;
+}
+
+.relation-seg-btn.is-check-seg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
 }
 
 .relation-seg-btn {
@@ -3422,6 +3444,10 @@ select {
 
   .relation-selector-grid {
     grid-template-columns: 1fr;
+  }
+
+  .relation-seg-row.is-eight {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .workspace-split.is-map-mode {

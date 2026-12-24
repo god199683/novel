@@ -1813,57 +1813,43 @@ export function CategorySpaceView() {
               )}
 
               {isCreationCategory && (
-                <div className="pattern-filter-bar">
-                  <div className="pattern-kind-pills">
-                    {(
-                      [
-                        ['all', '전체'],
-                        ['unique', '고유'],
-                        ['acquired', '습득'],
-                        ['created', '창조'],
-                      ] as [CreationOriginFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`mini-chip ${creationOriginFilter === k ? 'is-selected' : ''}`}
-                        onClick={() => setCreationOriginFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="pattern-kind-pills">
-                    {(
-                      [
-                        ['all', '전체 용도'],
-                        ['personal', '개인'],
-                        ['sale', '판매'],
-                        ['gift', '선물'],
-                      ] as [CreationUsageFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`mini-chip ${creationUsageFilter === k ? 'is-selected' : ''}`}
-                        onClick={() => setCreationUsageFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                <div className="relation-filter-compact">
                   <select
-                    className="select-input entry-sort"
+                    className="select-input relation-filter-select"
+                    value={creationOriginFilter}
+                    onChange={(e) =>
+                      setCreationOriginFilter(e.target.value as CreationOriginFilter)
+                    }
+                    aria-label="구분 필터"
+                  >
+                    <option value="all">구분: 전체</option>
+                    <option value="unique">고유</option>
+                    <option value="acquired">습득</option>
+                    <option value="created">창조</option>
+                  </select>
+                  <select
+                    className="select-input relation-filter-select"
                     value={creationKindFilter}
                     onChange={(e) => setCreationKindFilter(e.target.value as CreationKindFilter)}
                     aria-label="종류 필터"
                   >
-                    <option value="all">모든 종류</option>
+                    <option value="all">종류: 전체</option>
                     {CREATION_KIND_LIST.map((k) => (
                       <option key={k} value={k}>
                         {CREATION_KIND_LABELS[k]}
                       </option>
                     ))}
+                  </select>
+                  <select
+                    className="select-input relation-filter-select"
+                    value={creationUsageFilter}
+                    onChange={(e) => setCreationUsageFilter(e.target.value as CreationUsageFilter)}
+                    aria-label="용도 필터"
+                  >
+                    <option value="all">용도: 전체</option>
+                    <option value="personal">개인</option>
+                    <option value="sale">판매</option>
+                    <option value="gift">선물</option>
                   </select>
                 </div>
               )}

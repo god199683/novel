@@ -112,76 +112,79 @@ export function CreationEntryEditor({
         </div>
       </div>
 
-      {/* 1. 구분: 고유 / 습득 / 창조 */}
-      <div className="field">
-        <label>구분</label>
-        <div className="ability-origin-toggle" role="radiogroup" aria-label="구분 선택">
-          {CREATION_ORIGIN_LIST.map((item) => {
-            const active = origin === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`ability-origin-btn ${active ? 'is-active' : ''}`}
-                onClick={() => setOrigin(item)}
-                disabled={saving}
-              >
-                {CREATION_ORIGIN_LABELS[item]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* 초컴팩트 인라인 분류 선택 패널: 구분·용도 / 종류 */}
+      <div className="relation-selector-panel">
+        <div className="relation-selector-grid">
+          {/* 1. 구분: 고유 / 습득 / 창조 */}
+          <div className="relation-selector-cell">
+            <span className="relation-selector-label">구분</span>
+            <div className="relation-seg-row is-three" role="radiogroup" aria-label="구분 선택">
+              {CREATION_ORIGIN_LIST.map((item) => {
+                const active = origin === item;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                    onClick={() => setOrigin(item)}
+                    disabled={saving}
+                  >
+                    {CREATION_ORIGIN_LABELS[item]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-      {/* 2. 종류: 신물 / 물품 / 아티팩트 / 재료 / 포션 / 음식 / 건물 / 공간 */}
-      <div className="field">
-        <label>종류</label>
-        <div className="relation-pill-row is-four" role="radiogroup" aria-label="종류 선택">
-          {CREATION_KIND_LIST.map((item) => {
-            const active = kind === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`relation-choice-btn ${active ? 'is-active' : ''}`}
-                onClick={() => setKind(item)}
-                disabled={saving}
-              >
-                {CREATION_KIND_LABELS[item]}
-              </button>
-            );
-          })}
+          {/* 3. 용도: 개인 / 판매 / 선물 (중복 선택 가능) */}
+          <div className="relation-selector-cell">
+            <span className="relation-selector-label" title="중복 선택 가능">
+              용도
+            </span>
+            <div className="relation-seg-row is-three" role="group" aria-label="용도 선택">
+              {CREATION_USAGE_LIST.map((item) => {
+                const active = usages.includes(item);
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={active}
+                    className={`relation-seg-btn is-check-seg ${active ? 'is-active' : ''}`}
+                    onClick={() => toggleUsage(item)}
+                    disabled={saving}
+                  >
+                    {active && <Check size={10} strokeWidth={2.8} />}
+                    <span>{CREATION_USAGE_LABELS[item]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-      </div>
 
-      {/* 3. 용도: 개인 / 판매 / 선물 (중복 선택 가능) */}
-      <div className="field">
-        <label>
-          용도 <span className="field-inline-hint">(중복 선택 가능)</span>
-        </label>
-        <div className="ability-origin-toggle" role="group" aria-label="용도 선택">
-          {CREATION_USAGE_LIST.map((item) => {
-            const active = usages.includes(item);
-            return (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={active}
-                className={`ability-trigger-btn ${active ? 'is-active' : ''}`}
-                onClick={() => toggleUsage(item)}
-                disabled={saving}
-              >
-                <span className="ability-check-box" aria-hidden="true">
-                  {active && <Check size={12} strokeWidth={2.8} />}
-                </span>
-                <span>{CREATION_USAGE_LABELS[item]}</span>
-              </button>
-            );
-          })}
+        {/* 2. 종류: 신물 / 물품 / 아티팩트 / 재료 / 포션 / 음식 / 건물 / 공간 */}
+        <div className="relation-selector-inline-row is-creation-kinds">
+          <span className="relation-selector-label">종류</span>
+          <div className="relation-seg-row is-eight" role="radiogroup" aria-label="종류 선택">
+            {CREATION_KIND_LIST.map((item) => {
+              const active = kind === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                  onClick={() => setKind(item)}
+                  disabled={saving}
+                >
+                  {CREATION_KIND_LABELS[item]}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
