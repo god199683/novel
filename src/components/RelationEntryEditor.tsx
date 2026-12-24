@@ -171,20 +171,16 @@ export function RelationEntryEditor({
         </div>
       </div>
 
-      {/* 컴팩트 분류 선택 패널: 세계관 / 구분·관계 / 성별·호감도 */}
+      {/* 초컴팩트 인라인 분류 선택 패널: 세계관 / 구분·관계 / 성별·호감도 */}
       <div className="relation-selector-panel">
-        <div className="relation-selector-block">
-          <div className="relation-selector-head">
-            <span className="relation-selector-label">세계관</span>
-            <span className="relation-selector-hint">중복 선택</span>
-          </div>
+        <div className="relation-selector-inline-row is-world">
+          <span className="relation-selector-label" title="중복 선택 가능">
+            세계관
+          </span>
           {worldOptions.length === 0 ? (
-            <div className="world-empty-note is-compact">
-              <Compass size={13} />
-              <span>
-                <strong>세계관</strong> 공간에 항목을 추가하면 여기에 표시됩니다.
-              </span>
-            </div>
+            <span className="relation-world-empty-inline">
+              <Compass size={12} /> 세계관 공간에 추가 시 자동 표시
+            </span>
           ) : (
             <div className="world-multi-grid is-compact" role="group" aria-label="세계관 선택">
               {worldOptions.map((worldName) => {
@@ -198,7 +194,7 @@ export function RelationEntryEditor({
                     onClick={() => toggleWorld(worldName)}
                     disabled={saving}
                   >
-                    {selected && <Check size={11} strokeWidth={2.8} />}
+                    {selected && <Check size={10} strokeWidth={2.8} />}
                     <span>{worldName}</span>
                   </button>
                 );

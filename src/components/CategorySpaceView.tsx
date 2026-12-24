@@ -1777,56 +1777,42 @@ export function CategorySpaceView() {
               )}
 
               {isRelationCategory && (
-                <div className="pattern-filter-bar">
-                  <div className="pattern-kind-pills">
-                    {(
-                      [
-                        ['all', '전체'],
-                        ['enemy', '적'],
-                        ['distrust', '불신'],
-                        ['neutral', '중립'],
-                        ['trust', '신뢰'],
-                        ['ally', '아군'],
-                      ] as [RelationAffinityFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`mini-chip ${relationAffinityFilter === k ? 'is-selected' : ''}`}
-                        onClick={() => setRelationAffinityFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="pattern-kind-pills">
-                    {(
-                      [
-                        ['all', '전체 관계'],
-                        ['family', '가족'],
-                        ['partner', '파트너'],
-                        ['friend', '친구'],
-                        ['acquaintance', '지인'],
-                      ] as [RelationBondFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`mini-chip ${relationBondFilter === k ? 'is-selected' : ''}`}
-                        onClick={() => setRelationBondFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                <div className="relation-filter-compact">
+                  <select
+                    className="select-input relation-filter-select"
+                    value={relationAffinityFilter}
+                    onChange={(e) =>
+                      setRelationAffinityFilter(e.target.value as RelationAffinityFilter)
+                    }
+                    aria-label="호감도 필터"
+                  >
+                    <option value="all">호감도: 전체</option>
+                    <option value="enemy">적</option>
+                    <option value="distrust">불신</option>
+                    <option value="neutral">중립</option>
+                    <option value="trust">신뢰</option>
+                    <option value="ally">아군</option>
+                  </select>
+                  <select
+                    className="select-input relation-filter-select"
+                    value={relationBondFilter}
+                    onChange={(e) => setRelationBondFilter(e.target.value as RelationBondFilter)}
+                    aria-label="관계 필터"
+                  >
+                    <option value="all">관계: 전체</option>
+                    <option value="family">가족</option>
+                    <option value="partner">파트너</option>
+                    <option value="friend">친구</option>
+                    <option value="acquaintance">지인</option>
+                  </select>
                   {availableWorlds.length > 0 && (
                     <select
-                      className="select-input entry-sort"
+                      className="select-input relation-filter-select"
                       value={relationWorldFilter}
                       onChange={(e) => setRelationWorldFilter(e.target.value)}
                       aria-label="세계관 필터"
                     >
-                      <option value="all">모든 세계관</option>
+                      <option value="all">세계관: 전체</option>
                       {availableWorlds.map((w) => (
                         <option key={w} value={w}>
                           {w}
