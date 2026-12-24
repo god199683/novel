@@ -1796,6 +1796,7 @@ export function CategorySpaceView() {
                         ['all', '전체'],
                         ['unique', '고유'],
                         ['acquired', '습득'],
+                        ['created', '창조'],
                       ] as [TitleOriginFilter, string][]
                     ).map(([k, label]) => (
                       <button

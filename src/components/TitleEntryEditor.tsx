@@ -74,10 +74,10 @@ export function TitleEntryEditor({
         </div>
       </div>
 
-      {/* 구분: 고유 / 습득 */}
+      {/* 구분: 고유 / 습득 / 창조 */}
       <div className="field">
         <label>구분</label>
-        <div className="ability-trigger-toggle" role="radiogroup" aria-label="칭호 구분 선택">
+        <div className="ability-origin-toggle" role="radiogroup" aria-label="칭호 구분 선택">
           {TITLE_ORIGIN_LIST.map((item) => {
             const active = origin === item;
             return (
