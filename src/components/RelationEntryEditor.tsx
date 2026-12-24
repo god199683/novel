@@ -27,6 +27,17 @@ interface RelationEntryEditorProps {
   onSave: (payload: { title: string; meta: RelationMeta }) => Promise<void>;
 }
 
+function formatBirthdateInput(raw: string): string {
+  // 문자(예: '미상', '제국력 312년')가 섞여 있으면 자유 텍스트 유지
+  if (/[^\d.\-/\s]/.test(raw)) {
+    return raw;
+  }
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 4)}.${digits.slice(4)}`;
+  return `${digits.slice(0, 4)}.${digits.slice(4, 6)}.${digits.slice(6)}`;
+}
+
 export function RelationEntryEditor({
   mode,
   initialMeta,
@@ -308,9 +319,9 @@ export function RelationEntryEditor({
           <input
             id="rel-birthdate"
             type="text"
-            placeholder="예: 1980.07.31"
+            placeholder="예: 20261224 → 2026.12.24"
             value={birthdate}
-            onChange={(e) => setBirthdate(e.target.value)}
+            onChange={(e) => setBirthdate(formatBirthdateInput(e.target.value))}
             disabled={saving}
           />
         </div>
