@@ -27,14 +27,46 @@ interface RelationEntryEditorProps {
   onSave: (payload: { title: string; meta: RelationMeta }) => Promise<void>;
 }
 
-function formatBirthdateInput(raw: string): string {
+function isValidMonthDay(mmStr: string, ddStr: string): boolean {
+  const mm = Number(mmStr);
+  const dd = Number(ddStr);
+  return mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31;
+}
+
+function formatBirthdateInput(raw: string, finalize = false): string {
   // 문자(예: '미상', '제국력 312년')가 섞여 있으면 자유 텍스트 유지
   if (/[^\d.\-/\s]/.test(raw)) {
     return raw;
   }
+
+  // 사용자가 직접 1~3자리 연도 뒤에 구분자(., -, /)를 입력한 경우 (예: 973.0101 -> 973.01.01)
+  const explicitShortYear = raw.match(/^(\d{1,3})[.\-/](.*)$/);
+  if (explicitShortYear) {
+    const year = explicitShortYear[1];
+    const restDigits = explicitShortYear[2].replace(/\D/g, '').slice(0, 4);
+    if (restDigits.length === 0) return `${year}.`;
+    if (restDigits.length <= 2) return `${year}.${restDigits}`;
+    return `${year}.${restDigits.slice(0, 2)}.${restDigits.slice(2)}`;
+  }
+
   const digits = raw.replace(/\D/g, '').slice(0, 8);
   if (digits.length <= 4) return digits;
   if (digits.length <= 6) return `${digits.slice(0, 4)}.${digits.slice(4)}`;
+
+  if (digits.length === 7) {
+    const mm3 = digits.slice(3, 5);
+    const dd3 = digits.slice(5, 7);
+    const valid3 = isValidMonthDay(mm3, dd3);
+    const mm4 = Number(digits.slice(4, 6));
+    const isLikely4DigitYear = digits[0] === '1' || digits[0] === '2';
+
+    // 입력 완료(blur/저장) 시 7자리이거나, 3자리 연도(예: 9730101)로 판별되면 YYY.MM.DD 적용
+    if (valid3 && (finalize || !isLikely4DigitYear || mm4 < 1 || mm4 > 12)) {
+      return `${digits.slice(0, 3)}.${mm3}.${dd3}`;
+    }
+    return `${digits.slice(0, 4)}.${digits.slice(4, 6)}.${digits.slice(6)}`;
+  }
+
   return `${digits.slice(0, 4)}.${digits.slice(4, 6)}.${digits.slice(6)}`;
 }
 
@@ -110,7 +142,7 @@ export function RelationEntryEditor({
         gender,
         surname: surname.trim(),
         honorific: honorific.trim(),
-        birthdate: birthdate.trim(),
+        birthdate: formatBirthdateInput(birthdate.trim(), true),
         wand: wand.trim(),
         flowerAndGem: flowerAndGem.trim(),
         animagus: animagus.trim(),
@@ -319,9 +351,10 @@ export function RelationEntryEditor({
           <input
             id="rel-birthdate"
             type="text"
-            placeholder="예: 20261224 → 2026.12.24"
+            placeholder="예: 20261224 또는 9730101"
             value={birthdate}
-            onChange={(e) => setBirthdate(formatBirthdateInput(e.target.value))}
+            onChange={(e) => setBirthdate(formatBirthdateInput(e.target.value, false))}
+            onBlur={() => setBirthdate((prev) => formatBirthdateInput(prev, true))}
             disabled={saving}
           />
         </div>
