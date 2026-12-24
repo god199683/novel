@@ -128,130 +128,134 @@ export function RelationEntryEditor({
         </div>
       </div>
 
-      {/* 세계관 중복 선택 */}
-      <div className="field">
-        <label>
-          세계관 선택 <span className="field-inline-hint">(중복 선택 가능)</span>
-        </label>
-        {worldOptions.length === 0 ? (
-          <div className="world-empty-note">
-            <Compass size={14} />
-            <span>
-              아직 등록된 세계관이 없습니다. <strong>세계관</strong> 공간에 항목을 추가하면 이곳에
-              자동으로 표시됩니다.
-            </span>
+      {/* 컴팩트 분류 선택 패널: 세계관 / 구분·관계 / 성별·호감도 */}
+      <div className="relation-selector-panel">
+        <div className="relation-selector-block">
+          <div className="relation-selector-head">
+            <span className="relation-selector-label">세계관</span>
+            <span className="relation-selector-hint">중복 선택</span>
           </div>
-        ) : (
-          <div className="world-multi-grid" role="group" aria-label="세계관 선택">
-            {worldOptions.map((worldName) => {
-              const selected = worlds.includes(worldName);
-              return (
-                <button
-                  key={worldName}
-                  type="button"
-                  aria-pressed={selected}
-                  className={`world-select-chip ${selected ? 'is-selected' : ''}`}
-                  onClick={() => toggleWorld(worldName)}
-                  disabled={saving}
-                >
-                  {selected && <Check size={13} strokeWidth={2.6} />}
-                  <span>{worldName}</span>
-                </button>
-              );
-            })}
+          {worldOptions.length === 0 ? (
+            <div className="world-empty-note is-compact">
+              <Compass size={13} />
+              <span>
+                <strong>세계관</strong> 공간에 항목을 추가하면 여기에 표시됩니다.
+              </span>
+            </div>
+          ) : (
+            <div className="world-multi-grid is-compact" role="group" aria-label="세계관 선택">
+              {worldOptions.map((worldName) => {
+                const selected = worlds.includes(worldName);
+                return (
+                  <button
+                    key={worldName}
+                    type="button"
+                    aria-pressed={selected}
+                    className={`world-select-chip is-compact ${selected ? 'is-selected' : ''}`}
+                    onClick={() => toggleWorld(worldName)}
+                    disabled={saving}
+                  >
+                    {selected && <Check size={11} strokeWidth={2.8} />}
+                    <span>{worldName}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="relation-selector-grid">
+          {/* 구분: 사람 / 동물 / 식물 / 인외 */}
+          <div className="relation-selector-cell">
+            <span className="relation-selector-label">구분</span>
+            <div className="relation-seg-row is-four" role="radiogroup" aria-label="구분 선택">
+              {SPECIES_LIST.map((item) => {
+                const active = species === item;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                    onClick={() => setSpecies(item)}
+                    disabled={saving}
+                  >
+                    {SPECIES_LABELS[item]}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* 호감도: 적 / 불신 / 중립 / 신뢰 / 아군 */}
-      <div className="field">
-        <label>호감도</label>
-        <div className="relation-pill-row is-five" role="radiogroup" aria-label="호감도 선택">
-          {AFFINITY_LIST.map((item) => {
-            const active = affinity === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`relation-choice-btn affinity-${item} ${active ? 'is-active' : ''}`}
-                onClick={() => setAffinity(item)}
-                disabled={saving}
-              >
-                {AFFINITY_LABELS[item]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+          {/* 관계: 지인 / 가족 / 친구 / 파트너 */}
+          <div className="relation-selector-cell">
+            <span className="relation-selector-label">관계</span>
+            <div className="relation-seg-row is-four" role="radiogroup" aria-label="관계 선택">
+              {BOND_LIST.map((item) => {
+                const active = bond === item;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                    onClick={() => setBond(item)}
+                    disabled={saving}
+                  >
+                    {BOND_LABELS[item]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-      {/* 관계: 지인 / 가족 / 친구 / 파트너 */}
-      <div className="field">
-        <label>관계</label>
-        <div className="relation-pill-row is-four" role="radiogroup" aria-label="관계 선택">
-          {BOND_LIST.map((item) => {
-            const active = bond === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`relation-choice-btn ${active ? 'is-active' : ''}`}
-                onClick={() => setBond(item)}
-                disabled={saving}
-              >
-                {BOND_LABELS[item]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+          {/* 성별: 남 / 여 / 중성 / 무성 */}
+          <div className="relation-selector-cell">
+            <span className="relation-selector-label">성별</span>
+            <div className="relation-seg-row is-four" role="radiogroup" aria-label="성별 선택">
+              {GENDER_LIST.map((item) => {
+                const active = gender === item;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                    onClick={() => setGender(active ? '' : item)}
+                    disabled={saving}
+                  >
+                    {GENDER_LABELS[item]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-      {/* 존재: 사람 / 동물 / 식물 / 인외 */}
-      <div className="field">
-        <label>구분</label>
-        <div className="relation-pill-row is-four" role="radiogroup" aria-label="구분 선택">
-          {SPECIES_LIST.map((item) => {
-            const active = species === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`relation-choice-btn ${active ? 'is-active' : ''}`}
-                onClick={() => setSpecies(item)}
-                disabled={saving}
-              >
-                {SPECIES_LABELS[item]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 성별: 남 / 여 / 중성 / 무성 */}
-      <div className="field">
-        <label>성별</label>
-        <div className="relation-pill-row is-four" role="radiogroup" aria-label="성별 선택">
-          {GENDER_LIST.map((item) => {
-            const active = gender === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`relation-choice-btn ${active ? 'is-active' : ''}`}
-                onClick={() => setGender(active ? '' : item)}
-                disabled={saving}
-              >
-                {GENDER_LABELS[item]}
-              </button>
-            );
-          })}
+          {/* 호감도: 적 / 불신 / 중립 / 신뢰 / 아군 */}
+          <div className="relation-selector-cell">
+            <span className="relation-selector-label">호감도</span>
+            <div className="relation-seg-row is-five" role="radiogroup" aria-label="호감도 선택">
+              {AFFINITY_LIST.map((item) => {
+                const active = affinity === item;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`relation-seg-btn affinity-${item} ${active ? 'is-active' : ''}`}
+                    onClick={() => setAffinity(item)}
+                    disabled={saving}
+                  >
+                    {AFFINITY_LABELS[item]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 

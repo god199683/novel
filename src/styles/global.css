@@ -2580,6 +2580,133 @@ select {
   color: #ffffff;
 }
 
+.world-empty-note.is-compact {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.world-multi-grid.is-compact {
+  gap: 5px;
+  max-height: 74px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.world-select-chip.is-compact {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+  gap: 4px;
+}
+
+.relation-selector-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: #f9fcff;
+}
+
+.relation-selector-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e6f2fc;
+}
+
+.relation-selector-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.relation-selector-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.relation-selector-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.relation-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.relation-selector-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.relation-seg-row {
+  display: grid;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.relation-seg-row.is-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.relation-seg-row.is-five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.relation-seg-btn {
+  height: 27px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+
+.relation-seg-btn:hover {
+  background: #eef7ff;
+  color: var(--accent);
+}
+
+.relation-seg-btn.is-active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.relation-seg-btn.affinity-enemy.is-active {
+  background: #d1434b;
+}
+
+.relation-seg-btn.affinity-distrust.is-active {
+  background: #d47a1f;
+}
+
+.relation-seg-btn.affinity-neutral.is-active {
+  background: #5b7288;
+}
+
+.relation-seg-btn.affinity-trust.is-active {
+  background: #1f7ad1;
+}
+
+.relation-seg-btn.affinity-ally.is-active {
+  background: #1c8c72;
+}
+
 .relation-pill-row {
   display: grid;
   gap: 8px;
@@ -3174,5 +3301,9 @@ select {
 
   .relation-pill-row.is-four {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .relation-selector-grid {
+    grid-template-columns: 1fr;
   }
 }
