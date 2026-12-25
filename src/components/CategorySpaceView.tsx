@@ -931,7 +931,7 @@ export function CategorySpaceView() {
     return results;
   }, [selectedPlaceNode, placeNodeMap]);
 
-  const startCreate = () => {
+  const startCreate = useCallback(() => {
     setDraftTitle('');
     setDraftContent('');
     setMapExpanded(false);
@@ -942,7 +942,20 @@ export function CategorySpaceView() {
     );
     setError(null);
     setEditorMode('create');
-  };
+  }, [isPlaceCategory, allPlaceNodes]);
+
+  // 전역 단축키: Alt + N 으로 어느 자료 공간에서나 즉시 새 항목 추가 (한글 입력 상태에서도 동작)
+  useEffect(() => {
+    const handleShortcut = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.code !== 'KeyN' && e.key.toLowerCase() !== 'n') return;
+      if (needsSchemaSetup || saving || deleting || bulkDeleting) return;
+      e.preventDefault();
+      startCreate();
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [startCreate, needsSchemaSetup, saving, deleting, bulkDeleting]);
 
   const startEdit = (entry: NovelEntry) => {
     setSelectedId(entry.id);
@@ -1647,9 +1660,11 @@ export function CategorySpaceView() {
               className="btn btn-primary btn-sm"
               onClick={startCreate}
               disabled={needsSchemaSetup}
+              title="새 항목 추가 (Alt + N)"
             >
               <Plus size={15} />
               새 항목 추가
+              <kbd className="btn-kbd-hint">Alt+N</kbd>
             </button>
           </div>
         </div>
