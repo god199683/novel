@@ -1827,6 +1827,7 @@ select {
   padding: 9px 14px;
   background: #edf6fe;
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .bulk-select-all-btn {
@@ -1903,6 +1904,9 @@ select {
   min-height: 0;
   max-height: 62vh;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b5d6f7 transparent;
+  padding-bottom: 6px;
 }
 
 .entry-item {
@@ -1912,6 +1916,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  flex-shrink: 0;
   transition: background-color 0.14s ease;
 }
 
@@ -2457,6 +2462,7 @@ select {
 
 .color-letter-section {
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .color-letter-section:last-child {
@@ -2752,8 +2758,9 @@ select {
 
 .world-multi-grid.is-compact {
   gap: 4px;
-  max-height: 54px;
+  max-height: 76px;
   overflow-y: auto;
+  scrollbar-width: thin;
   padding-right: 2px;
   flex: 1;
 }
