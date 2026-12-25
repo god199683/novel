@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Crosshair } from 'lucide-react';
+import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   DEFAULT_PLACE_META,
   PLACE_TYPE_LABELS,
@@ -174,9 +175,10 @@ export function PlaceEntryEditor({
         <textarea
           id="place-desc"
           rows={10}
-          placeholder="지형, 분위기, 주요 시설, 설정 메모 등을 자유롭게 적어 주세요."
+          placeholder="지형, 분위기, 주요 시설, 설정 메모 등을 자유롭게 적어 주세요. (Enter 저장 · Shift+Enter 줄바꿈)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
+          onKeyDown={handleTextareaEnterToSubmit}
           disabled={saving}
         />
       </div>

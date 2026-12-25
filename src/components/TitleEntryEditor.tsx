@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   TITLE_ORIGIN_LABELS,
   TITLE_ORIGIN_LIST,
@@ -128,9 +129,10 @@ export function TitleEntryEditor({
         <textarea
           id="title-entry-desc"
           rows={10}
-          placeholder="칭호의 효과, 획득 조건, 의미 등을 자유롭게 적어 주세요."
+          placeholder="칭호의 효과, 획득 조건, 의미 등을 자유롭게 적어 주세요. (Enter 저장 · Shift+Enter 줄바꿈)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
+          onKeyDown={handleTextareaEnterToSubmit}
           disabled={saving}
         />
       </div>

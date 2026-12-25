@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   CREATURE_KIND_LABELS,
   CREATURE_KIND_LIST,
@@ -135,9 +136,10 @@ export function CreatureEntryEditor({
         <textarea
           id="creature-desc"
           rows={10}
-          placeholder="서식지, 외형, 생태, 특성, 효능 등을 자유롭게 적어 주세요."
+          placeholder="서식지, 외형, 생태, 특성, 효능 등을 자유롭게 적어 주세요. (Enter 저장 · Shift+Enter 줄바꿈)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
+          onKeyDown={handleTextareaEnterToSubmit}
           disabled={saving}
         />
       </div>

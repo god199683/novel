@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Check, Sparkles, Wand2 } from 'lucide-react';
+import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   ABILITY_ORIGIN_LABELS,
   ABILITY_ORIGIN_LIST,
@@ -306,9 +307,10 @@ export function AbilityEntryEditor({
         <textarea
           id="ability-desc"
           rows={10}
-          placeholder="설명을 먼저 적으면 위쪽에 어울리는 능력 이름이 자동 추천됩니다."
+          placeholder="설명을 먼저 적으면 위쪽에 어울리는 능력 이름이 자동 추천됩니다. (Enter 저장 · Shift+Enter 줄바꿈)"
           value={description}
           onChange={(e) => handleDescriptionChange(e.target.value)}
+          onKeyDown={handleTextareaEnterToSubmit}
           disabled={saving}
         />
       </div>

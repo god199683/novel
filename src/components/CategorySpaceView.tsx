@@ -123,6 +123,7 @@ import {
   type SystemMapNode,
 } from '../lib/placeUtils';
 import { computeFarmAutoLayout } from '../lib/farmMapUtils';
+import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   findCategoryForSpace,
   getAllCategoriesForSpace,
@@ -3741,9 +3742,10 @@ export function CategorySpaceView() {
                       <textarea
                         id="entry-content"
                         rows={14}
-                        placeholder="설정, 특징, 메모 등을 자유롭게 적어 주세요."
+                        placeholder="설정, 특징, 메모 등을 자유롭게 적어 주세요. (Enter 저장 · Shift+Enter 줄바꿈)"
                         value={draftContent}
                         onChange={(e) => setDraftContent(e.target.value)}
+                        onKeyDown={handleTextareaEnterToSubmit}
                         disabled={saving}
                       />
                     </div>

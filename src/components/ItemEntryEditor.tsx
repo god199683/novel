@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Check, ChevronRight, Cpu, Package } from 'lucide-react';
+import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   DEFAULT_ITEM_META,
   ITEM_MAJOR_LIST,
@@ -263,9 +264,10 @@ export function ItemEntryEditor({
         <textarea
           id="item-description"
           rows={9}
-          placeholder="물품의 특징, 용도, 설정, 메모 등을 자유롭게 적어 주세요."
+          placeholder="물품의 특징, 용도, 설정, 메모 등을 자유롭게 적어 주세요. (Enter 저장 · Shift+Enter 줄바꿈)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
+          onKeyDown={handleTextareaEnterToSubmit}
           disabled={saving}
         />
       </div>

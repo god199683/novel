@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
+import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   CREATION_KIND_LABELS,
   CREATION_KIND_LIST,
@@ -227,9 +228,10 @@ export function CreationEntryEditor({
         <textarea
           id="creation-desc"
           rows={9}
-          placeholder="제작 방법, 재료, 효과, 특징 등을 자유롭게 적어 주세요."
+          placeholder="제작 방법, 재료, 효과, 특징 등을 자유롭게 적어 주세요. (Enter 저장 · Shift+Enter 줄바꿈)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
+          onKeyDown={handleTextareaEnterToSubmit}
           disabled={saving}
         />
       </div>

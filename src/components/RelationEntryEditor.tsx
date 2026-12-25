@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Compass } from 'lucide-react';
+import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   AFFINITY_LABELS,
   AFFINITY_LIST,
@@ -410,9 +411,10 @@ export function RelationEntryEditor({
         <textarea
           id="rel-personality"
           rows={4}
-          placeholder="인물의 성격, 말투, 특징 등을 자유롭게 적어 주세요."
+          placeholder="인물의 성격, 말투, 특징 등을 자유롭게 적어 주세요. (Enter 저장 · Shift+Enter 줄바꿈)"
           value={personality}
           onChange={(e) => setPersonality(e.target.value)}
+          onKeyDown={handleTextareaEnterToSubmit}
           disabled={saving}
         />
       </div>

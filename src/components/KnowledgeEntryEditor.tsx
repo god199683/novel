@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronRight, Loader2, Sparkles, Wand2 } from 'lucide-react';
+import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   findLocalKnowledgePreset,
   KNOWLEDGE_MAJOR_PRESETS,
@@ -326,12 +327,13 @@ export function KnowledgeEntryEditor({
         <textarea
           id="knowledge-summary"
           rows={8}
-          placeholder="지식 제목을 입력하면 대분류·중분류와 간단한 설명이 자동으로 채워집니다."
+          placeholder="지식 제목을 입력하면 대분류·중분류와 간단한 설명이 자동으로 채워집니다. (Enter 저장 · Shift+Enter 줄바꿈)"
           value={summary}
           onChange={(e) => {
             setSummary(e.target.value);
             setManualSummary(e.target.value.trim().length > 0);
           }}
+          onKeyDown={handleTextareaEnterToSubmit}
           disabled={saving}
         />
       </div>
