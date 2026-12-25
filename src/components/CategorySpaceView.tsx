@@ -130,6 +130,8 @@ import {
   extractManaStoneGrade,
   getManaStoneGradeColor,
   getManaStoneGradeRank,
+  getManaStonePresetByGrade,
+  insertManaAmountIfMissing,
   MANASTONE_PRESETS,
 } from '../lib/manastoneUtils';
 import {
@@ -1624,44 +1626,75 @@ export function CategorySpaceView() {
   const handleSeedManaStones = useCallback(
     async (silentIfFull = false) => {
       if (!id || seedingManaStones || needsSchemaSetup) return;
-      const existingGrades = new Set(
-        entries
-          .map((e) => extractManaStoneGrade(e.title))
-          .filter((g): g is NonNullable<typeof g> => Boolean(g))
-      );
-      const missing = MANASTONE_PRESETS.filter((p) => !existingGrades.has(p.grade));
-      if (missing.length === 0) {
-        if (!silentIfFull) showToast('F급부터 EX급까지 마나석이 이미 모두 채워져 있습니다.');
+      const existingByGrade = new Map<string, NovelEntry>();
+      for (const e of entries) {
+        const g = extractManaStoneGrade(e.title);
+        if (g && !existingByGrade.has(g)) existingByGrade.set(g, e);
+      }
+
+      const missing = MANASTONE_PRESETS.filter((p) => !existingByGrade.has(p.grade));
+      const toBackfillMana: { entry: NovelEntry; nextContent: string }[] = [];
+      for (const preset of MANASTONE_PRESETS) {
+        const existing = existingByGrade.get(preset.grade);
+        if (!existing) continue;
+        if (!existing.content.includes('마나량')) {
+          toBackfillMana.push({
+            entry: existing,
+            nextContent: insertManaAmountIfMissing(existing.content, preset),
+          });
+        }
+      }
+
+      if (missing.length === 0 && toBackfillMana.length === 0) {
+        if (!silentIfFull) showToast('F급부터 EX급까지 마나석(마나량 포함)이 이미 모두 채워져 있습니다.');
         return;
       }
 
       setSeedingManaStones(true);
       try {
-        const createdList = await Promise.all(
-          missing.map((preset) =>
-            createNovelEntry({
-              space_id: id,
-              category: 'manastone',
-              title: preset.title,
-              content: preset.content,
-            })
-          )
-        );
+        const [createdList, updatedList] = await Promise.all([
+          Promise.all(
+            missing.map((preset) =>
+              createNovelEntry({
+                space_id: id,
+                category: 'manastone',
+                title: preset.title,
+                content: preset.content,
+              })
+            )
+          ),
+          Promise.all(
+            toBackfillMana.map(({ entry, nextContent }) =>
+              updateNovelEntry(entry.id, { content: nextContent })
+            )
+          ),
+        ]);
+
+        const updatedMap = new Map(updatedList.map((item) => [item.id, item]));
         setAllSpaceEntries((prev) => {
-          const existingIds = new Set(prev.map((item) => item.id));
+          const patched = prev.map((item) => updatedMap.get(item.id) ?? item);
+          const existingIds = new Set(patched.map((item) => item.id));
           const fresh = createdList.filter((item) => !existingIds.has(item.id));
-          return [...fresh, ...prev];
+          return [...fresh, ...patched];
         });
-        for (const item of createdList) {
+        for (const item of [...createdList, ...updatedList]) {
           upsertCachedEntry(userId, id, item);
         }
-        setSelectedId((prev) => prev ?? createdList[0]?.id ?? null);
+        setSelectedId((prev) => prev ?? createdList[0]?.id ?? updatedList[0]?.id ?? null);
         try {
-          window.localStorage.setItem(`manastone_seeded:${id}`, '1');
+          window.localStorage.setItem(`manastone_seeded_v2:${id}`, '1');
         } catch {
           // ignore storage quota errors
         }
-        showToast(`F급~EX급 마나석 ${createdList.length}개를 자동으로 채웠습니다.`);
+        if (createdList.length > 0 && updatedList.length > 0) {
+          showToast(
+            `마나석 ${createdList.length}개 추가 및 기존 ${updatedList.length}개에 마나량을 반영했습니다.`
+          );
+        } else if (createdList.length > 0) {
+          showToast(`F급~EX급 마나석 ${createdList.length}개(최소~최대 마나량 포함)를 채웠습니다.`);
+        } else {
+          showToast(`기존 마나석 ${updatedList.length}개에 최소~최대 마나량을 자동 반영했습니다.`);
+        }
       } catch (err) {
         setError(formatSaveError(err));
       } finally {
@@ -1671,17 +1704,21 @@ export function CategorySpaceView() {
     [id, entries, seedingManaStones, needsSchemaSetup, userId, showToast]
   );
 
-  // 마나석 공간이 비어 있는 경우 최초 1회 자동으로 F급~EX급 채우기
+  // 마나석 공간이 비어 있거나 기존 F~EX급 항목에 마나량이 빠진 경우 1회 자동 반영
   useEffect(() => {
     if (!isManaStoneCategory || loading || needsSchemaSetup || !id) return;
-    if (entries.length > 0 || seedingManaStones) return;
-    let alreadySeeded = false;
+    if (seedingManaStones) return;
+    let alreadySeededV2 = false;
     try {
-      alreadySeeded = window.localStorage.getItem(`manastone_seeded:${id}`) === '1';
+      alreadySeededV2 = window.localStorage.getItem(`manastone_seeded_v2:${id}`) === '1';
     } catch {
-      alreadySeeded = false;
+      alreadySeededV2 = false;
     }
-    if (!alreadySeeded) {
+    const needsBackfill = entries.some((e) => {
+      const g = extractManaStoneGrade(e.title);
+      return Boolean(g) && !e.content.includes('마나량');
+    });
+    if ((entries.length === 0 && !alreadySeededV2) || needsBackfill) {
       void handleSeedManaStones(true);
     }
   }, [
@@ -1689,7 +1726,7 @@ export function CategorySpaceView() {
     loading,
     needsSchemaSetup,
     id,
-    entries.length,
+    entries,
     seedingManaStones,
     handleSeedManaStones,
   ]);
@@ -3667,6 +3704,13 @@ export function CategorySpaceView() {
                           {entry.is_pinned && <Pin size={12} className="pin-inline" />}
                           {entry.title}
                         </span>
+                        {isManaStoneCategory &&
+                          (() => {
+                            const grade = extractManaStoneGrade(entry.title);
+                            const preset = grade ? getManaStonePresetByGrade(grade) : undefined;
+                            if (!preset) return null;
+                            return <span className="manastone-mp-chip">{preset.manaShort}</span>;
+                          })()}
                       </div>
 
                       {isColorCategory && parsedColor?.meta ? (
