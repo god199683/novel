@@ -97,11 +97,12 @@ import {
   type CreationUsage,
 } from '../lib/creationUtils';
 import {
+  CREATURE_REALM_LABELS,
   groupCreatureEntries,
   parseCreatureContent,
   serializeCreatureContent,
   type CreatureKind,
-  type CreatureMeta,
+  type CreatureRealm,
 } from '../lib/creatureUtils';
 import {
   groupItemEntries,
@@ -156,7 +157,7 @@ import { TitleEntryEditor } from './TitleEntryEditor';
 import { TitleEntryReader } from './TitleEntryReader';
 import { CreationEntryEditor } from './CreationEntryEditor';
 import { CreationEntryReader } from './CreationEntryReader';
-import { CreatureEntryEditor } from './CreatureEntryEditor';
+import { CreatureEntryEditor, type CreatureSavePayload } from './CreatureEntryEditor';
 import { CreatureEntryReader } from './CreatureEntryReader';
 import { ItemEntryEditor } from './ItemEntryEditor';
 import { ItemEntryReader } from './ItemEntryReader';
@@ -175,6 +176,7 @@ type CreationOriginFilter = 'all' | CreationOrigin;
 type CreationKindFilter = 'all' | CreationKind;
 type CreationUsageFilter = 'all' | CreationUsage;
 type CreatureKindFilter = 'all' | CreatureKind;
+type CreatureRealmFilter = 'all' | CreatureRealm;
 type PlaceTypeFilter = 'all' | PlaceType;
 
 function formatDate(iso: string): string {
@@ -217,6 +219,7 @@ export function CategorySpaceView() {
   const [creationKindFilter, setCreationKindFilter] = useState<CreationKindFilter>('all');
   const [creationUsageFilter, setCreationUsageFilter] = useState<CreationUsageFilter>('all');
   const [creatureKindFilter, setCreatureKindFilter] = useState<CreatureKindFilter>('all');
+  const [creatureRealmFilter, setCreatureRealmFilter] = useState<CreatureRealmFilter>('all');
   const [itemMajorFilter, setItemMajorFilter] = useState<string>('all');
   const [itemMinorFilter, setItemMinorFilter] = useState<string>('all');
   const [itemElectronicOnly, setItemElectronicOnly] = useState(false);
@@ -385,6 +388,7 @@ export function CategorySpaceView() {
     setCreationKindFilter('all');
     setCreationUsageFilter('all');
     setCreatureKindFilter('all');
+    setCreatureRealmFilter('all');
     setItemMajorFilter('all');
     setItemMinorFilter('all');
     setItemElectronicOnly(false);
@@ -518,9 +522,15 @@ export function CategorySpaceView() {
         }
       }
 
-      if (isCreatureCategory && creatureKindFilter !== 'all') {
+      if (isCreatureCategory) {
         const parsed = parseCreatureContent(item.content);
-        if (parsed.meta?.kind !== creatureKindFilter) {
+        if (creatureKindFilter !== 'all' && parsed.meta?.kind !== creatureKindFilter) {
+          return false;
+        }
+        if (
+          creatureRealmFilter !== 'all' &&
+          (parsed.meta?.realm ?? 'real') !== creatureRealmFilter
+        ) {
           return false;
         }
       }
@@ -591,6 +601,7 @@ export function CategorySpaceView() {
     creationUsageFilter,
     isCreatureCategory,
     creatureKindFilter,
+    creatureRealmFilter,
     isItemCategory,
     itemMajorFilter,
     itemMinorFilter,
@@ -749,6 +760,9 @@ export function CategorySpaceView() {
     } else if (isCreatureCategory) {
       creatureSections.forEach((sec) => {
         next[`creature:${sec.kindKey}`] = true;
+        sec.realms.forEach((r) => {
+          next[`creature-realm:${sec.kindKey}:${r.realmKey}`] = true;
+        });
       });
     } else if (isItemCategory) {
       itemSections.forEach((sec) => {
@@ -1308,32 +1322,53 @@ export function CategorySpaceView() {
     }
   };
 
-  const handleSaveCreatureDraft = async (payload: {
-    title: string;
-    meta: CreatureMeta;
-    description: string;
-  }) => {
+  const handleSaveCreatureDraft = async (
+    payloadOrList: CreatureSavePayload | CreatureSavePayload[]
+  ) => {
     if (!id) return;
     setSaving(true);
     setError(null);
-    const serialized = serializeCreatureContent(payload.meta, payload.description);
     try {
-      if (editorMode === 'create') {
-        const created = await createNovelEntry({
-          space_id: id,
-          category: 'creature',
-          title: payload.title,
-          content: serialized,
-        });
-        applySavedEntry(created, true);
-        showToast(`「${created.title}」 생명체를 추가했습니다.`);
-      } else if (editorMode === 'edit' && selectedEntry) {
-        const updated = await updateNovelEntry(selectedEntry.id, {
-          title: payload.title,
-          content: serialized,
-        });
-        applySavedEntry(updated, false);
-        showToast(`「${updated.title}」 생명체를 수정했습니다.`);
+      if (Array.isArray(payloadOrList)) {
+        const createdList = await Promise.all(
+          payloadOrList.map((item) =>
+            createNovelEntry({
+              space_id: id,
+              category: 'creature',
+              title: item.title,
+              content: serializeCreatureContent(item.meta, item.description),
+            })
+          )
+        );
+        setAllSpaceEntries((prev) => [...createdList, ...prev]);
+        for (const item of createdList) upsertCachedEntry(userId, id, item);
+        setSelectedId(createdList[0]?.id ?? null);
+        setEditorMode('view');
+        showToast(
+          `「${payloadOrList[0]?.title ?? '생명체'}」 현실·판타지 ${createdList.length}개 항목을 따로 저장했습니다.`
+        );
+      } else {
+        const serialized = serializeCreatureContent(
+          payloadOrList.meta,
+          payloadOrList.description
+        );
+        if (editorMode === 'create') {
+          const created = await createNovelEntry({
+            space_id: id,
+            category: 'creature',
+            title: payloadOrList.title,
+            content: serialized,
+          });
+          applySavedEntry(created, true);
+          showToast(`「${created.title}」 생명체를 추가했습니다.`);
+        } else if (editorMode === 'edit' && selectedEntry) {
+          const updated = await updateNovelEntry(selectedEntry.id, {
+            title: payloadOrList.title,
+            content: serialized,
+          });
+          applySavedEntry(updated, false);
+          showToast(`「${updated.title}」 생명체를 수정했습니다.`);
+        }
       }
     } catch (err) {
       if (isMissingTableError(err)) {
@@ -2255,23 +2290,43 @@ export function CategorySpaceView() {
               )}
 
               {isCreatureCategory && (
-                <div className="relation-seg-row is-three" role="tablist" aria-label="생명체 구분 필터">
-                  {(
-                    [
-                      ['all', '전체'],
-                      ['animal', '동물'],
-                      ['plant', '식물'],
-                    ] as [CreatureKindFilter, string][]
-                  ).map(([k, label]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      className={`relation-seg-btn ${creatureKindFilter === k ? 'is-active' : ''}`}
-                      onClick={() => setCreatureKindFilter(k)}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                <div className="relation-filter-compact">
+                  <div className="relation-seg-row is-three" role="tablist" aria-label="생명체 구분 필터">
+                    {(
+                      [
+                        ['all', '전체'],
+                        ['animal', '동물'],
+                        ['plant', '식물'],
+                      ] as [CreatureKindFilter, string][]
+                    ).map(([k, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`relation-seg-btn ${creatureKindFilter === k ? 'is-active' : ''}`}
+                        onClick={() => setCreatureKindFilter(k)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relation-seg-row is-three" role="tablist" aria-label="현실/판타지 필터">
+                    {(
+                      [
+                        ['all', '전체'],
+                        ['real', '현실'],
+                        ['fantasy', '판타지'],
+                      ] as [CreatureRealmFilter, string][]
+                    ).map(([k, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`relation-seg-btn ${creatureRealmFilter === k ? 'is-active' : ''}`}
+                        onClick={() => setCreatureRealmFilter(k)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -3316,61 +3371,118 @@ export function CategorySpaceView() {
                           {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                           <span className="color-letter-badge">{section.label}</span>
                         </span>
-                        <span className="color-letter-count">{section.items.length}개</span>
+                        <span className="color-letter-count">{section.count}개</span>
                       </button>
 
                       {!isCollapsed &&
-                        section.items.map(({ entry, description }) => {
-                          const active = editorMode !== 'create' && entry.id === selectedId;
-                          const isBulkChecked = bulkSelectedSet.has(entry.id);
+                        section.realms.map((realmGroup) => {
+                          const realmKey = `creature-realm:${section.kindKey}:${realmGroup.realmKey}`;
+                          const isRealmExpanded = isGroupExpanded(realmKey);
                           return (
                             <div
-                              key={entry.id}
-                              role="button"
-                              tabIndex={0}
-                              className={`entry-item pattern-grouped-item ${
-                                selectMode
-                                  ? isBulkChecked
-                                    ? 'is-bulk-checked'
-                                    : ''
-                                  : active
-                                    ? 'is-selected'
-                                    : ''
-                              }`}
-                              onClick={() =>
-                                selectMode ? toggleBulkItem(entry.id) : handleSelectEntry(entry)
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  if (selectMode) {
-                                    toggleBulkItem(entry.id);
-                                  } else {
-                                    handleSelectEntry(entry);
-                                  }
-                                }
-                              }}
+                              key={`${section.kindKey}-${realmGroup.realmKey}`}
+                              className="color-family-group"
                             >
-                              <div className="color-tree-row">
-                                {selectMode && (
-                                  <span className="bulk-checkbox-icon" aria-hidden="true">
-                                    {isBulkChecked ? (
-                                      <CheckSquare size={15} className="bulk-check-active" />
-                                    ) : (
-                                      <Square size={15} />
-                                    )}
-                                  </span>
-                                )}
-                                <div className="color-tree-text">
-                                  <span className="entry-item-title">
-                                    {entry.is_pinned && <Pin size={12} className="pin-inline" />}
-                                    {entry.title}
-                                  </span>
-                                  {description.trim() && (
-                                    <span className="color-tree-sub">{description.trim()}</span>
+                              <button
+                                type="button"
+                                className="knowledge-minor-heading is-collapsible"
+                                onClick={() => toggleGroupExpanded(realmKey)}
+                              >
+                                <span className="pattern-group-heading-left">
+                                  {isRealmExpanded ? (
+                                    <ChevronDown size={13} />
+                                  ) : (
+                                    <ChevronRight size={13} />
                                   )}
+                                  <span>{realmGroup.label}</span>
+                                </span>
+                                <span className="family-child-count">
+                                  {realmGroup.items.length}
+                                </span>
+                              </button>
+
+                              {isRealmExpanded && (
+                                <div className="color-children-list">
+                                  {realmGroup.items.map(({ entry, meta, description }) => {
+                                    const active =
+                                      editorMode !== 'create' && entry.id === selectedId;
+                                    const isBulkChecked = bulkSelectedSet.has(entry.id);
+                                    const itemRealm = meta?.realm ?? 'real';
+                                    return (
+                                      <div
+                                        key={entry.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        className={`entry-item color-child-item ${
+                                          selectMode
+                                            ? isBulkChecked
+                                              ? 'is-bulk-checked'
+                                              : ''
+                                            : active
+                                              ? 'is-selected'
+                                              : ''
+                                        }`}
+                                        onClick={() =>
+                                          selectMode
+                                            ? toggleBulkItem(entry.id)
+                                            : handleSelectEntry(entry)
+                                        }
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            if (selectMode) {
+                                              toggleBulkItem(entry.id);
+                                            } else {
+                                              handleSelectEntry(entry);
+                                            }
+                                          }
+                                        }}
+                                      >
+                                        <div className="color-tree-row">
+                                          {selectMode ? (
+                                            <span
+                                              className="bulk-checkbox-icon"
+                                              aria-hidden="true"
+                                            >
+                                              {isBulkChecked ? (
+                                                <CheckSquare
+                                                  size={15}
+                                                  className="bulk-check-active"
+                                                />
+                                              ) : (
+                                                <Square size={15} />
+                                              )}
+                                            </span>
+                                          ) : (
+                                            <span
+                                              className="tree-branch-mark"
+                                              aria-hidden="true"
+                                            >
+                                              └
+                                            </span>
+                                          )}
+                                          <div className="color-tree-text">
+                                            <span className="entry-item-title">
+                                              {entry.is_pinned && (
+                                                <Pin size={12} className="pin-inline" />
+                                              )}
+                                              {entry.title}
+                                            </span>
+                                            {description.trim() && (
+                                              <span className="color-tree-sub">
+                                                {description.trim()}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <span className={`creature-realm-badge is-${itemRealm}`}>
+                                            {CREATURE_REALM_LABELS[itemRealm]}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
                                 </div>
-                              </div>
+                              )}
                             </div>
                           );
                         })}

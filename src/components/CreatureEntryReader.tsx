@@ -1,5 +1,9 @@
 import { Pencil, Pin, Trash2 } from 'lucide-react';
-import { CREATURE_KIND_LABELS, type CreatureMeta } from '../lib/creatureUtils';
+import {
+  CREATURE_KIND_LABELS,
+  CREATURE_REALM_LABELS,
+  type CreatureMeta,
+} from '../lib/creatureUtils';
 import type { NovelEntry } from '../types/novel';
 
 interface CreatureEntryReaderProps {
@@ -21,6 +25,8 @@ export function CreatureEntryReader({
   onEdit,
   onDelete,
 }: CreatureEntryReaderProps) {
+  const realm = meta?.realm ?? 'real';
+
   return (
     <article className="entry-reader">
       <div className="entry-reader-head">
@@ -29,6 +35,11 @@ export function CreatureEntryReader({
             <span className={`pattern-kind-badge is-${meta?.kind === 'plant' ? 'pattern' : 'shape'}`}>
               {meta ? CREATURE_KIND_LABELS[meta.kind] : '미분류'}
             </span>
+            {meta && (
+              <span className={`creature-realm-badge is-${realm}`}>
+                {CREATURE_REALM_LABELS[realm]}
+              </span>
+            )}
           </div>
           <h2 className="entry-reader-title">{entry.title}</h2>
           <span className="entry-reader-meta">마지막 수정: {formattedDate}</span>
@@ -62,7 +73,8 @@ export function CreatureEntryReader({
           description
         ) : (
           <span className="entry-empty-text">
-            아직 작성된 설명이 없습니다. 우측 상단 [편집]을 눌러 생태·특징 설명을 적어 보세요.
+            아직 작성된 설명이 없습니다. 우측 상단 [편집]을 눌러 자동 채우기나 직접 설명을 적어
+            보세요.
           </span>
         )}
       </div>
