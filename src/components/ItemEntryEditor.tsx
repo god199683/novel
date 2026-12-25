@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, ChevronRight, Cpu, Package } from 'lucide-react';
+import { Check, ChevronRight, Cpu, Package, Sparkles } from 'lucide-react';
 import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   DEFAULT_ITEM_META,
+  inferItemClassification,
   ITEM_MAJOR_LIST,
   ITEM_MINOR_PRESETS,
   ITEM_SUB_PRESETS,
@@ -41,6 +42,8 @@ export function ItemEntryEditor({
   const [isElectronic, setIsElectronic] = useState(base.isElectronic);
   const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
   const [description, setDescription] = useState(mode === 'edit' ? initialDescription : '');
+  const [manualCategory, setManualCategory] = useState(mode === 'edit');
+  const [autoMatchedLabel, setAutoMatchedLabel] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,8 +55,34 @@ export function ItemEntryEditor({
     setIsElectronic(next.isElectronic);
     setTitle(mode === 'edit' ? initialTitle : '');
     setDescription(mode === 'edit' ? initialDescription : '');
+    setManualCategory(mode === 'edit');
+    setAutoMatchedLabel(null);
     setLocalError(null);
   }, [mode, initialMeta, initialTitle, initialDescription]);
+
+  const applyAutoClassify = (rawTitle: string, force = false) => {
+    const matched = inferItemClassification(rawTitle);
+    if (!matched) {
+      if (!force) setAutoMatchedLabel(null);
+      return;
+    }
+    if (!force && manualCategory) return;
+    setMajor(matched.major);
+    setMinor(matched.minor);
+    setSub(matched.sub);
+    setIsElectronic(matched.isElectronic);
+    const parts = [matched.major, matched.minor, matched.sub].filter(Boolean).join(' > ');
+    setAutoMatchedLabel(matched.isElectronic ? `${parts} · 전자기기` : parts);
+    if (force) setManualCategory(false);
+  };
+
+  const handleTitleChange = (nextTitle: string) => {
+    setTitle(nextTitle);
+    setLocalError(null);
+    applyAutoClassify(nextTitle, false);
+  };
+
+  const currentSuggestion = inferItemClassification(title);
 
   const minorPresets = ITEM_MINOR_PRESETS[major] ?? [];
   const subPresets = ITEM_SUB_PRESETS[minor] ?? [];
@@ -135,6 +164,8 @@ export function ItemEntryEditor({
                   aria-checked={active}
                   className={`relation-seg-btn ${active ? 'is-active' : ''}`}
                   onClick={() => {
+                    setManualCategory(true);
+                    setAutoMatchedLabel(null);
                     setMajor(item);
                     if (major !== item) {
                       setMinor('');
@@ -152,7 +183,10 @@ export function ItemEntryEditor({
             type="button"
             aria-pressed={isElectronic}
             className={`item-electronic-pill ${isElectronic ? 'is-active' : ''}`}
-            onClick={() => setIsElectronic((prev) => !prev)}
+            onClick={() => {
+              setManualCategory(true);
+              setIsElectronic((prev) => !prev);
+            }}
             disabled={saving}
             title="전자기기 여부 선택"
           >
@@ -170,7 +204,11 @@ export function ItemEntryEditor({
           type="text"
           placeholder="예: 주방용품, 드링크, 상하의, 가구, 자연물, 육"
           value={minor}
-          onChange={(e) => setMinor(e.target.value)}
+          onChange={(e) => {
+            setManualCategory(true);
+            setAutoMatchedLabel(null);
+            setMinor(e.target.value);
+          }}
           disabled={saving}
         />
         {minorPresets.length > 0 && (
@@ -181,6 +219,8 @@ export function ItemEntryEditor({
                 type="button"
                 className={`mini-chip ${minor === preset ? 'is-selected' : ''}`}
                 onClick={() => {
+                  setManualCategory(true);
+                  setAutoMatchedLabel(null);
                   setMinor(preset);
                   if (minor !== preset) setSub('');
                 }}
@@ -204,7 +244,11 @@ export function ItemEntryEditor({
             type="text"
             placeholder="예: 식기, 주류, 차류, 소스류, 욕실, 차량"
             value={sub}
-            onChange={(e) => setSub(e.target.value)}
+            onChange={(e) => {
+              setManualCategory(true);
+              setAutoMatchedLabel(null);
+              setSub(e.target.value);
+            }}
             disabled={saving}
           />
           {subPresets.length > 0 && (
@@ -214,7 +258,11 @@ export function ItemEntryEditor({
                   key={preset}
                   type="button"
                   className={`mini-chip ${sub === preset ? 'is-selected' : ''}`}
-                  onClick={() => setSub(sub === preset ? '' : preset)}
+                  onClick={() => {
+                    setManualCategory(true);
+                    setAutoMatchedLabel(null);
+                    setSub(sub === preset ? '' : preset);
+                  }}
                   disabled={saving}
                 >
                   {preset}
@@ -239,20 +287,33 @@ export function ItemEntryEditor({
         </div>
       </div>
 
-      {/* 4. 제목 (기존 유지) */}
+      {/* 4. 제목 (입력 시 대·중·소분류 및 전자기기 여부 자동 채우기) */}
       <div className="field">
-        <label htmlFor="item-title">
-          제목 <span className="req">*</span>
-        </label>
+        <div className="field-label-row">
+          <label htmlFor="item-title">
+            제목 <span className="req">*</span>
+            {autoMatchedLabel && (
+              <span className="field-inline-hint"> · 자동 분류됨 ({autoMatchedLabel})</span>
+            )}
+          </label>
+          {currentSuggestion && manualCategory && (
+            <button
+              type="button"
+              className="text-link-btn inline-icon-link"
+              onClick={() => applyAutoClassify(title, true)}
+              disabled={saving}
+            >
+              <Sparkles size={12} />
+              분류 자동 맞추기
+            </button>
+          )}
+        </div>
         <input
           id="item-title"
           type="text"
-          placeholder="예: 식초, 수건, 양복, 소파, 세단, 명함"
+          placeholder="예: 식초, 수건, 양복, 소파, 세단, 명함 (입력 시 분류 자동 선택)"
           value={title}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            setLocalError(null);
-          }}
+          onChange={(e) => handleTitleChange(e.target.value)}
           autoFocus
           disabled={saving}
         />
