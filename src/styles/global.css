@@ -4200,6 +4200,775 @@ select {
 }
 
 /* ============================================================================
+ * 스타듀 밸리풍 2D 타일 농장 마을 맵 (영수·세계수 중앙 고정 + 맞춤 지형 자동 생성)
+ * ============================================================================ */
+
+.farm-map-shell {
+  border-color: #a9d6a7;
+  box-shadow: 0 10px 30px rgba(45, 118, 66, 0.12);
+}
+
+.farm-hud-bar {
+  background: linear-gradient(90deg, #effaf1 0%, #f7fcff 100%);
+  border-bottom-color: #cde8d2;
+}
+
+.farm-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #2f9a53;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* 선택적 자동 배치 선택 패널 */
+.farm-picker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f8fcff;
+  border-bottom: 1px solid #d5e9fb;
+}
+
+.farm-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.farm-picker-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.farm-picker-title small {
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+.farm-picker-quick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.farm-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.farm-quick-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--accent);
+}
+
+.farm-quick-btn.is-animal:hover:not(:disabled) {
+  border-color: #e07a2f;
+  color: #c8641b;
+}
+
+.farm-quick-btn.is-plant:hover:not(:disabled) {
+  border-color: #149a6e;
+  color: #0e7c58;
+}
+
+.farm-quick-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.farm-picker-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 168px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.farm-picker-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.farm-picker-row-label {
+  width: 68px;
+  flex-shrink: 0;
+  padding-top: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--sky-700);
+}
+
+.farm-picker-row-label.is-animal {
+  color: #c46218;
+}
+
+.farm-picker-row-label.is-plant {
+  color: #13805c;
+}
+
+.farm-picker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1;
+}
+
+.farm-pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid #d4e4f4;
+  background: #ffffff;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.farm-pick-chip:hover {
+  border-color: #7eb8f0;
+  color: var(--accent);
+}
+
+.farm-pick-chip.is-checked {
+  background: #e7f3ff;
+  border-color: #3693ea;
+  color: #125da8;
+}
+
+.farm-pick-chip.is-animal.is-checked {
+  background: #fff3e6;
+  border-color: #e07a2f;
+  color: #9e4b0e;
+}
+
+.farm-pick-chip.is-plant.is-checked {
+  background: #e8faf2;
+  border-color: #19a374;
+  color: #0e6b4c;
+}
+
+.farm-pick-terrain {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.farm-picker-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.farm-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed #d4e6f7;
+  flex-wrap: wrap;
+}
+
+.farm-picker-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* 농장 2D 타일 뷰포트 */
+.farm-viewport {
+  background-color: #79ba52;
+  background-image: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.08), transparent 70%);
+}
+
+.farm-world-stage {
+  border-radius: 6px;
+  box-shadow: 0 0 0 3px rgba(72, 114, 48, 0.28);
+}
+
+.farm-tile-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+}
+
+.farm-tile {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  transition: filter 0.12s ease, box-shadow 0.12s ease;
+}
+
+.farm-tile.is-place-hover {
+  box-shadow: inset 0 0 0 2.5px #ffffff, inset 0 0 0 4.5px #1d86e8;
+  filter: brightness(1.08);
+  z-index: 1;
+}
+
+.farm-tile.is-drag-target {
+  box-shadow: inset 0 0 0 2.5px #fff59d, inset 0 0 0 5px #f59e0b;
+  filter: brightness(1.1);
+  z-index: 1;
+}
+
+/* 스타듀 밸리풍 14종 지형 타일 팔레트 */
+.farm-tile.is-terrain-meadow {
+  background-color: #84c55b;
+}
+.farm-tile.is-terrain-meadow.is-alt {
+  background-color: #7cbe53;
+}
+
+.farm-tile.is-terrain-sanctuary {
+  background: radial-gradient(circle at 50% 50%, #e7f9ec 0%, #c8efd4 68%, #a6dfba 100%);
+  border-color: rgba(85, 175, 118, 0.25);
+}
+
+.farm-tile.is-terrain-sacred_water {
+  background: radial-gradient(circle at 50% 50%, #a5ebff 0%, #4ec6f7 60%, #259cd8 100%);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.farm-tile.is-terrain-path {
+  background-color: #d9bb86;
+  background-image: radial-gradient(rgba(165, 122, 66, 0.16) 1.5px, transparent 1.5px);
+  background-size: 14px 14px;
+}
+.farm-tile.is-terrain-path.is-alt {
+  background-color: #d3b37c;
+}
+
+.farm-tile.is-terrain-farmland {
+  background-color: #9e6d43;
+  border-color: rgba(74, 44, 20, 0.26);
+}
+.farm-tile.is-terrain-farmland.is-alt {
+  background-color: #96653c;
+}
+
+.farm-tile.is-terrain-flower_garden {
+  background-color: #8ed167;
+}
+.farm-tile.is-terrain-flower_garden.is-alt {
+  background-color: #86ca5f;
+}
+
+.farm-tile.is-terrain-water {
+  background: linear-gradient(160deg, #56b8ef 0%, #3a9fd9 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.farm-tile.is-terrain-water.is-alt {
+  background: linear-gradient(160deg, #4eb2ea 0%, #3698d1 100%);
+}
+
+.farm-tile.is-terrain-pasture {
+  background-color: #98d468;
+  border-color: rgba(154, 108, 58, 0.25);
+}
+.farm-tile.is-terrain-pasture.is-alt {
+  background-color: #90cc60;
+}
+
+.farm-tile.is-terrain-forest {
+  background-color: #5ea048;
+}
+.farm-tile.is-terrain-forest.is-alt {
+  background-color: #569641;
+}
+
+.farm-tile.is-terrain-stone_plaza {
+  background-color: #dce4ec;
+  background-image:
+    linear-gradient(90deg, rgba(112, 132, 154, 0.18) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(112, 132, 154, 0.18) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.farm-tile.is-terrain-stone_plaza.is-alt {
+  background-color: #d4dee8;
+}
+
+.farm-tile.is-terrain-wood_floor {
+  background-color: #cfa06e;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(116, 72, 34, 0.18) 0px,
+    rgba(116, 72, 34, 0.18) 1px,
+    transparent 1px,
+    transparent 12px
+  );
+}
+
+.farm-tile.is-terrain-sand {
+  background-color: #eed490;
+  background-image: radial-gradient(rgba(186, 144, 62, 0.18) 1.5px, transparent 1.5px);
+  background-size: 16px 16px;
+}
+.farm-tile.is-terrain-sand.is-alt {
+  background-color: #e8cc84;
+}
+
+.farm-tile.is-terrain-snow {
+  background-color: #edf6ff;
+  background-image: radial-gradient(rgba(147, 197, 253, 0.35) 1.5px, transparent 1.5px);
+  background-size: 18px 18px;
+}
+.farm-tile.is-terrain-snow.is-alt {
+  background-color: #e4f1fe;
+}
+
+.farm-tile.is-terrain-mountain {
+  background-color: #93a3b5;
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 25%, transparent 25%);
+  background-size: 22px 22px;
+}
+.farm-tile.is-terrain-mountain.is-alt {
+  background-color: #8999ab;
+}
+
+/* 타일 내부 아기자기한 장식 디테일 */
+.farm-tile-furrows {
+  position: absolute;
+  inset: 9px 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.farm-tile-furrows span {
+  display: block;
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(94, 57, 27, 0.42);
+  box-shadow: 0 1px 0 rgba(214, 168, 120, 0.28);
+}
+
+.farm-tile-waves {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.farm-wave {
+  position: absolute;
+  width: 18px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  animation: farmWaterShimmer 2.8s ease-in-out infinite;
+}
+
+.farm-wave.is-a {
+  left: 12px;
+  top: 18px;
+}
+
+.farm-wave.is-b {
+  right: 12px;
+  bottom: 18px;
+  animation-delay: 1.1s;
+}
+
+@keyframes farmWaterShimmer {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translateX(4px);
+  }
+}
+
+.farm-dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  box-shadow: 0 1px 0 rgba(40, 80, 30, 0.25);
+  pointer-events: none;
+}
+.farm-dot.is-pink {
+  background: #ff85b3;
+}
+.farm-dot.is-yellow {
+  background: #fde047;
+}
+.farm-dot.is-sky {
+  background: #7dd3fc;
+}
+.farm-dot.is-white {
+  background: #ffffff;
+}
+
+.farm-tuft {
+  position: absolute;
+  width: 8px;
+  height: 5px;
+  border-bottom: 2px solid rgba(55, 118, 36, 0.45);
+  border-left: 2px solid rgba(55, 118, 36, 0.45);
+  border-right: 2px solid rgba(55, 118, 36, 0.45);
+  border-radius: 0 0 4px 4px;
+  pointer-events: none;
+}
+
+.farm-fence-top {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 5px;
+  height: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    #b57e4a 0px,
+    #b57e4a 10px,
+    #87582d 10px,
+    #87582d 14px
+  );
+  opacity: 0.65;
+}
+
+.farm-mini-tree {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #3d873b;
+  border: 1.5px solid #265f26;
+  box-shadow: 0 3px 0 rgba(22, 54, 22, 0.22);
+}
+
+.farm-mini-tree.is-a {
+  left: 10px;
+  top: 12px;
+}
+
+.farm-mini-tree.is-b {
+  right: 10px;
+  bottom: 12px;
+  width: 15px;
+  height: 15px;
+  background: #4ea147;
+}
+
+.farm-pebble {
+  position: absolute;
+  left: 24px;
+  top: 28px;
+  width: 10px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(154, 121, 78, 0.35);
+  pointer-events: none;
+}
+
+/* 연결 길 선 */
+.farm-svg-layer {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.farm-svg-layer .sysmap-edge-hit {
+  pointer-events: auto;
+}
+
+.farm-edge-road {
+  stroke: #b57b3c;
+  stroke-width: 3;
+  stroke-dasharray: 8 5;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+/* 중앙 영수·세계수 랜드마크 스프라이트 */
+.farm-landmark-piece {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 4;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.farm-landmark-svg {
+  width: 60px;
+  height: 60px;
+  filter: drop-shadow(0 4px 6px rgba(18, 66, 98, 0.28));
+  transition: transform 0.16s ease;
+}
+
+.farm-landmark-svg.is-world-tree {
+  width: 72px;
+  height: 78px;
+  margin-top: -16px;
+}
+
+.farm-landmark-piece:hover .farm-landmark-svg {
+  transform: scale(1.07);
+}
+
+.farm-landmark-plate {
+  margin-top: -4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf5 0%, #fef3c7 100%);
+  border: 1.5px solid #d99b26;
+  color: #784809;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(102, 65, 10, 0.22);
+}
+
+.farm-landmark-piece.is-yeongsu .farm-landmark-plate {
+  background: linear-gradient(180deg, #f5fcff 0%, #d9f2ff 100%);
+  border-color: #2b9be6;
+  color: #0e548a;
+}
+
+.farm-landmark-piece.is-selected .farm-landmark-plate {
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55);
+}
+
+/* 배치된 공간·동물·식물 오브젝트 스프라이트 */
+.farm-object-piece {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: grab;
+  z-index: 3;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.farm-object-piece:active {
+  cursor: grabbing;
+}
+
+.farm-object-piece.is-dragging {
+  z-index: 6;
+  opacity: 0.92;
+}
+
+.farm-sprite-svg {
+  width: 50px;
+  height: 50px;
+  filter: drop-shadow(0 3px 4px rgba(20, 42, 18, 0.24));
+  transition: transform 0.14s ease;
+}
+
+.farm-object-piece:hover .farm-sprite-svg {
+  transform: scale(1.1) translateY(-2px);
+}
+
+.farm-object-piece.is-selected .farm-sprite-svg {
+  transform: scale(1.12) translateY(-2px);
+  filter: drop-shadow(0 0 8px rgba(255, 245, 157, 0.95))
+    drop-shadow(0 4px 6px rgba(20, 42, 18, 0.3));
+}
+
+.farm-object-plate {
+  margin-top: -5px;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.95);
+  border: 1.3px solid #c29b68;
+  color: #3f2b15;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(34, 24, 12, 0.18);
+}
+
+.farm-object-piece.is-kind-animal .farm-object-plate {
+  border-color: #e08843;
+  color: #823d0b;
+}
+
+.farm-object-piece.is-kind-plant .farm-object-plate {
+  border-color: #26a16c;
+  color: #105c3c;
+}
+
+.farm-object-piece.is-selected .farm-object-plate {
+  background: #1d86e8;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.farm-object-piece.is-connect-origin .farm-object-plate {
+  background: #7c4dff;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+/* 중앙 랜드마크 클릭 카드 & 안내 배너 & 하단 범례 */
+.farm-landmark-card {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 10;
+  width: 280px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #9bd1a7;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 12px 28px rgba(22, 72, 42, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.farm-landmark-card small {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.farm-landmark-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.farm-landmark-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.farm-hint-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.94);
+  border: 1.2px solid #c9b07e;
+  color: #543e1f;
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(40, 32, 16, 0.14);
+}
+
+.farm-legend-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: #f6fbf7;
+  border-top: 1px solid #d5ead9;
+  flex-wrap: wrap;
+}
+
+.farm-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.farm-swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+}
+.farm-swatch.is-sacred_water {
+  background: #4ec6f7;
+}
+.farm-swatch.is-sanctuary {
+  background: #b6ebc6;
+}
+.farm-swatch.is-stone_plaza {
+  background: #d8e2ec;
+}
+.farm-swatch.is-farmland {
+  background: #9e6d43;
+}
+.farm-swatch.is-flower_garden {
+  background: #ff9ec4;
+}
+.farm-swatch.is-pasture {
+  background: #98d468;
+}
+.farm-swatch.is-water {
+  background: #47aee6;
+}
+.farm-swatch.is-forest {
+  background: #539441;
+}
+
+.farm-place-toggle {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.farm-place-toggle input {
+  width: auto;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* ============================================================================
  * 좁은 화면(반쪽 창 / 태블릿 / 모바일) 통합 반응형 레이아웃
  * ============================================================================ */
 
@@ -4280,10 +5049,27 @@ select {
     height: 400px;
   }
 
-  .sysmap-link-modal {
+  .sysmap-link-modal,
+  .farm-landmark-card {
     left: 12px;
     right: 12px;
     width: auto;
+  }
+
+  .farm-hint-banner {
+    white-space: normal;
+    text-align: center;
+    max-width: calc(100% - 24px);
+  }
+
+  .farm-picker-row {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .farm-picker-row-label {
+    width: auto;
+    padding-top: 0;
   }
 }
 

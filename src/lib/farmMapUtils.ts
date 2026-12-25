@@ -1,0 +1,899 @@
+import type { SystemMapKind, SystemMapNode } from './placeUtils';
+
+export const FARM_COLS = 16;
+export const FARM_ROWS = 11;
+export const FARM_TILE_SIZE = 64;
+export const FARM_MAP_WIDTH = FARM_COLS * FARM_TILE_SIZE; // 1024
+export const FARM_MAP_HEIGHT = FARM_ROWS * FARM_TILE_SIZE; // 704
+
+export type FarmTerrain =
+  | 'meadow'
+  | 'sanctuary'
+  | 'sacred_water'
+  | 'path'
+  | 'farmland'
+  | 'flower_garden'
+  | 'water'
+  | 'pasture'
+  | 'forest'
+  | 'stone_plaza'
+  | 'wood_floor'
+  | 'sand'
+  | 'snow'
+  | 'mountain';
+
+export const FARM_TERRAIN_LABELS: Record<FarmTerrain, string> = {
+  meadow: '풀밭',
+  sanctuary: '성역',
+  sacred_water: '영수 샘',
+  path: '오솔길',
+  farmland: '밭·경작지',
+  flower_garden: '꽃밭·정원',
+  water: '물·바다',
+  pasture: '목장·초원',
+  forest: '숲·수풀',
+  stone_plaza: '마을 광장',
+  wood_floor: '건물 마당',
+  sand: '모래·사막',
+  snow: '설원·빙하',
+  mountain: '산악·바위',
+};
+
+export interface FarmCenterLandmark {
+  id: string;
+  key: 'yeongsu' | 'world_tree';
+  title: string;
+  subtitle: string;
+  col: number;
+  row: number;
+  terrain: FarmTerrain;
+  description: string;
+}
+
+/**
+ * 16 x 11 타일 격자의 정중앙(행 5, 열 7·8)에 기본으로 고정 배치되는 영수와 세계수
+ */
+export const FARM_CENTER_LANDMARKS: FarmCenterLandmark[] = [
+  {
+    id: '__landmark_yeongsu__',
+    key: 'yeongsu',
+    title: '영수',
+    subtitle: '중앙 신성한 샘',
+    col: 7,
+    row: 5,
+    terrain: 'sacred_water',
+    description:
+      '농장 맵 정중앙에 맑게 솟아나는 영수(靈水)입니다. 세계수 바로 곁에서 주변의 모든 공간과 동식물에 생명력을 불어넣습니다.',
+  },
+  {
+    id: '__landmark_world_tree__',
+    key: 'world_tree',
+    title: '세계수',
+    subtitle: '중앙 수호 대수',
+    col: 8,
+    row: 5,
+    terrain: 'sanctuary',
+    description:
+      '농장 맵 정중앙에 뿌리내린 거대한 세계수입니다. 영수와 나란히 서서 사방에 배치되는 나라·마을·자연과 동식물의 중심축이 됩니다.',
+  },
+];
+
+export function isCenterLandmarkTile(col: number, row: number): boolean {
+  return FARM_CENTER_LANDMARKS.some((lm) => lm.col === col && lm.row === row);
+}
+
+export function tileToPixel(col: number, row: number): { x: number; y: number } {
+  const c = Math.max(0, Math.min(FARM_COLS - 1, Math.round(col)));
+  const r = Math.max(0, Math.min(FARM_ROWS - 1, Math.round(row)));
+  return {
+    x: c * FARM_TILE_SIZE + FARM_TILE_SIZE / 2,
+    y: r * FARM_TILE_SIZE + FARM_TILE_SIZE / 2,
+  };
+}
+
+export function pixelToTile(x: number, y: number): { col: number; row: number } {
+  const col = Math.max(0, Math.min(FARM_COLS - 1, Math.floor(x / FARM_TILE_SIZE)));
+  const row = Math.max(0, Math.min(FARM_ROWS - 1, Math.floor(y / FARM_TILE_SIZE)));
+  return { col, row };
+}
+
+export function tileKey(col: number, row: number): string {
+  return `${col},${row}`;
+}
+
+export function findNearestFreeTile(
+  preferredCol: number,
+  preferredRow: number,
+  occupied: Set<string>
+): { col: number; row: number } {
+  const clampCol = Math.max(0, Math.min(FARM_COLS - 1, Math.round(preferredCol)));
+  const clampRow = Math.max(0, Math.min(FARM_ROWS - 1, Math.round(preferredRow)));
+
+  if (!isCenterLandmarkTile(clampCol, clampRow) && !occupied.has(tileKey(clampCol, clampRow))) {
+    return { col: clampCol, row: clampRow };
+  }
+
+  let best: { col: number; row: number; dist: number } | null = null;
+  for (let r = 0; r < FARM_ROWS; r += 1) {
+    for (let c = 0; c < FARM_COLS; c += 1) {
+      if (isCenterLandmarkTile(c, r)) continue;
+      if (occupied.has(tileKey(c, r))) continue;
+      const dist = Math.hypot(c - clampCol, r - clampRow);
+      if (!best || dist < best.dist) {
+        best = { col: c, row: r, dist };
+      }
+    }
+  }
+  return best ? { col: best.col, row: best.row } : { col: 0, row: 0 };
+}
+
+// ============================================================================
+// 공간·동물·식물 이름/설명/유형 기반 자동 지형 추론 엔진
+// ============================================================================
+
+const WATER_KEYWORDS = [
+  '바다',
+  '해양',
+  '심해',
+  '호수',
+  '강가',
+  '강물',
+  '하천',
+  '폭포',
+  '연못',
+  '항구',
+  '해변',
+  '백사장',
+  '부두',
+  '섬',
+  '군도',
+  '온천',
+  '수로',
+  '운하',
+  '늪',
+  '습지',
+  '갯벌',
+  '수중',
+  '오징어',
+  '참치',
+  '문어',
+  '고래',
+  '상어',
+  '돌고래',
+  '물고기',
+  '어류',
+  '연어',
+  '잉어',
+  '붕어',
+  '금붕어',
+  '송어',
+  '고등어',
+  '멸치',
+  '갈치',
+  '광어',
+  '우럭',
+  '장어',
+  '새우',
+  '랍스터',
+  '꽃게',
+  '소라',
+  '조개',
+  '전복',
+  '해파리',
+  '불가사리',
+  '물개',
+  '바다표범',
+  '해달',
+  '수달',
+  '개구리',
+  '두꺼비',
+  '도롱뇽',
+  '거북',
+  '악어',
+  '오리',
+  '백조',
+  '갈매기',
+  '인어',
+  '해룡',
+  '크라켄',
+  '연꽃',
+  '수련',
+  '해초',
+  '미역',
+  '다시마',
+  '김',
+  '부레옥잠',
+  '수초',
+  '갈대',
+  '산호',
+  '해산물',
+  '바닷속',
+  '수생',
+];
+
+const SNOW_KEYWORDS = [
+  '설원',
+  '설산',
+  '빙하',
+  '빙원',
+  '만년설',
+  '얼음',
+  '빙결',
+  '겨울',
+  '극지',
+  '눈밭',
+  '눈산',
+  '북극',
+  '남극',
+  '툰드라',
+  '펭귄',
+  '북극곰',
+  '북극여우',
+  '눈표범',
+  '순록',
+  '설표',
+  '설화',
+  '빙설',
+];
+
+const SAND_KEYWORDS = [
+  '사막',
+  '황무지',
+  '모래',
+  '사구',
+  '오아시스',
+  '건조지대',
+  '황야',
+  '피라미드',
+  '선인장',
+  '낙타',
+  '전갈',
+  '사막여우',
+  '미어캣',
+  '방울뱀',
+  '야자수',
+];
+
+const MOUNTAIN_KEYWORDS = [
+  '산맥',
+  '고산',
+  '절벽',
+  '협곡',
+  '동굴',
+  '광산',
+  '화산',
+  '용암',
+  '암석',
+  '바위산',
+  '고원',
+  '분화구',
+  '석산',
+  '채석장',
+  '봉우리',
+  '독수리',
+  '매',
+  '수리',
+  '콘도르',
+  '산양',
+  '드래곤',
+  '용',
+  '와이번',
+  '그리핀',
+  '박쥐',
+  '골렘',
+];
+
+const FLOWER_KEYWORDS = [
+  '무궁화',
+  '장미',
+  '벚꽃',
+  '튤립',
+  '백합',
+  '해바라기',
+  '라벤더',
+  '동백',
+  '국화',
+  '진달래',
+  '개나리',
+  '철쭉',
+  '수국',
+  '카네이션',
+  '민들레',
+  '프리지아',
+  '데이지',
+  '제비꽃',
+  '안개꽃',
+  '코스모스',
+  '매화',
+  '목련',
+  '치자',
+  '은방울꽃',
+  '물망초',
+  '유채',
+  '라일락',
+  '히아신스',
+  '수선화',
+  '모란',
+  '작약',
+  '꽃밭',
+  '화원',
+  '정원',
+  '꽃길',
+  '온실',
+  '식물원',
+  '나비',
+  '꿀벌',
+  '벌새',
+  '꽃',
+];
+
+const FARMLAND_KEYWORDS = [
+  '밭',
+  '논',
+  '농장',
+  '농지',
+  '과수원',
+  '경작',
+  '재배',
+  '벼',
+  '쌀',
+  '보리',
+  '밀',
+  '귀리',
+  '옥수수',
+  '고추',
+  '감자',
+  '고구마',
+  '당근',
+  '배추',
+  '양배추',
+  '상추',
+  '시금치',
+  '양파',
+  '마늘',
+  '파',
+  '오이',
+  '가지',
+  '토마토',
+  '딸기',
+  '사과',
+  '복숭아',
+  '포도',
+  '귤',
+  '오렌지',
+  '레몬',
+  '수박',
+  '참외',
+  '멜론',
+  '호박',
+  '콩',
+  '팥',
+  '땅콩',
+  '녹차',
+  '차나무',
+  '커피',
+  '허브',
+  '약초',
+  '인삼',
+  '채소',
+  '곡물',
+  '작물',
+  '과일',
+  '열매',
+];
+
+const FOREST_KEYWORDS = [
+  '숲',
+  '삼림',
+  '밀림',
+  '정글',
+  '수풀',
+  '우림',
+  '계곡',
+  '수목원',
+  '나무',
+  '소나무',
+  '참나무',
+  '떡갈나무',
+  '자작나무',
+  '단풍나무',
+  '은행나무',
+  '버드나무',
+  '대나무',
+  '전나무',
+  '삼나무',
+  '버섯',
+  '이끼',
+  '고사리',
+  '덩굴',
+  '다람쥐',
+  '올빼미',
+  '부엉이',
+  '딱따구리',
+  '까마귀',
+  '까치',
+  '참새',
+  '멧돼지',
+  '곰',
+  '반달곰',
+  '호랑이',
+  '표범',
+  '늑대',
+  '여우',
+  '사슴',
+  '노루',
+  '고라니',
+  '너구리',
+  '오소리',
+  '고슴도치',
+  '원숭이',
+  '판다',
+  '코알라',
+  '부엉',
+  '요정',
+  '정령',
+  '엘프',
+  '드라이어드',
+];
+
+const PASTURE_KEYWORDS = [
+  '목장',
+  '초원',
+  '들판',
+  '평원',
+  '방목',
+  '축사',
+  '마구간',
+  '젖소',
+  '황소',
+  '송아지',
+  '강아지',
+  '개',
+  '고양이',
+  '야옹',
+  '말',
+  '조랑말',
+  '유니콘',
+  '페가수스',
+  '양',
+  '염소',
+  '돼지',
+  '닭',
+  '병아리',
+  '토끼',
+  '알파카',
+  '라마',
+  '당나귀',
+  '거위',
+  '칠면조',
+  '햄스터',
+  '기니피그',
+  '사자',
+  '기린',
+  '코끼리',
+  '얼룩말',
+  '치타',
+  '캥거루',
+];
+
+const STONE_PLAZA_KEYWORDS = [
+  '제국',
+  '왕국',
+  '공국',
+  '공화국',
+  '연방',
+  '국가',
+  '나라',
+  '수도',
+  '왕도',
+  '도시',
+  '성채',
+  '요새',
+  '성벽',
+  '왕궁',
+  '궁전',
+  '광장',
+  '시장',
+  '상업지구',
+  '마을',
+  '자치령',
+  '영지',
+  '길드',
+  '아카데미',
+  '신전',
+  '대성당',
+  '투기장',
+];
+
+const WOOD_FLOOR_KEYWORDS = [
+  '집',
+  '저택',
+  '별장',
+  '오두막',
+  '여관',
+  '주점',
+  '선술집',
+  '카페',
+  '빵집',
+  '상점',
+  '가게',
+  '공방',
+  '대장간',
+  '도서관',
+  '서재',
+  '연구소',
+  '실험실',
+  '학교',
+  '교실',
+  '병원',
+  '치료소',
+  '약국',
+  '창고',
+  '헛간',
+  '방',
+  '기숙사',
+  '사무실',
+  '작업실',
+];
+
+function hasAnyKeyword(text: string, keywords: string[]): boolean {
+  return keywords.some((kw) => text.includes(kw));
+}
+
+function matchTerrainFromText(text: string, kind: SystemMapKind): FarmTerrain | null {
+  const clean = text.trim().toLowerCase();
+  if (!clean) return null;
+
+  // 단일 글자 오탐 방지: "소" / "강" / "산" 등은 정확 단어 매칭 보조
+  const exactWords = clean.split(/[\s,./()[\]·\-_]+/).filter(Boolean);
+  const hasWord = (w: string) => exactWords.includes(w);
+
+  if (
+    hasAnyKeyword(clean, WATER_KEYWORDS) ||
+    hasWord('강') ||
+    hasWord('해') ||
+    hasWord('물')
+  ) {
+    return 'water';
+  }
+  if (hasAnyKeyword(clean, SNOW_KEYWORDS)) return 'snow';
+  if (hasAnyKeyword(clean, SAND_KEYWORDS)) return 'sand';
+  if (hasAnyKeyword(clean, MOUNTAIN_KEYWORDS) || hasWord('산')) return 'mountain';
+  if (hasAnyKeyword(clean, FLOWER_KEYWORDS)) return 'flower_garden';
+  if (hasAnyKeyword(clean, FARMLAND_KEYWORDS) || hasWord('배') || hasWord('무')) {
+    // '배'는 식물이거나 과일 문맥일 때만 밭으로 처리
+    if (hasWord('배') && kind !== 'plant' && !clean.includes('과일')) {
+      // pass
+    } else if (hasWord('무') && kind !== 'plant') {
+      // pass
+    } else {
+      return 'farmland';
+    }
+  }
+  if (hasAnyKeyword(clean, FOREST_KEYWORDS)) return 'forest';
+  if (hasAnyKeyword(clean, PASTURE_KEYWORDS) || hasWord('소')) {
+    if (hasWord('소') && kind !== 'animal' && !clean.includes('목장')) {
+      // pass
+    } else {
+      return 'pasture';
+    }
+  }
+  if (hasAnyKeyword(clean, WOOD_FLOOR_KEYWORDS)) return 'wood_floor';
+  if (hasAnyKeyword(clean, STONE_PLAZA_KEYWORDS)) return 'stone_plaza';
+
+  return null;
+}
+
+/**
+ * 공간·동물·식물의 이름, 설명, 유형을 분석해 가장 어울리는 농장 타일 지형을 자동으로 결정합니다.
+ */
+export function inferTerrainForNode(node: {
+  title: string;
+  description?: string;
+  kind: SystemMapKind;
+}): FarmTerrain {
+  // 1) 제목에서 먼저 최우선 추론
+  const fromTitle = matchTerrainFromText(node.title, node.kind);
+  if (fromTitle) return fromTitle;
+
+  // 2) 설명 본문에서 보조 추론
+  if (node.description) {
+    const fromDesc = matchTerrainFromText(node.description, node.kind);
+    if (fromDesc) return fromDesc;
+  }
+
+  // 3) 유형별 기본 어울리는 지형
+  switch (node.kind) {
+    case 'country':
+      return 'stone_plaza';
+    case 'city':
+      return 'stone_plaza';
+    case 'building':
+      return 'wood_floor';
+    case 'nature':
+      return 'forest';
+    case 'animal':
+      return 'pasture';
+    case 'plant':
+      return 'farmland';
+  }
+}
+
+// ============================================================================
+// 중앙 영수·세계수 주위 구역별 스마트 자동 배치 알고리즘
+// ============================================================================
+
+interface ZoneAnchor {
+  col: number;
+  row: number;
+}
+
+function getPreferredZoneAnchor(kind: SystemMapKind, terrain: FarmTerrain): ZoneAnchor {
+  // 수생 생물 및 물/바다 공간은 남동쪽 연못·바다 구역으로 자연스럽게 집결
+  if (terrain === 'water') return { col: 11.5, row: 8.2 };
+  // 설원·산악은 북동쪽 고지대
+  if (terrain === 'snow' || terrain === 'mountain') return { col: 13.0, row: 2.2 };
+  // 사막·모래는 남서쪽 외곽
+  if (terrain === 'sand') return { col: 2.2, row: 8.8 };
+  // 꽃밭은 중앙 서쪽/남서쪽 정원
+  if (terrain === 'flower_garden') return { col: 4.5, row: 6.4 };
+  // 밭·작물은 서쪽 농지 구역
+  if (terrain === 'farmland') return { col: 3.4, row: 4.8 };
+  // 목장·동물은 동쪽 목초지 구역
+  if (terrain === 'pasture') return { col: 12.2, row: 5.2 };
+  // 숲·자연은 북서·외곽 숲 구역
+  if (terrain === 'forest') return { col: 2.8, row: 2.2 };
+
+  // 나라·도시·건물은 중앙 북쪽 마을 광장·길 주변
+  switch (kind) {
+    case 'country':
+      return { col: 7.5, row: 2.0 };
+    case 'city':
+      return { col: 7.5, row: 3.0 };
+    case 'building':
+      return { col: 6.0, row: 3.2 };
+    case 'nature':
+      return { col: 3.0, row: 2.2 };
+    case 'animal':
+      return { col: 12.0, row: 5.2 };
+    case 'plant':
+      return { col: 3.6, row: 5.4 };
+  }
+}
+
+/**
+ * 선택된 항목들만 중앙의 영수(7,5)·세계수(8,5) 주위로 지형·유형 구역에 맞춰 겹침 없이 자동 배치합니다.
+ */
+export function computeFarmAutoLayout(
+  selectedNodes: SystemMapNode[]
+): Map<string, { col: number; row: number; x: number; y: number; terrain: FarmTerrain }> {
+  const result = new Map<
+    string,
+    { col: number; row: number; x: number; y: number; terrain: FarmTerrain }
+  >();
+  if (selectedNodes.length === 0) return result;
+
+  // 중앙 영수(7,5)와 세계수(8,5)는 영구 예약
+  const occupied = new Set<string>(
+    FARM_CENTER_LANDMARKS.map((lm) => tileKey(lm.col, lm.row))
+  );
+
+  // 같은 구역·유형끼리 보기 좋게 모이도록 정렬
+  const terrainOrder: FarmTerrain[] = [
+    'stone_plaza',
+    'wood_floor',
+    'flower_garden',
+    'farmland',
+    'pasture',
+    'water',
+    'forest',
+    'mountain',
+    'snow',
+    'sand',
+    'meadow',
+    'path',
+    'sanctuary',
+    'sacred_water',
+  ];
+
+  const enriched = selectedNodes
+    .map((node) => ({
+      node,
+      terrain: inferTerrainForNode(node),
+    }))
+    .sort((a, b) => {
+      const ta = terrainOrder.indexOf(a.terrain);
+      const tb = terrainOrder.indexOf(b.terrain);
+      if (ta !== tb) return ta - tb;
+      return a.node.title.localeCompare(b.node.title, 'ko', { numeric: true });
+    });
+
+  // 같은 지형 그룹별로 적당한 간격을 유지하며 배치할 수 있도록 좌표 계산
+  const placedCoords: { col: number; row: number; terrain: FarmTerrain }[] = [];
+
+  for (const item of enriched) {
+    const anchor = getPreferredZoneAnchor(item.node.kind, item.terrain);
+    let bestTile: { col: number; row: number } | null = null;
+    let bestScore = Infinity;
+
+    for (let r = 0; r < FARM_ROWS; r += 1) {
+      for (let c = 0; c < FARM_COLS; c += 1) {
+        if (occupied.has(tileKey(c, r))) continue;
+
+        // 중앙 영수/세계수 바로 위·아래 1칸은 광장 숨구멍으로 약간 후순위(항목이 많으면 사용 가능)
+        const distCenter = Math.min(
+          Math.hypot(c - 7, r - 5),
+          Math.hypot(c - 8, r - 5)
+        );
+        const centerBufferPenalty = distCenter < 1.35 ? 2.4 : 0;
+
+        // 앵커와의 거리
+        const anchorDist = Math.hypot(c - anchor.col, r - anchor.row);
+
+        // 같은 지형 항목과는 적당히 가깝게(1.4~2.5칸), 다른 지형 항목과는 조금 여유 있게
+        let crowdPenalty = 0;
+        let sameTerrainBonus = 0;
+        for (const p of placedCoords) {
+          const d = Math.hypot(c - p.col, r - p.row);
+          if (p.terrain === item.terrain) {
+            if (d < 1.15) {
+              crowdPenalty += 0.9; // 너무 딱 붙기보다 살짝 여유 (항목 많으면 붙음)
+            } else if (d <= 2.4) {
+              sameTerrainBonus -= 0.45; // 같은 지형끼리 자연스러운 군락 형성!
+            }
+          } else if (d < 1.6) {
+            crowdPenalty += 2.2;
+          }
+        }
+
+        // 가장자리보다 안쪽 선호 (자연/설원/산악/사막/물은 외곽도 자연스러움)
+        const isEdgeBiome =
+          item.terrain === 'forest' ||
+          item.terrain === 'snow' ||
+          item.terrain === 'mountain' ||
+          item.terrain === 'sand' ||
+          item.terrain === 'water';
+        const edgePenalty =
+          !isEdgeBiome && (c === 0 || c === FARM_COLS - 1 || r === 0 || r === FARM_ROWS - 1)
+            ? 1.5
+            : 0;
+
+        // 십자 메인 길(col=7,8 또는 row=5)은 가급적 길로 비워둠
+        const isMainRoad = (c === 7 || c === 8 || r === 5) && distCenter <= 4.5;
+        const roadPenalty = isMainRoad ? 1.8 : 0;
+
+        const score =
+          anchorDist + centerBufferPenalty + crowdPenalty + sameTerrainBonus + edgePenalty + roadPenalty;
+
+        if (score < bestScore) {
+          bestScore = score;
+          bestTile = { col: c, row: r };
+        }
+      }
+    }
+
+    const chosen = bestTile ?? findNearestFreeTile(anchor.col, anchor.row, occupied);
+    occupied.add(tileKey(chosen.col, chosen.row));
+    placedCoords.push({ col: chosen.col, row: chosen.row, terrain: item.terrain });
+
+    const px = tileToPixel(chosen.col, chosen.row);
+    result.set(item.node.id, {
+      col: chosen.col,
+      row: chosen.row,
+      x: px.x,
+      y: px.y,
+      terrain: item.terrain,
+    });
+  }
+
+  return result;
+}
+
+// ============================================================================
+// 배치된 공간·동물·식물에 맞춘 지형 자동 생성기 (16 x 11 타일 그리드)
+// ============================================================================
+
+export interface PlacedTileAssignment {
+  node: SystemMapNode;
+  col: number;
+  row: number;
+  terrain: FarmTerrain;
+}
+
+/**
+ * 배치된 모든 마커(공간·동물·식물)와 중앙 영수·세계수를 바탕으로
+ * 각 항목에 어울리는 지형과 주변 자연스러운 농장 타일을 자동 생성합니다.
+ */
+export function buildFarmTerrainGrid(assignments: PlacedTileAssignment[]): FarmTerrain[][] {
+  // 1) 기본 잔디밭 초기화
+  const grid: FarmTerrain[][] = Array.from({ length: FARM_ROWS }, () =>
+    Array.from({ length: FARM_COLS }, () => 'meadow' as FarmTerrain)
+  );
+
+  // 2) 중앙 성역(영수·세계수) 및 사방으로 뻗는 아늑한 농장 오솔길 생성
+  for (let c = 6; c <= 9; c += 1) {
+    for (let r = 4; r <= 6; r += 1) {
+      grid[r][c] = 'sanctuary';
+    }
+  }
+
+  // 북·남·서·동으로 이어지는 흙길
+  for (let r = 1; r <= 3; r += 1) {
+    grid[r][7] = 'path';
+    grid[r][8] = 'path';
+  }
+  for (let r = 7; r <= 9; r += 1) {
+    grid[r][7] = 'path';
+    grid[r][8] = 'path';
+  }
+  for (let c = 2; c <= 5; c += 1) {
+    grid[5][c] = 'path';
+  }
+  for (let c = 10; c <= 13; c += 1) {
+    grid[5][c] = 'path';
+  }
+
+  // 3) 배치된 각 항목의 위치와 어울리는 지형 기록
+  const nodeTileSet = new Set<string>();
+  const expandCandidates: { col: number; row: number; terrain: FarmTerrain }[] = [];
+
+  for (const item of assignments) {
+    if (isCenterLandmarkTile(item.col, item.row)) continue;
+    grid[item.row][item.col] = item.terrain;
+    nodeTileSet.add(tileKey(item.col, item.row));
+    expandCandidates.push({ col: item.col, row: item.row, terrain: item.terrain });
+  }
+
+  // 4) 배치된 항목의 지형을 인접 빈 풀밭 타일로 자연스럽게 1칸 확장(군락 느낌)
+  //    단, 중앙 성역·길·다른 항목 타일은 덮어쓰지 않음!
+  const expandableTerrains = new Set<FarmTerrain>([
+    'water',
+    'farmland',
+    'flower_garden',
+    'pasture',
+    'forest',
+    'snow',
+    'sand',
+    'mountain',
+    'stone_plaza',
+  ]);
+
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+
+  // 결정적 해시로 자연스러운 모양 연출
+  const deterministicPick = (c: number, r: number) => ((c * 31 + r * 17) % 5) < 3;
+
+  for (const src of expandCandidates) {
+    if (!expandableTerrains.has(src.terrain)) continue;
+    for (const [dc, dr] of dirs) {
+      const nc = src.col + dc;
+      const nr = src.row + dr;
+      if (nc < 0 || nc >= FARM_COLS || nr < 0 || nr >= FARM_ROWS) continue;
+      if (isCenterLandmarkTile(nc, nr)) continue;
+      if (nodeTileSet.has(tileKey(nc, nr))) continue;
+      if (grid[nr][nc] !== 'meadow') continue;
+
+      // 물·밭·목장·꽃밭·설원·사막·숲은 인접 1~2칸을 자연스럽게 확장
+      if (
+        src.terrain === 'water' ||
+        src.terrain === 'pasture' ||
+        src.terrain === 'snow' ||
+        src.terrain === 'sand' ||
+        deterministicPick(nc, nr)
+      ) {
+        grid[nr][nc] = src.terrain;
+      }
+    }
+  }
+
+  // 5) 중앙 영수(7,5)·세계수(8,5) 타일 최우선 고정
+  grid[5][7] = 'sacred_water';
+  grid[5][8] = 'sanctuary';
+
+  return grid;
+}

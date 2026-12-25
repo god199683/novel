@@ -26,6 +26,7 @@ export interface SystemMapNode {
   id: string;
   source: 'place' | 'creature';
   title: string;
+  description: string;
   kind: SystemMapKind;
   x: number;
   y: number;
@@ -82,15 +83,15 @@ export const ZONE_RADIUS_PRESETS = [
   { label: '대', value: 170 },
 ] as const;
 
-export const SYSTEM_MAP_WIDTH = 1000;
-export const SYSTEM_MAP_HEIGHT = 640;
+export const SYSTEM_MAP_WIDTH = 1024;
+export const SYSTEM_MAP_HEIGHT = 704;
 
 export const DEFAULT_PLACE_META: PlaceMeta = {
   placeType: 'city',
   world: '',
   parentId: null,
-  x: 500,
-  y: 320,
+  x: 480,
+  y: 224,
   hasPlaced: false,
   zoneRadius: 0,
   zoneLabel: '',
@@ -240,54 +241,48 @@ function clampMapCoord(x: number, y: number): { x: number; y: number } {
 }
 
 /**
- * 새 공간 생성 시 기존 마커와 겹치지 않는 깨끗한 좌표를 자동으로 계산합니다.
+ * 새 공간 생성 시 중앙 영수·세계수 및 기존 마커와 겹치지 않는 깨끗한 타일 좌표를 자동으로 계산합니다.
  */
 export function findNextAutoPosition(
   existingNodes: PlaceEntryNode[],
   placeType: PlaceType = 'city'
 ): { x: number; y: number } {
-  const placed = existingNodes.filter((n) => n.meta.hasPlaced);
-  const cx = SYSTEM_MAP_WIDTH / 2;
-  const cy = SYSTEM_MAP_HEIGHT / 2;
-
-  if (placed.length === 0) {
-    return { x: cx, y: cy };
+  const occupied = new Set<string>(['7,5', '8,5']);
+  for (const n of existingNodes) {
+    if (!n.meta.hasPlaced) continue;
+    const col = Math.max(0, Math.min(15, Math.floor(n.meta.x / 64)));
+    const row = Math.max(0, Math.min(10, Math.floor(n.meta.y / 64)));
+    occupied.add(`${col},${row}`);
   }
 
-  // 유형별 선호 반경과 시작 각도
-  const ringPref: Record<PlaceType, { r: number; angleOffset: number }> = {
-    country: { r: 120, angleOffset: -Math.PI / 2 },
-    city: { r: 175, angleOffset: -Math.PI / 4 },
-    building: { r: 220, angleOffset: Math.PI / 6 },
-    nature: { r: 265, angleOffset: Math.PI / 2 },
+  const prefTile: Record<PlaceType, { col: number; row: number }> = {
+    country: { col: 7, row: 2 },
+    city: { col: 8, row: 3 },
+    building: { col: 6, row: 3 },
+    nature: { col: 3, row: 2 },
   };
+  const pref = prefTile[placeType];
 
-  const pref = ringPref[placeType];
-  let best = { x: cx, y: cy };
-  let bestMinDist = -1;
+  let bestCol = pref.col;
+  let bestRow = pref.row;
+  let bestDist = Infinity;
 
-  // 나선형 후보점 중 기존 마커들과 가장 여유 있게 떨어진 좌표 선택
-  for (let ring = 0; ring < 5; ring += 1) {
-    const rx = pref.r + ring * 68;
-    const ry = rx * 0.64;
-    const steps = 12 + ring * 4;
-    for (let s = 0; s < steps; s += 1) {
-      const angle = pref.angleOffset + (s / steps) * Math.PI * 2;
-      const cand = clampMapCoord(cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry);
-      let minDist = Infinity;
-      for (const n of placed) {
-        const d = Math.hypot(cand.x - n.meta.x, cand.y - n.meta.y);
-        if (d < minDist) minDist = d;
-      }
-      if (minDist >= 135) return cand;
-      if (minDist > bestMinDist) {
-        bestMinDist = minDist;
-        best = cand;
+  for (let r = 0; r < 11; r += 1) {
+    for (let c = 0; c < 16; c += 1) {
+      if (occupied.has(`${c},${r}`)) continue;
+      const dist = Math.hypot(c - pref.col, r - pref.row);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestCol = c;
+        bestRow = r;
       }
     }
   }
 
-  return best;
+  return {
+    x: bestCol * 64 + 32,
+    y: bestRow * 64 + 32,
+  };
 }
 
 /**

@@ -109,7 +109,6 @@ import {
   type ItemMeta,
 } from '../lib/itemUtils';
 import {
-  computeAutoLayoutPositions,
   DEFAULT_PLACE_META,
   findNextAutoPosition,
   groupPlaceEntries,
@@ -123,6 +122,7 @@ import {
   type PlaceType,
   type SystemMapNode,
 } from '../lib/placeUtils';
+import { computeFarmAutoLayout } from '../lib/farmMapUtils';
 import {
   findCategoryForSpace,
   getAllCategoriesForSpace,
@@ -211,7 +211,11 @@ export function CategorySpaceView() {
   const [itemElectronicOnly, setItemElectronicOnly] = useState(false);
   const [placeViewMode, setPlaceViewMode] = useState<'map' | 'list'>('map');
   const [placeTypeFilter, setPlaceTypeFilter] = useState<PlaceTypeFilter>('all');
-  const [placeDraftSeed, setPlaceDraftSeed] = useState<{ x: number; y: number } | null>(null);
+  const [placeDraftSeed, setPlaceDraftSeed] = useState<{
+    x: number;
+    y: number;
+    hasPlaced: boolean;
+  } | null>(null);
   const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
@@ -821,6 +825,7 @@ export function CategorySpaceView() {
       id: n.entry.id,
       source: 'place',
       title: n.entry.title,
+      description: n.description,
       kind: n.meta.placeType,
       x: n.meta.x,
       y: n.meta.y,
@@ -832,6 +837,7 @@ export function CategorySpaceView() {
       id: c.entry.id,
       source: 'creature',
       title: c.entry.title,
+      description: c.description,
       kind: c.meta.kind,
       x: c.meta.x ?? 500,
       y: c.meta.y ?? 320,
@@ -925,7 +931,11 @@ export function CategorySpaceView() {
   const startCreate = () => {
     setDraftTitle('');
     setDraftContent('');
-    setPlaceDraftSeed(isPlaceCategory ? findNextAutoPosition(allPlaceNodes, 'city') : null);
+    setPlaceDraftSeed(
+      isPlaceCategory
+        ? { ...findNextAutoPosition(allPlaceNodes, 'city'), hasPlaced: false }
+        : null
+    );
     setError(null);
     setEditorMode('create');
   };
@@ -1434,46 +1444,42 @@ export function CategorySpaceView() {
     }));
   };
 
-  const handlePlaceUnplacedMapNode = async (node: SystemMapNode, x: number, y: number) => {
-    if (node.source === 'creature') {
-      await persistCreatureCoordsUpdate(node.id, x, y);
-    } else {
-      await persistPlaceMetaUpdate(node.id, (meta) => ({
-        ...meta,
-        x,
-        y,
-        hasPlaced: true,
-      }));
-    }
-    setSelectedId(node.id);
-    setEditorMode('view');
-    showToast(`「${node.title}」을(를) 시스템 맵에 배치했습니다.`);
-  };
-
-  const handleAutoLayoutPlaces = async () => {
+  const handleAutoLayoutPlaces = async (selectedIds: string[]) => {
     if (!id || allSystemMapNodes.length === 0) return;
-    const layoutMap = computeAutoLayoutPositions(allSystemMapNodes);
+    const selectedSet = new Set(selectedIds);
+    const chosenNodes = allSystemMapNodes.filter((n) => selectedSet.has(n.id));
+    const layoutMap = computeFarmAutoLayout(chosenNodes);
     const updates: { entry: NovelEntry; nextContent: string; optimistic: NovelEntry }[] = [];
 
     for (const node of allSystemMapNodes) {
       const nextPos = layoutMap.get(node.id);
-      if (!nextPos) continue;
+      const shouldPlace = Boolean(nextPos);
       let nextContent = node.entry.content;
+
       if (node.source === 'place') {
         const placeNode = placeNodeMap.get(node.id);
         if (!placeNode) continue;
-        const nextMeta: PlaceMeta = {
-          ...placeNode.meta,
-          x: nextPos.x,
-          y: nextPos.y,
-          hasPlaced: true,
-        };
+        if (!shouldPlace && !placeNode.meta.hasPlaced) continue;
+        const nextMeta: PlaceMeta = shouldPlace
+          ? {
+              ...placeNode.meta,
+              x: nextPos!.x,
+              y: nextPos!.y,
+              hasPlaced: true,
+            }
+          : {
+              ...placeNode.meta,
+              hasPlaced: false,
+            };
         nextContent = serializePlaceContent(nextMeta, placeNode.description);
       } else {
         const creatureNode = allCreatureMapNodes.find((c) => c.entry.id === node.id);
         if (!creatureNode) continue;
+        if (!shouldPlace && !creatureNode.meta.hasPlaced) continue;
         nextContent = serializeCreatureContent(
-          { ...creatureNode.meta, x: nextPos.x, y: nextPos.y, hasPlaced: true },
+          shouldPlace
+            ? { ...creatureNode.meta, x: nextPos!.x, y: nextPos!.y, hasPlaced: true }
+            : { kind: creatureNode.meta.kind, hasPlaced: false },
           creatureNode.description
         );
       }
@@ -1488,7 +1494,11 @@ export function CategorySpaceView() {
     }
 
     if (updates.length === 0) {
-      showToast('이미 깔끔하게 배치되어 있습니다.');
+      showToast(
+        chosenNodes.length === 0
+          ? '선택된 항목이 없어 배치된 항목을 비웠습니다.'
+          : '선택한 항목이 이미 깔끔하게 배치되어 있습니다.'
+      );
       return;
     }
 
@@ -1503,7 +1513,11 @@ export function CategorySpaceView() {
       const savedMap = new Map(saved.map((e) => [e.id, e]));
       setAllSpaceEntries((prev) => prev.map((e) => savedMap.get(e.id) ?? e));
       for (const s of saved) upsertCachedEntry(userId, id, s);
-      showToast(`${updates.length}개 항목(공간·동식물)을 자동 배치했습니다.`);
+      showToast(
+        chosenNodes.length > 0
+          ? `선택한 ${chosenNodes.length}개 항목을 영수·세계수 주위로 자동 배치했습니다.`
+          : '맵의 배치 항목을 모두 내렸습니다.'
+      );
     } catch {
       const origMap = new Map(updates.map((u) => [u.entry.id, u.entry]));
       setAllSpaceEntries((prev) => prev.map((e) => origMap.get(e.id) ?? e));
@@ -1682,7 +1696,7 @@ export function CategorySpaceView() {
                 onClick={() => setPlaceViewMode('map')}
               >
                 <MapIcon size={14} />
-                시스템 맵
+                농장 맵
               </button>
               <button
                 type="button"
@@ -1738,12 +1752,11 @@ export function CategorySpaceView() {
                   setError(null);
                 }}
                 onCreateAtPoint={(coords) => {
-                  setPlaceDraftSeed(coords);
+                  setPlaceDraftSeed({ ...coords, hasPlaced: true });
                   setError(null);
                   setEditorMode('create');
                 }}
                 onMoveNode={handleMoveMapNode}
-                onPlaceUnplacedNode={handlePlaceUnplacedMapNode}
                 onAutoLayout={handleAutoLayoutPlaces}
                 onUpsertConnection={handleUpsertPlaceConnection}
                 onRemoveConnection={handleRemovePlaceConnection}
@@ -3652,7 +3665,7 @@ export function CategorySpaceView() {
                             ...DEFAULT_PLACE_META,
                             x: placeDraftSeed.x,
                             y: placeDraftSeed.y,
-                            hasPlaced: true,
+                            hasPlaced: placeDraftSeed.hasPlaced,
                           }
                         : null
                   }

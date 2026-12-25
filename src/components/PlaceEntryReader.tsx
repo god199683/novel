@@ -4,6 +4,11 @@ import {
   type PlaceEntryNode,
   type PlaceMeta,
 } from '../lib/placeUtils';
+import {
+  FARM_TERRAIN_LABELS,
+  inferTerrainForNode,
+  pixelToTile,
+} from '../lib/farmMapUtils';
 import type { NovelEntry } from '../types/novel';
 
 interface PlaceEntryReaderProps {
@@ -29,6 +34,13 @@ export function PlaceEntryReader({
   onEdit,
   onDelete,
 }: PlaceEntryReaderProps) {
+  const tile = pixelToTile(meta.x, meta.y);
+  const terrain = inferTerrainForNode({
+    title: entry.title,
+    description,
+    kind: meta.placeType,
+  });
+
   return (
     <article className="entry-reader">
       <div className="entry-reader-head">
@@ -37,9 +49,12 @@ export function PlaceEntryReader({
             <span className={`place-type-badge is-${meta.placeType}`}>
               {PLACE_TYPE_LABELS[meta.placeType]}
             </span>
+            <span className="pattern-class-badge">
+              지형: {FARM_TERRAIN_LABELS[terrain]}
+            </span>
             {meta.hasPlaced && (
               <span className="pattern-class-badge">
-                <Crosshair size={11} /> X {Math.round(meta.x)} · Y {Math.round(meta.y)}
+                <Crosshair size={11} /> 타일 ({tile.col + 1}, {tile.row + 1})
               </span>
             )}
           </div>

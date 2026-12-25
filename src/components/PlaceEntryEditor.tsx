@@ -7,6 +7,11 @@ import {
   type PlaceMeta,
   type PlaceType,
 } from '../lib/placeUtils';
+import {
+  FARM_TERRAIN_LABELS,
+  inferTerrainForNode,
+  pixelToTile,
+} from '../lib/farmMapUtils';
 
 interface PlaceEntryEditorProps {
   mode: 'create' | 'edit';
@@ -34,6 +39,9 @@ export function PlaceEntryEditor({
   const base = initialMeta ?? DEFAULT_PLACE_META;
 
   const [placeType, setPlaceType] = useState<PlaceType>(base.placeType);
+  const [placeOnMap, setPlaceOnMap] = useState<boolean>(
+    mode === 'edit' ? base.hasPlaced : Boolean(initialMeta?.hasPlaced)
+  );
   const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
   const [description, setDescription] = useState(mode === 'edit' ? initialDescription : '');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -41,10 +49,18 @@ export function PlaceEntryEditor({
   useEffect(() => {
     const next = initialMeta ?? DEFAULT_PLACE_META;
     setPlaceType(next.placeType);
+    setPlaceOnMap(mode === 'edit' ? next.hasPlaced : Boolean(initialMeta?.hasPlaced));
     setTitle(mode === 'edit' ? initialTitle : '');
     setDescription(mode === 'edit' ? initialDescription : '');
     setLocalError(null);
   }, [mode, initialMeta, initialTitle, initialDescription]);
+
+  const tile = pixelToTile(base.x, base.y);
+  const previewTerrain = inferTerrainForNode({
+    title,
+    description,
+    kind: placeType,
+  });
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -63,7 +79,7 @@ export function PlaceEntryEditor({
         parentId: null,
         zoneRadius: 0,
         zoneLabel: '',
-        hasPlaced: mode === 'create' ? true : baseMeta.hasPlaced,
+        hasPlaced: placeOnMap,
       },
       description,
     });
@@ -115,13 +131,22 @@ export function PlaceEntryEditor({
         </div>
       </div>
 
-      {/* 시스템 맵 좌표 안내 */}
+      {/* 농장 맵 타일 & 자동 지형 미리보기 */}
       <div className="place-coord-bar">
         <Crosshair size={13} />
         <span>
-          시스템 맵 좌표: <strong>X {Math.round(base.x)}</strong> ·{' '}
-          <strong>Y {Math.round(base.y)}</strong> (맵에서 마커를 드래그해 자유롭게 위치 이동 가능)
+          농장 맵 타일: <strong>({tile.col + 1}, {tile.row + 1})</strong> · 자동 지형:{' '}
+          <strong>{FARM_TERRAIN_LABELS[previewTerrain]}</strong>
         </span>
+        <label className="farm-place-toggle">
+          <input
+            type="checkbox"
+            checked={placeOnMap}
+            onChange={(e) => setPlaceOnMap(e.target.checked)}
+            disabled={saving}
+          />
+          <span>농장 맵에 배치</span>
+        </label>
       </div>
 
       {/* 공간 이름 */}
