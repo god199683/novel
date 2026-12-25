@@ -4,6 +4,9 @@ export type CreatureKind = 'animal' | 'plant';
 
 export interface CreatureMeta {
   kind: CreatureKind;
+  x?: number;
+  y?: number;
+  hasPlaced?: boolean;
 }
 
 export const CREATURE_KIND_LIST: CreatureKind[] = ['animal', 'plant'];
@@ -16,7 +19,13 @@ export const CREATURE_KIND_LABELS: Record<CreatureKind, string> = {
 const CREATURE_HEADER_REGEX = /^<!--creature:(\{[^\n]+\})-->\n?/;
 
 export function serializeCreatureContent(meta: CreatureMeta, description: string): string {
-  const header = `<!--creature:${JSON.stringify({ kind: meta.kind })}-->`;
+  const payload: CreatureMeta = { kind: meta.kind };
+  if (meta.hasPlaced && typeof meta.x === 'number' && typeof meta.y === 'number') {
+    payload.x = Math.round(meta.x);
+    payload.y = Math.round(meta.y);
+    payload.hasPlaced = true;
+  }
+  const header = `<!--creature:${JSON.stringify(payload)}-->`;
   return description.trim() ? `${header}\n${description}` : header;
 }
 
@@ -32,8 +41,16 @@ export function parseCreatureContent(content: string): {
     const parsed = JSON.parse(match[1]) as Partial<CreatureMeta>;
     const kind: CreatureKind =
       parsed.kind === 'animal' || parsed.kind === 'plant' ? parsed.kind : 'animal';
+    const hasCoords =
+      Boolean(parsed.hasPlaced) &&
+      typeof parsed.x === 'number' &&
+      Number.isFinite(parsed.x) &&
+      typeof parsed.y === 'number' &&
+      Number.isFinite(parsed.y);
     return {
-      meta: { kind },
+      meta: hasCoords
+        ? { kind, x: parsed.x, y: parsed.y, hasPlaced: true }
+        : { kind },
       description: content.slice(match[0].length),
     };
   } catch {

@@ -50,7 +50,10 @@ export function CreatureEntryEditor({
 
     await onSave({
       title: title.trim(),
-      meta: { kind },
+      meta: {
+        ...(initialMeta ?? {}),
+        kind,
+      },
       description,
     });
   };

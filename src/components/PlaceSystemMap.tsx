@@ -7,34 +7,38 @@ import {
   Home,
   Maximize2,
   MousePointer2,
+  PawPrint,
   Plus,
   Radio,
   Sparkles,
+  Sprout,
   Trash2,
   Trees,
+  Wand2,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import {
-  PLACE_TYPE_COLORS,
-  PLACE_TYPE_LABELS,
   SYSTEM_MAP_HEIGHT,
+  SYSTEM_MAP_KIND_COLORS,
+  SYSTEM_MAP_KIND_LABELS,
   SYSTEM_MAP_WIDTH,
   type PlaceConnectionKind,
-  type PlaceEntryNode,
-  type PlaceType,
+  type SystemMapKind,
+  type SystemMapNode,
 } from '../lib/placeUtils';
 
 type MapToolMode = 'select' | 'place' | 'road' | 'portal';
 
 interface PlaceSystemMapProps {
-  allNodes: PlaceEntryNode[];
+  allNodes: SystemMapNode[];
   selectedId: string | null;
-  onSelectPlace: (entryId: string) => void;
+  onSelectNode: (node: SystemMapNode) => void;
   onCreateAtPoint: (coords: { x: number; y: number }) => void;
-  onMovePlace: (entryId: string, x: number, y: number) => Promise<void>;
-  onPlaceUnplaced: (entryId: string, x: number, y: number) => Promise<void>;
+  onMoveNode: (node: SystemMapNode, x: number, y: number) => Promise<void>;
+  onPlaceUnplacedNode: (node: SystemMapNode, x: number, y: number) => Promise<void>;
+  onAutoLayout: () => Promise<void>;
   onUpsertConnection: (
     fromId: string,
     toId: string,
@@ -44,8 +48,8 @@ interface PlaceSystemMapProps {
   onRemoveConnection: (fromId: string, toId: string) => Promise<void>;
 }
 
-function getPlaceIcon(type: PlaceType) {
-  switch (type) {
+function getMapNodeIcon(kind: SystemMapKind) {
+  switch (kind) {
     case 'country':
       return Flag;
     case 'city':
@@ -54,20 +58,28 @@ function getPlaceIcon(type: PlaceType) {
       return Home;
     case 'nature':
       return Trees;
+    case 'animal':
+      return PawPrint;
+    case 'plant':
+      return Sprout;
   }
 }
 
 export function PlaceSystemMap({
   allNodes,
   selectedId,
-  onSelectPlace,
+  onSelectNode,
   onCreateAtPoint,
-  onMovePlace,
-  onPlaceUnplaced,
+  onMoveNode,
+  onPlaceUnplacedNode,
+  onAutoLayout,
   onUpsertConnection,
   onRemoveConnection,
 }: PlaceSystemMapProps) {
   const [toolMode, setToolMode] = useState<MapToolMode>('select');
+  const [autoLayouting, setAutoLayouting] = useState(false);
+  const [showAnimals, setShowAnimals] = useState(true);
+  const [showPlants, setShowPlants] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [cursorCoords, setCursorCoords] = useState({ x: 500, y: 320 });
@@ -98,7 +110,7 @@ export function PlaceSystemMap({
     moved: boolean;
   } | null>(null);
   const markerDragRef = useRef<{
-    id: string;
+    node: SystemMapNode;
     pointerId: number;
     startClientX: number;
     startClientY: number;
@@ -107,45 +119,64 @@ export function PlaceSystemMap({
   } | null>(null);
 
   const nodeMap = useMemo(() => {
-    const map = new Map<string, PlaceEntryNode>();
-    for (const n of allNodes) map.set(n.entry.id, n);
+    const map = new Map<string, SystemMapNode>();
+    for (const n of allNodes) map.set(n.id, n);
     return map;
   }, [allNodes]);
 
-  const placedNodes = useMemo(
-    () => allNodes.filter((n) => n.meta.hasPlaced),
+  const animalCount = useMemo(
+    () => allNodes.filter((n) => n.kind === 'animal').length,
     [allNodes]
   );
-  const unplacedNodes = useMemo(
-    () => allNodes.filter((n) => !n.meta.hasPlaced),
+  const plantCount = useMemo(
+    () => allNodes.filter((n) => n.kind === 'plant').length,
     [allNodes]
   );
 
-  const getEffectivePos = (node: PlaceEntryNode) => {
-    if (draggingNode && draggingNode.id === node.entry.id) {
+  const visibleNodes = useMemo(
+    () =>
+      allNodes.filter((n) => {
+        if (n.kind === 'animal' && !showAnimals) return false;
+        if (n.kind === 'plant' && !showPlants) return false;
+        return true;
+      }),
+    [allNodes, showAnimals, showPlants]
+  );
+
+  const placedNodes = useMemo(
+    () => visibleNodes.filter((n) => n.hasPlaced),
+    [visibleNodes]
+  );
+  const unplacedNodes = useMemo(
+    () => visibleNodes.filter((n) => !n.hasPlaced),
+    [visibleNodes]
+  );
+
+  const getEffectivePos = (node: SystemMapNode) => {
+    if (draggingNode && draggingNode.id === node.id) {
       return { x: draggingNode.x, y: draggingNode.y };
     }
-    return { x: node.meta.x, y: node.meta.y };
+    return { x: node.x, y: node.y };
   };
 
   const visibleEdges = useMemo(() => {
-    const placedSet = new Map<string, PlaceEntryNode>();
-    for (const n of placedNodes) placedSet.set(n.entry.id, n);
+    const placedSet = new Map<string, SystemMapNode>();
+    for (const n of placedNodes) placedSet.set(n.id, n);
 
     const seen = new Set<string>();
     const edges: {
       key: string;
-      from: PlaceEntryNode;
-      to: PlaceEntryNode;
+      from: SystemMapNode;
+      to: SystemMapNode;
       kind: PlaceConnectionKind;
       label: string;
     }[] = [];
 
     for (const node of placedNodes) {
-      for (const conn of node.meta.connections) {
+      for (const conn of node.connections) {
         const target = placedSet.get(conn.targetId);
-        if (!target || target.entry.id === node.entry.id) continue;
-        const pairKey = [node.entry.id, target.entry.id].sort().join('::');
+        if (!target || target.id === node.id) continue;
+        const pairKey = [node.id, target.id].sort().join('::');
         if (seen.has(pairKey)) continue;
         seen.add(pairKey);
         edges.push({
@@ -211,7 +242,7 @@ export function PlaceSystemMap({
       const moved = Math.hypot(dx, dy) > 3;
       const nx = Math.max(24, Math.min(SYSTEM_MAP_WIDTH - 24, Math.round(drag.origX + dx)));
       const ny = Math.max(24, Math.min(SYSTEM_MAP_HEIGHT - 24, Math.round(drag.origY + dy)));
-      setDraggingNode({ id: drag.id, x: nx, y: ny, moved });
+      setDraggingNode({ id: drag.node.id, x: nx, y: ny, moved });
       return;
     }
 
@@ -230,8 +261,8 @@ export function PlaceSystemMap({
       markerDragRef.current = null;
       const latest = draggingNode;
       setDraggingNode(null);
-      if (latest && latest.id === drag.id && latest.moved) {
-        await onMovePlace(drag.id, latest.x, latest.y);
+      if (latest && latest.id === drag.node.id && latest.moved) {
+        await onMoveNode(drag.node, latest.x, latest.y);
       }
       return;
     }
@@ -251,20 +282,22 @@ export function PlaceSystemMap({
 
   const handleMarkerPointerDown = (
     e: ReactPointerEvent<HTMLButtonElement>,
-    node: PlaceEntryNode
+    node: SystemMapNode
   ) => {
     e.stopPropagation();
     if (e.button !== 0) return;
 
     if (toolMode === 'road' || toolMode === 'portal') {
+      // 경로·포털 연결은 공간(place) 마커끼리 지원
+      if (node.source !== 'place') return;
       if (!connectStartId) {
-        setConnectStartId(node.entry.id);
-      } else if (connectStartId === node.entry.id) {
+        setConnectStartId(node.id);
+      } else if (connectStartId === node.id) {
         setConnectStartId(null);
       } else {
         setLinkModal({
           fromId: connectStartId,
-          toId: node.entry.id,
+          toId: node.id,
           kind: toolMode,
           label: '',
           isExisting: false,
@@ -274,19 +307,19 @@ export function PlaceSystemMap({
       return;
     }
 
-    onSelectPlace(node.entry.id);
+    onSelectNode(node);
     if (viewportRef.current) {
       viewportRef.current.setPointerCapture(e.pointerId);
     }
     markerDragRef.current = {
-      id: node.entry.id,
+      node,
       pointerId: e.pointerId,
       startClientX: e.clientX,
       startClientY: e.clientY,
-      origX: node.meta.x,
-      origY: node.meta.y,
+      origX: node.x,
+      origY: node.y,
     };
-    setDraggingNode({ id: node.entry.id, x: node.meta.x, y: node.meta.y, moved: false });
+    setDraggingNode({ id: node.id, x: node.x, y: node.y, moved: false });
   };
 
   const handleZoom = (delta: number) => {
@@ -309,7 +342,7 @@ export function PlaceSystemMap({
             <Radio size={12} className="sysmap-pulse-icon" />
             SYSTEM MAP
           </span>
-          <span className="sysmap-count-summary">배치됨 {placedNodes.length}곳</span>
+          <span className="sysmap-count-summary">배치됨 {placedNodes.length}개</span>
         </div>
 
         <div className="sysmap-zoom-group">
@@ -393,6 +426,45 @@ export function PlaceSystemMap({
             포털 연결
           </button>
         </div>
+
+        <div className="sysmap-tool-group">
+          <button
+            type="button"
+            className={`sysmap-tool-btn is-animal ${showAnimals ? 'is-active' : ''}`}
+            onClick={() => setShowAnimals((prev) => !prev)}
+            title="생명체 공간의 동물 표시"
+          >
+            <PawPrint size={12} />
+            동물 {animalCount > 0 ? `(${animalCount})` : ''}
+          </button>
+          <button
+            type="button"
+            className={`sysmap-tool-btn is-plant ${showPlants ? 'is-active' : ''}`}
+            onClick={() => setShowPlants((prev) => !prev)}
+            title="생명체 공간의 식물 표시"
+          >
+            <Sprout size={12} />
+            식물 {plantCount > 0 ? `(${plantCount})` : ''}
+          </button>
+          <button
+            type="button"
+            className="sysmap-tool-btn is-auto-layout"
+            disabled={allNodes.length === 0 || autoLayouting}
+            onClick={async () => {
+              setAutoLayouting(true);
+              try {
+                await onAutoLayout();
+                handleResetView();
+              } finally {
+                setAutoLayouting(false);
+              }
+            }}
+            title="공간과 동물·식물 마커를 겹치지 않게 자동으로 깔끔히 배치합니다"
+          >
+            <Wand2 size={13} />
+            {autoLayouting ? '배치 중...' : '자동 배치'}
+          </button>
+        </div>
       </div>
 
       {/* 모드 안내 배너 */}
@@ -402,7 +474,7 @@ export function PlaceSystemMap({
             <span>맵의 원하는 위치를 클릭하면 그 좌표에 새 공간을 바로 추가합니다.</span>
           ) : connectStartNode ? (
             <span>
-              <strong>「{connectStartNode.entry.title}」</strong>에서 연결할 대상 공간 마커를 클릭해
+              <strong>「{connectStartNode.title}」</strong>에서 연결할 대상 공간 마커를 클릭해
               주세요.
             </span>
           ) : (
@@ -473,8 +545,8 @@ export function PlaceSystemMap({
                   onClick={(ev) => {
                     ev.stopPropagation();
                     setLinkModal({
-                      fromId: edge.from.entry.id,
-                      toId: edge.to.entry.id,
+                      fromId: edge.from.id,
+                      toId: edge.to.id,
                       kind: edge.kind,
                       label: edge.label,
                       isExisting: true,
@@ -541,30 +613,30 @@ export function PlaceSystemMap({
           {/* 마커(핀) 레이어 */}
           {placedNodes.map((node) => {
             const pos = getEffectivePos(node);
-            const Icon = getPlaceIcon(node.meta.placeType);
-            const color = PLACE_TYPE_COLORS[node.meta.placeType];
-            const isSelected = node.entry.id === selectedId;
-            const isConnectOrigin = node.entry.id === connectStartId;
+            const Icon = getMapNodeIcon(node.kind);
+            const color = SYSTEM_MAP_KIND_COLORS[node.kind];
+            const isSelected = node.id === selectedId;
+            const isConnectOrigin = node.id === connectStartId;
 
             return (
               <button
-                key={node.entry.id}
+                key={node.id}
                 type="button"
-                className={`sysmap-marker ${isSelected ? 'is-selected' : ''} ${
-                  isConnectOrigin ? 'is-connect-origin' : ''
-                }`}
+                className={`sysmap-marker ${node.source === 'creature' ? 'is-creature-marker' : ''} ${
+                  isSelected ? 'is-selected' : ''
+                } ${isConnectOrigin ? 'is-connect-origin' : ''}`}
                 style={{
                   left: pos.x,
                   top: pos.y,
                   ['--marker-color' as string]: color,
                 }}
                 onPointerDown={(e) => handleMarkerPointerDown(e, node)}
-                title={`${node.entry.title} (${PLACE_TYPE_LABELS[node.meta.placeType]})`}
+                title={`${node.title} (${SYSTEM_MAP_KIND_LABELS[node.kind]})`}
               >
                 <span className="sysmap-marker-pin">
                   <Icon size={15} strokeWidth={2.2} />
                 </span>
-                <span className="sysmap-marker-label">{node.entry.title}</span>
+                <span className="sysmap-marker-label">{node.title}</span>
               </button>
             );
           })}
@@ -573,8 +645,8 @@ export function PlaceSystemMap({
         {placedNodes.length === 0 && (
           <div className="sysmap-empty-overlay">
             <p>
-              맵 빈 곳을 <strong>더블클릭</strong>하거나 상단 <strong>[새 공간 찍기]</strong>로
-              장소를 배치해 보세요.
+              맵 빈 곳을 <strong>더블클릭</strong>하거나 상단 <strong>[자동 배치]</strong>로
+              공간·동식물을 한 번에 배치해 보세요.
             </p>
           </div>
         )}
@@ -599,8 +671,8 @@ export function PlaceSystemMap({
               </button>
             </div>
             <p className="sysmap-link-modal-pair">
-              {nodeMap.get(linkModal.fromId)?.entry.title ?? '공간'} ↔{' '}
-              {nodeMap.get(linkModal.toId)?.entry.title ?? '공간'}
+              {nodeMap.get(linkModal.fromId)?.title ?? '공간'} ↔{' '}
+              {nodeMap.get(linkModal.toId)?.title ?? '공간'}
             </p>
             <div className="relation-seg-row is-two">
               <button
@@ -661,11 +733,11 @@ export function PlaceSystemMap({
 
       {unplacedNodes.length > 0 && (
         <div className="sysmap-unplaced-tray">
-          <span className="sysmap-unplaced-label">미배치 공간 ({unplacedNodes.length}):</span>
+          <span className="sysmap-unplaced-label">미배치 ({unplacedNodes.length}):</span>
           <div className="sysmap-unplaced-chips">
             {unplacedNodes.map((node, idx) => (
               <button
-                key={node.entry.id}
+                key={node.id}
                 type="button"
                 className="mini-chip"
                 onClick={() => {
@@ -673,11 +745,11 @@ export function PlaceSystemMap({
                   const row = Math.floor(idx / 5);
                   const tx = 220 + col * 140;
                   const ty = 180 + row * 110;
-                  onPlaceUnplaced(node.entry.id, tx, ty);
+                  onPlaceUnplacedNode(node, tx, ty);
                 }}
-                title="클릭하면 시스템 맵에 마커로 배치됩니다"
+                title="클릭하면 시스템 맵에 배치됩니다 (상단 [자동 배치]로 한 번에 배치 가능)"
               >
-                + {node.entry.title}
+                + {node.title} ({SYSTEM_MAP_KIND_LABELS[node.kind]})
               </button>
             ))}
           </div>
