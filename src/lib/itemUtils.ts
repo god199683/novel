@@ -1704,6 +1704,638 @@ export function inferItemClassification(rawTitle: string): ItemClassificationRes
   return null;
 }
 
+// ============================================================================
+// 내장 사전에 없는 물품명용 무료 위키백과 · 위키낱말사전 보조 자동 분류기
+// (외부 유료 API 없이 무료 MediaWiki 공개 API 사용, 분류만 추론)
+// ============================================================================
+
+const WIKI_ITEM_CACHE = new Map<string, ItemClassificationResult | null>();
+
+interface WikiClassifyRule {
+  major: string;
+  minor: string;
+  sub: string;
+  keywords: string[];
+  isElectronic?: boolean;
+}
+
+const WIKI_ITEM_CLASSIFY_RULES: WikiClassifyRule[] = [
+  // 탈것
+  {
+    major: '탈것',
+    minor: '공',
+    sub: '항공기',
+    keywords: ['항공기', '비행기', '전투기', '여객기', '헬리콥터', '우주선', '로켓', '글라이더', '회전익기'],
+  },
+  {
+    major: '탈것',
+    minor: '공',
+    sub: '비행선',
+    keywords: ['비행선', '열기구', '기구(항공)', '체펠린'],
+  },
+  {
+    major: '탈것',
+    minor: '해',
+    sub: '선박',
+    keywords: ['선박', '군함', '전함', '잠수함', '여객선', '화물선', '범선', '항해', '크루즈선', '어선', '유조선'],
+  },
+  {
+    major: '탈것',
+    minor: '해',
+    sub: '보트',
+    keywords: ['보트', '카약', '카누', '뗏목', '요트', '수상오토바이', '호버크래프트'],
+  },
+  {
+    major: '탈것',
+    minor: '육',
+    sub: '이륜',
+    keywords: ['이륜차', '자전거', '오토바이', '모터사이클', '스쿠터', '킥보드'],
+  },
+  {
+    major: '탈것',
+    minor: '육',
+    sub: '마차',
+    keywords: ['마차', '수레', '가마', '썰매', '인력거'],
+  },
+  {
+    major: '탈것',
+    minor: '육',
+    sub: '차량',
+    keywords: ['자동차', '승용차', '상용차', '화물차', '트럭', '버스', '철도 차량', '열차', '기차', '전차', '장갑차', '건설기계', '차량'],
+  },
+
+  // 의류
+  {
+    major: '의류',
+    minor: '내의',
+    sub: '',
+    keywords: ['속옷', '내의', '란제리', '잠옷', '파자마', '양말', '스타킹', '코르셋'],
+  },
+  {
+    major: '의류',
+    minor: '액세서리',
+    sub: '귀',
+    keywords: ['이어폰', '헤드폰', '헤드셋', '귀걸이', '이어링', '귀마개', '보청기'],
+  },
+  {
+    major: '의류',
+    minor: '액세서리',
+    sub: '목',
+    keywords: ['목걸이', '네크리스', '스카프', '머플러', '목도리', '넥타이', '초커'],
+  },
+  {
+    major: '의류',
+    minor: '액세서리',
+    sub: '손',
+    keywords: ['반지', '팔찌', '손목시계', '스마트워치', '장갑', '벙어리장갑'],
+  },
+  {
+    major: '의류',
+    minor: '액세서리',
+    sub: '물품',
+    keywords: [
+      '신발',
+      '구두',
+      '운동화',
+      '부츠',
+      '샌들',
+      '슬리퍼',
+      '모자',
+      '안경',
+      '선글라스',
+      '지갑',
+      '핸드백',
+      '장신구',
+      '액세서리',
+      '스마트폰',
+      '휴대전화',
+      '태블릿 컴퓨터',
+      '노트북 컴퓨터',
+      '왕관',
+      '머리장식',
+      '벨트',
+    ],
+  },
+  {
+    major: '의류',
+    minor: '상하의',
+    sub: '',
+    keywords: [
+      '의복',
+      '의류',
+      '겉옷',
+      '상의',
+      '하의',
+      '바지',
+      '치마',
+      '스커트',
+      '드레스',
+      '원피스',
+      '코트',
+      '재킷',
+      '셔츠',
+      '블라우스',
+      '스웨터',
+      '가디건',
+      '전통 의상',
+      '민속 의상',
+      '제복',
+      '군복',
+      '교복',
+      '망토',
+      '판초',
+      '로브',
+      '튜닉',
+      '기모노',
+      '한복',
+      '수트',
+    ],
+  },
+
+  // 음식
+  {
+    major: '음식',
+    minor: '드링크',
+    sub: '차류',
+    keywords: ['차(음료)', '녹차', '홍차', '허브차', '화차', '전통차', '우려 마시는', '찻잎', '침출차'],
+  },
+  {
+    major: '음식',
+    minor: '드링크',
+    sub: '발효주',
+    keywords: ['발효주', '막걸리', '탁주', '청주', '약주', '쌀술'],
+  },
+  {
+    major: '음식',
+    minor: '드링크',
+    sub: '담금주',
+    keywords: ['담금주', '과실주', '리큐르', '혼성주'],
+  },
+  {
+    major: '음식',
+    minor: '드링크',
+    sub: '주류',
+    keywords: ['술', '주류', '알코올 음료', '증류주', '양조주', '칵테일', '와인', '맥주', '위스키'],
+  },
+  {
+    major: '음식',
+    minor: '드링크',
+    sub: '음료',
+    keywords: ['음료', '주스', '청량음료', '탄산음료', '커피 음료', '유제품 음료', '스무디', '에이드'],
+  },
+  {
+    major: '음식',
+    minor: '디저트',
+    sub: '사탕류',
+    keywords: ['사탕', '캔디', '캐러멜', '젤리', '과자류', '엿', '한과', '당과'],
+  },
+  {
+    major: '음식',
+    minor: '디저트',
+    sub: '아이스크림',
+    keywords: ['아이스크림', '빙과', '빙수', '젤라토', '소르베', '샤베트'],
+  },
+  {
+    major: '음식',
+    minor: '디저트/재료',
+    sub: '잼',
+    keywords: ['잼', '마멀레이드', '스프레드', '과일 조림'],
+  },
+  {
+    major: '음식',
+    minor: '디저트/재료',
+    sub: '청',
+    keywords: ['과일청', '당절임', '시럽', '조청', '물엿', '벌꿀'],
+  },
+  {
+    major: '음식',
+    minor: '디저트',
+    sub: '제과',
+    keywords: [
+      '디저트',
+      '후식',
+      '제과',
+      '제빵',
+      '빵',
+      '케이크',
+      '쿠키',
+      '페이스트리',
+      '파이',
+      '타르트',
+      '초콜릿',
+      '푸딩',
+      '떡',
+      '화과자',
+      '과자',
+    ],
+  },
+  {
+    major: '음식',
+    minor: '메인/수프',
+    sub: '국/탕',
+    keywords: ['국물 요리', '수프', '스튜', '국', '탕', '찌개', '전골', '죽', '미소시루', '차우더'],
+  },
+  {
+    major: '음식',
+    minor: '메인/수프',
+    sub: '인스턴트',
+    keywords: ['인스턴트 식품', '즉석식품', '라면', '국수 요리', '면 요리', '냉면', '우동', '파스타 요리'],
+  },
+  {
+    major: '음식',
+    minor: '재료',
+    sub: '기름',
+    keywords: ['식용유', '식물성 기름', '유지(식품)', '기름', '버터', '마가린'],
+  },
+  {
+    major: '음식',
+    minor: '재료',
+    sub: '장',
+    keywords: ['장류', '발효 장', '고추장', '된장', '두반장', '미소'],
+  },
+  {
+    major: '음식',
+    minor: '재료',
+    sub: '소스류',
+    keywords: ['조미료', '향신료', '소스', '양념', '식초', '간장', '드레싱', '분말 식품'],
+  },
+  {
+    major: '음식',
+    minor: '재료',
+    sub: '보존식품',
+    keywords: ['보존식품', '통조림', '염장', '절임', '김치', '젓갈', '치즈', '소시지', '햄', '가공육', '유제품'],
+  },
+  {
+    major: '음식',
+    minor: '메인/고기·생선',
+    sub: '',
+    keywords: ['요리', '음식', '식사', '구이', '볶음', '튀김', '찜 요리', '조림', '샌드위치', '피자', '만두', '샐러드'],
+  },
+
+  // 물품
+  {
+    major: '물품',
+    minor: '전투용품',
+    sub: '원거리 무기',
+    keywords: ['화기', '총기', '소총', '권총', '화포', '미사일', '폭탄', '활', '석궁', '원거리 무기', '투사체', '폭발물'],
+  },
+  {
+    major: '물품',
+    minor: '전투용품',
+    sub: '근접 무기',
+    keywords: ['도검', '냉병기', '근접 무기', '창병기', '둔기', '단검', '장검', '전투용 도끼', '무기'],
+  },
+  {
+    major: '물품',
+    minor: '전투용품',
+    sub: '방어구',
+    keywords: ['방어구', '갑옷', '갑주', '방패', '투구', '방탄'],
+  },
+  {
+    major: '물품',
+    minor: '의학용품',
+    sub: '위험물',
+    keywords: ['강산', '유독 물질', '독극물', '부식성', '위험물', '독소'],
+  },
+  {
+    major: '물품',
+    minor: '의학용품',
+    sub: '약품',
+    keywords: ['의약품', '약품', '치료제', '항생제', '진통제', '연고', '알약', '정제', '영양제'],
+  },
+  {
+    major: '물품',
+    minor: '의학용품',
+    sub: '응급도구',
+    keywords: ['의료 기기', '의료기기', '수술 도구', '응급 처치', '붕대', '주사기', '청진기'],
+  },
+  {
+    major: '물품',
+    minor: '주방용품',
+    sub: '조리도구',
+    keywords: ['조리 도구', '조리기구', '주방 가전', '냄비', '프라이팬', '부엌칼', '오븐', '믹서', '밥솥', '주전자'],
+  },
+  {
+    major: '물품',
+    minor: '주방용품',
+    sub: '그릇',
+    keywords: ['그릇', '접시', '사발', '도자기 식기', '밥그릇'],
+  },
+  {
+    major: '물품',
+    minor: '주방용품',
+    sub: '식기',
+    keywords: ['식기', '커틀러리', '수저', '젓가락', '포크', '숟가락', '컵', '머그', '유리잔', '보온병', '텀블러'],
+  },
+  {
+    major: '물품',
+    minor: '청결용품',
+    sub: '헤어',
+    keywords: ['모발 관리', '샴푸', '헤어', '두피', '머리빗', '헤어드라이어'],
+  },
+  {
+    major: '물품',
+    minor: '청결용품',
+    sub: '바디',
+    keywords: ['목욕용품', '바디워시', '입욕제', '피부 보습'],
+  },
+  {
+    major: '물품',
+    minor: '청결용품',
+    sub: '세탁',
+    keywords: ['세탁', '세제', '표백제', '섬유유연제'],
+  },
+  {
+    major: '물품',
+    minor: '청결용품',
+    sub: '',
+    keywords: ['위생용품', '청결', '비누', '치약', '칫솔', '수건', '화장품', '세면도구', '면도'],
+  },
+  {
+    major: '물품',
+    minor: '방수용품',
+    sub: '',
+    keywords: ['우산', '우비', '방수', '빗물'],
+  },
+  {
+    major: '물품',
+    minor: '포장용품',
+    sub: '',
+    keywords: ['포장재', '포장', '상자', '가방', '배낭', '캐리어', '봉투', '용기(포장)'],
+  },
+  {
+    major: '물품',
+    minor: '장난감',
+    sub: '',
+    keywords: ['장난감', '완구', '보드게임', '인형', '피규어', '퍼즐', '로봇', '게임기'],
+  },
+
+  // 인테리어
+  {
+    major: '인테리어',
+    minor: '가구',
+    sub: '의자류',
+    keywords: ['의자', '소파', '벤치', '스툴', '안락의자', '좌석'],
+  },
+  {
+    major: '인테리어',
+    minor: '가구',
+    sub: '테이블류',
+    keywords: ['테이블', '식탁', '책상', '탁자', '화장대', '작업대'],
+  },
+  {
+    major: '인테리어',
+    minor: '가구',
+    sub: '수납',
+    keywords: ['수납 가구', '옷장', '책장', '서랍장', '선반', '캐비닛', '금고', '진열장'],
+  },
+  {
+    major: '인테리어',
+    minor: '가구',
+    sub: '욕실',
+    keywords: ['욕실', '화장실 설비', '변기', '세면대', '욕조', '샤워기', '비데'],
+  },
+  {
+    major: '인테리어',
+    minor: '바닥/벽',
+    sub: '바닥',
+    keywords: ['바닥재', '포장재(도로)', '마루', '장판', '타일', '아스팔트'],
+  },
+  {
+    major: '인테리어',
+    minor: '바닥/벽',
+    sub: '벽',
+    keywords: ['벽지', '도료', '페인트', '단열재', '방음재', '벽면'],
+  },
+  {
+    major: '인테리어',
+    minor: '가구',
+    sub: '공용',
+    keywords: ['가구', '가전제품', '조명 기구', '침구', '침대', '시계', '거울', '커튼', '카펫', '러그', '인테리어', '난방 기구', '냉방 기구'],
+  },
+
+  // 제작재료
+  {
+    major: '제작재료',
+    minor: '자연물',
+    sub: '석재/인테리어/조각',
+    keywords: ['보석', '준보석', '석재', '대리석', '옥', '화강암', '수정'],
+  },
+  {
+    major: '제작재료',
+    minor: '자연물',
+    sub: '건축/공예/산업/토목',
+    keywords: ['광물', '광석', '암석', '원소', '금속', '전이 금속', '희토류', '합금'],
+  },
+  {
+    major: '제작재료',
+    minor: '자연물',
+    sub: '건축/공예/산업/요리',
+    keywords: ['목재', '천연 소재', '토양', '점토', '화석 연료', '석탄', '석유'],
+  },
+  {
+    major: '제작재료',
+    minor: '제작품/합성',
+    sub: '건축/토목',
+    keywords: ['건축 자재', '건축 재료', '콘크리트', '시멘트', '강철', '벽돌', '유리', '철물', '공구'],
+  },
+  {
+    major: '제작재료',
+    minor: '제작품/합성',
+    sub: '공예/문구/산업/인쇄',
+    keywords: ['문구', '필기구', '종이', '직물', '섬유', '가죽', '원단', '인쇄', '미술 재료', '물감', '잉크', '끈', '밧줄'],
+  },
+  {
+    major: '제작재료',
+    minor: '제작품/합성',
+    sub: '공예/산업/요리/화학',
+    keywords: ['화합물', '화학 물질', '플라스틱', '고분자', '합성 수지', '고무', '실리콘', '접착제', '염료', '전지', '반도체', '전자 부품'],
+  },
+];
+
+const ELECTRONIC_WIKI_HINTS = [
+  '전자기기',
+  '전자 기기',
+  '전자제품',
+  '전자 제품',
+  '가전제품',
+  '가전 제품',
+  '전기 제품',
+  '전동',
+  '디지털',
+  '컴퓨터',
+  '스마트폰',
+  '배터리로 작동',
+  '전기를 이용',
+  '전력으로 작동',
+  '통신 기기',
+  '음향 기기',
+  '영상 기기',
+];
+
+function classifyItemFromWikiText(
+  title: string,
+  extract: string,
+  description: string,
+  categories: string[]
+): ItemClassificationResult | null {
+  const catText = categories.join(' ').toLowerCase();
+  const introText = `${title} ${description} ${extract.slice(0, 320)}`.toLowerCase();
+  const combined = `${catText} ${introText}`;
+  if (!combined.trim()) return null;
+
+  const isElectronic =
+    ELECTRONIC_HINT_PREFIXES.some((p) => title.toLowerCase().includes(p)) ||
+    ELECTRONIC_WIKI_HINTS.some((kw) => combined.includes(kw));
+
+  let bestRule: WikiClassifyRule | null = null;
+  let bestScore = 0;
+
+  for (const rule of WIKI_ITEM_CLASSIFY_RULES) {
+    let score = 0;
+    for (const kw of rule.keywords) {
+      const lkw = kw.toLowerCase();
+      if (catText.includes(lkw)) score += 3;
+      if (description.toLowerCase().includes(lkw)) score += 3;
+      if (introText.includes(lkw)) score += 2;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestRule = rule;
+    }
+  }
+
+  if (!bestRule || bestScore === 0) return null;
+
+  return {
+    major: bestRule.major,
+    minor: bestRule.minor,
+    sub: bestRule.sub,
+    isElectronic: Boolean(bestRule.isElectronic || isElectronic),
+  };
+}
+
+async function fetchWikiItemPage(title: string): Promise<{
+  title: string;
+  extract: string;
+  description: string;
+  categories: string[];
+} | null> {
+  try {
+    const url =
+      `https://ko.wikipedia.org/w/api.php?action=query&prop=extracts|categories|description` +
+      `&exintro=1&explaintext=1&exchars=420&cllimit=25&redirects=1` +
+      `&titles=${encodeURIComponent(title)}&format=json&origin=*`;
+    const res = await fetch(url, {
+      headers: { 'Api-User-Agent': 'NovelArchiveApp/1.0' },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            missing?: string;
+            title?: string;
+            extract?: string;
+            description?: string;
+            categories?: { title: string }[];
+          }
+        >;
+      };
+    };
+    const pages = data.query?.pages;
+    if (!pages) return null;
+    const first = Object.values(pages)[0];
+    if (!first || 'missing' in first || !first.extract) return null;
+    const categories = (first.categories ?? [])
+      .map((c) => c.title.replace(/^분류:/, ''))
+      .filter(Boolean);
+    return {
+      title: first.title ?? title,
+      extract: first.extract,
+      description: first.description ?? '',
+      categories,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchWiktionaryItemPage(title: string): Promise<string | null> {
+  try {
+    const url =
+      `https://ko.wiktionary.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exchars=320` +
+      `&titles=${encodeURIComponent(title)}&format=json&origin=*`;
+    const res = await fetch(url, {
+      headers: { 'Api-User-Agent': 'NovelArchiveApp/1.0' },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<string, { missing?: string; extract?: string }>;
+      };
+    };
+    const first = data.query?.pages ? Object.values(data.query.pages)[0] : null;
+    if (!first || 'missing' in first || !first.extract) return null;
+    return first.extract;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 물품 이름을 로컬 사전으로 먼저 즉시 분류하고,
+ * 사전에 없는 단어는 무료 위키백과·위키낱말사전에서 뜻을 조회해 대·중·소분류와 전자기기 여부를 자동 판별합니다.
+ */
+export async function lookupItemClassification(
+  rawTitle: string
+): Promise<(ItemClassificationResult & { source: 'local' | 'wiki' }) | null> {
+  const clean = rawTitle.trim();
+  if (!clean) return null;
+
+  // 1) 로컬 내장 사전 + 접미사 규칙 (0ms)
+  const local = inferItemClassification(clean);
+  if (local) return { ...local, source: 'local' };
+
+  if (clean.length < 2) return null;
+
+  // 2) 세션 캐시 확인
+  const cacheKey = clean.toLowerCase();
+  if (WIKI_ITEM_CACHE.has(cacheKey)) {
+    const cached = WIKI_ITEM_CACHE.get(cacheKey);
+    return cached ? { ...cached, source: 'wiki' } : null;
+  }
+
+  // 3) 한국어 위키백과 조회
+  const wikiPage = await fetchWikiItemPage(clean);
+  if (wikiPage) {
+    const inferred = classifyItemFromWikiText(
+      wikiPage.title,
+      wikiPage.extract,
+      wikiPage.description,
+      wikiPage.categories
+    );
+    if (inferred) {
+      WIKI_ITEM_CACHE.set(cacheKey, inferred);
+      return { ...inferred, source: 'wiki' };
+    }
+  }
+
+  // 4) 한국어 위키낱말사전 폴백
+  const wiktExtract = await fetchWiktionaryItemPage(clean);
+  if (wiktExtract) {
+    const inferred = classifyItemFromWikiText(clean, wiktExtract, '', []);
+    if (inferred) {
+      WIKI_ITEM_CACHE.set(cacheKey, inferred);
+      return { ...inferred, source: 'wiki' };
+    }
+  }
+
+  WIKI_ITEM_CACHE.set(cacheKey, null);
+  return null;
+}
+
 export interface ItemEntryNode {
   entry: NovelEntry;
   meta: ItemMeta | null;

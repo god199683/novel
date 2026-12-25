@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Check, ChevronRight, Cpu, Package, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Check, ChevronRight, Cpu, Loader2, Package, Sparkles } from 'lucide-react';
 import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   DEFAULT_ITEM_META,
@@ -7,6 +7,8 @@ import {
   ITEM_MAJOR_LIST,
   ITEM_MINOR_PRESETS,
   ITEM_SUB_PRESETS,
+  lookupItemClassification,
+  type ItemClassificationResult,
   type ItemMeta,
 } from '../lib/itemUtils';
 
@@ -44,7 +46,10 @@ export function ItemEntryEditor({
   const [description, setDescription] = useState(mode === 'edit' ? initialDescription : '');
   const [manualCategory, setManualCategory] = useState(mode === 'edit');
   const [autoMatchedLabel, setAutoMatchedLabel] = useState<string | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const lookupSeqRef = useRef(0);
+  const debounceRef = useRef<number | null>(null);
 
   useEffect(() => {
     const next = initialMeta ?? DEFAULT_ITEM_META;
@@ -57,32 +62,84 @@ export function ItemEntryEditor({
     setDescription(mode === 'edit' ? initialDescription : '');
     setManualCategory(mode === 'edit');
     setAutoMatchedLabel(null);
+    setLookingUp(false);
     setLocalError(null);
+    if (debounceRef.current) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    lookupSeqRef.current += 1;
   }, [mode, initialMeta, initialTitle, initialDescription]);
 
-  const applyAutoClassify = (rawTitle: string, force = false) => {
-    const matched = inferItemClassification(rawTitle);
-    if (!matched) {
-      if (!force) setAutoMatchedLabel(null);
-      return;
-    }
-    if (!force && manualCategory) return;
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    };
+  }, []);
+
+  const applyClassificationResult = (matched: ItemClassificationResult, viaWiki: boolean) => {
     setMajor(matched.major);
     setMinor(matched.minor);
     setSub(matched.sub);
     setIsElectronic(matched.isElectronic);
     const parts = [matched.major, matched.minor, matched.sub].filter(Boolean).join(' > ');
-    setAutoMatchedLabel(matched.isElectronic ? `${parts} · 전자기기` : parts);
-    if (force) setManualCategory(false);
+    const baseText = matched.isElectronic ? `${parts} · 전자기기` : parts;
+    setAutoMatchedLabel(viaWiki ? `${baseText} · 백과` : baseText);
+  };
+
+  const runAsyncAutoClassify = async (rawTitle: string, force = false) => {
+    const seq = ++lookupSeqRef.current;
+    setLookingUp(true);
+    try {
+      const result = await lookupItemClassification(rawTitle);
+      if (seq !== lookupSeqRef.current) return;
+      if (result) {
+        applyClassificationResult(result, result.source === 'wiki');
+        if (force) setManualCategory(false);
+      } else if (!force) {
+        setAutoMatchedLabel(null);
+      }
+    } finally {
+      if (seq === lookupSeqRef.current) {
+        setLookingUp(false);
+      }
+    }
   };
 
   const handleTitleChange = (nextTitle: string) => {
     setTitle(nextTitle);
     setLocalError(null);
-    applyAutoClassify(nextTitle, false);
-  };
 
-  const currentSuggestion = inferItemClassification(title);
+    if (debounceRef.current) {
+      window.clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    lookupSeqRef.current += 1;
+    setLookingUp(false);
+
+    if (manualCategory) return;
+
+    const clean = nextTitle.trim();
+    if (!clean) {
+      setAutoMatchedLabel(null);
+      return;
+    }
+
+    // 1) 로컬 사전 즉시 분류 (0ms)
+    const localHit = inferItemClassification(clean);
+    if (localHit) {
+      applyClassificationResult(localHit, false);
+      return;
+    }
+
+    // 2) 사전에 없는 단어는 480ms 후 위키백과·위키낱말사전 자동 분류
+    setAutoMatchedLabel(null);
+    if (clean.length >= 2) {
+      debounceRef.current = window.setTimeout(() => {
+        runAsyncAutoClassify(clean, false);
+      }, 480);
+    }
+  };
 
   const minorPresets = ITEM_MINOR_PRESETS[major] ?? [];
   const subPresets = ITEM_SUB_PRESETS[minor] ?? [];
@@ -292,16 +349,21 @@ export function ItemEntryEditor({
         <div className="field-label-row">
           <label htmlFor="item-title">
             제목 <span className="req">*</span>
-            {autoMatchedLabel && (
+            {lookingUp ? (
+              <span className="field-inline-hint">
+                {' '}
+                · <Loader2 size={11} className="spin-icon" /> 백과로 자동 분류 중...
+              </span>
+            ) : autoMatchedLabel ? (
               <span className="field-inline-hint"> · 자동 분류됨 ({autoMatchedLabel})</span>
-            )}
+            ) : null}
           </label>
-          {currentSuggestion && manualCategory && (
+          {title.trim().length >= 1 && (manualCategory || !autoMatchedLabel) && (
             <button
               type="button"
               className="text-link-btn inline-icon-link"
-              onClick={() => applyAutoClassify(title, true)}
-              disabled={saving}
+              onClick={() => runAsyncAutoClassify(title, true)}
+              disabled={saving || lookingUp}
             >
               <Sparkles size={12} />
               분류 자동 맞추기
