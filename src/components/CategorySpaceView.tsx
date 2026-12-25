@@ -5,6 +5,7 @@ import {
   CheckSquare,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Database,
   FileText,
   List,
@@ -220,6 +221,7 @@ export function CategorySpaceView() {
   } | null>(null);
   const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+  const [categoryStripExpanded, setCategoryStripExpanded] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorMode, setEditorMode] = useState<'view' | 'create' | 'edit'>('view');
@@ -1670,26 +1672,66 @@ export function CategorySpaceView() {
         </div>
       </header>
 
-      {/* 카테고리 빠른 이동 탭바 (기본 10개 + 커스텀 자료 공간) */}
+      {/* 카테고리 빠른 이동 탭바 — 스크롤 없이 접기/펼치기 */}
       <nav className="category-strip" aria-label="자료 카테고리 빠른 이동">
-        <div className="category-strip-inner">
-          {allCategories.map((cat) => {
-            const Icon = getCategoryIcon(cat.key);
-            const active = cat.key === activeCategoryKey;
-            const count = categoryCounts[cat.key] ?? 0;
-            return (
-              <button
-                key={cat.key}
-                type="button"
-                className={`category-pill ${active ? 'is-active' : ''}`}
-                onClick={() => navigate(`/space/${id}/${cat.key}`)}
-              >
-                <Icon size={14} />
-                <span>{cat.title}</span>
-                <span className="category-pill-count">{count}</span>
-              </button>
-            );
-          })}
+        <div className="category-strip-inner is-collapsible">
+          <div className="category-strip-bar">
+            <button
+              type="button"
+              className="category-strip-toggle"
+              onClick={() => setCategoryStripExpanded((prev) => !prev)}
+              aria-expanded={categoryStripExpanded}
+            >
+              <span className="category-strip-toggle-left">
+                <span className="category-strip-current-pill">
+                  <CategoryIcon size={13} />
+                  <span>{categoryMeta.title}</span>
+                  <span className="category-pill-count">
+                    {categoryCounts[activeCategoryKey] ?? 0}
+                  </span>
+                </span>
+                <span className="category-strip-meta">
+                  전체 자료 공간 {allCategories.length}개
+                </span>
+              </span>
+              <span className="category-strip-toggle-right">
+                {categoryStripExpanded ? (
+                  <>
+                    접기 <ChevronUp size={14} />
+                  </>
+                ) : (
+                  <>
+                    펼치기 <ChevronDown size={14} />
+                  </>
+                )}
+              </span>
+            </button>
+          </div>
+
+          {categoryStripExpanded && (
+            <div className="category-strip-grid">
+              {allCategories.map((cat) => {
+                const Icon = getCategoryIcon(cat.key);
+                const active = cat.key === activeCategoryKey;
+                const count = categoryCounts[cat.key] ?? 0;
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    className={`category-pill ${active ? 'is-active' : ''}`}
+                    onClick={() => {
+                      navigate(`/space/${id}/${cat.key}`);
+                      setCategoryStripExpanded(false);
+                    }}
+                  >
+                    <Icon size={13} />
+                    <span>{cat.title}</span>
+                    <span className="category-pill-count">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </nav>
 
