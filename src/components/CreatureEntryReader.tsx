@@ -1,8 +1,10 @@
 import { Pencil, Pin, Trash2 } from 'lucide-react';
 import {
-  CREATURE_HABITAT_LABELS,
   CREATURE_KIND_LABELS,
   CREATURE_REALM_LABELS,
+  formatCreatureHabitatLabel,
+  getCreatureHabitatComboKey,
+  getMetaHabitats,
   type CreatureMeta,
 } from '../lib/creatureUtils';
 import type { NovelEntry } from '../types/novel';
@@ -27,7 +29,9 @@ export function CreatureEntryReader({
   onDelete,
 }: CreatureEntryReaderProps) {
   const realm = meta?.realm ?? 'real';
-  const habitat = meta?.habitat ?? 'land';
+  const habitats = getMetaHabitats(meta);
+  const habitatKey = getCreatureHabitatComboKey(habitats);
+  const habitatLabel = formatCreatureHabitatLabel(habitats);
 
   return (
     <article className="entry-reader">
@@ -42,8 +46,8 @@ export function CreatureEntryReader({
                 <span className={`creature-realm-badge is-${realm}`}>
                   {CREATURE_REALM_LABELS[realm]}
                 </span>
-                <span className={`creature-habitat-badge is-${habitat}`}>
-                  {CREATURE_HABITAT_LABELS[habitat]}
+                <span className={`creature-habitat-badge is-${habitatKey}`}>
+                  {habitatLabel}
                 </span>
               </>
             )}

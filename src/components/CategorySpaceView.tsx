@@ -97,8 +97,10 @@ import {
   type CreationUsage,
 } from '../lib/creationUtils';
 import {
-  CREATURE_HABITAT_LABELS,
   CREATURE_REALM_LABELS,
+  formatCreatureHabitatLabel,
+  getCreatureHabitatComboKey,
+  getMetaHabitats,
   groupCreatureEntries,
   parseCreatureContent,
   serializeCreatureContent,
@@ -179,7 +181,13 @@ type CreationKindFilter = 'all' | CreationKind;
 type CreationUsageFilter = 'all' | CreationUsage;
 type CreatureKindFilter = 'all' | CreatureKind;
 type CreatureRealmFilter = 'all' | CreatureRealm;
-type CreatureHabitatFilter = 'all' | CreatureHabitat;
+type CreatureHabitatFilter =
+  | 'all'
+  | CreatureHabitat
+  | 'air-land'
+  | 'air-sea'
+  | 'land-sea'
+  | 'air-land-sea';
 type PlaceTypeFilter = 'all' | PlaceType;
 
 function formatDate(iso: string): string {
@@ -539,11 +547,14 @@ export function CategorySpaceView() {
         ) {
           return false;
         }
-        if (
-          creatureHabitatFilter !== 'all' &&
-          (parsed.meta?.habitat ?? 'land') !== creatureHabitatFilter
-        ) {
-          return false;
+        if (creatureHabitatFilter !== 'all') {
+          const itemHabitats = getMetaHabitats(parsed.meta);
+          const comboKey = getCreatureHabitatComboKey(itemHabitats);
+          if (creatureHabitatFilter.includes('-')) {
+            if (comboKey !== creatureHabitatFilter) return false;
+          } else {
+            if (!itemHabitats.includes(creatureHabitatFilter as CreatureHabitat)) return false;
+          }
         }
       }
 
@@ -2338,9 +2349,13 @@ export function CategorySpaceView() {
                     aria-label="공·육·해 영역 필터"
                   >
                     <option value="all">영역: 전체</option>
-                    <option value="air">공</option>
-                    <option value="land">육</option>
-                    <option value="sea">해</option>
+                    <option value="air">공 (포함)</option>
+                    <option value="land">육 (포함)</option>
+                    <option value="sea">해 (포함)</option>
+                    <option value="air-land">공·육</option>
+                    <option value="land-sea">육·해</option>
+                    <option value="air-sea">공·해</option>
+                    <option value="air-land-sea">공·육·해</option>
                   </select>
                 </div>
               )}
@@ -3454,7 +3469,11 @@ export function CategorySpaceView() {
                                               editorMode !== 'create' && entry.id === selectedId;
                                             const isBulkChecked = bulkSelectedSet.has(entry.id);
                                             const itemRealm = meta?.realm ?? 'real';
-                                            const itemHabitat = meta?.habitat ?? 'land';
+                                            const itemHabitats = getMetaHabitats(meta);
+                                            const itemHabKey =
+                                              getCreatureHabitatComboKey(itemHabitats);
+                                            const itemHabLabel =
+                                              formatCreatureHabitatLabel(itemHabitats);
                                             return (
                                               <div
                                                 key={entry.id}
@@ -3522,9 +3541,9 @@ export function CategorySpaceView() {
                                                     )}
                                                   </div>
                                                   <span
-                                                    className={`creature-habitat-badge is-${itemHabitat}`}
+                                                    className={`creature-habitat-badge is-${itemHabKey}`}
                                                   >
-                                                    {CREATURE_HABITAT_LABELS[itemHabitat]}
+                                                    {itemHabLabel}
                                                   </span>
                                                   <span
                                                     className={`creature-realm-badge is-${itemRealm}`}

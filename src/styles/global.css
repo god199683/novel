@@ -5886,6 +5886,26 @@ select {
   color: #0e7a8c;
 }
 
+.creature-habitat-badge.is-air-land {
+  background: #edf5ea;
+  color: #2c6d42;
+}
+
+.creature-habitat-badge.is-air-sea {
+  background: #e3f2fd;
+  color: #1565a8;
+}
+
+.creature-habitat-badge.is-land-sea {
+  background: #e8f5ef;
+  color: #186b59;
+}
+
+.creature-habitat-badge.is-air-land-sea {
+  background: #eef2ff;
+  color: #3f4bb8;
+}
+
 .creature-dual-editors {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

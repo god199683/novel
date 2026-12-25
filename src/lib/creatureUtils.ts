@@ -8,6 +8,7 @@ export interface CreatureMeta {
   kind: CreatureKind;
   realm?: CreatureRealm;
   habitat?: CreatureHabitat;
+  habitats?: CreatureHabitat[];
   x?: number;
   y?: number;
   hasPlaced?: boolean;
@@ -33,17 +34,52 @@ export const CREATURE_HABITAT_LABELS: Record<CreatureHabitat, string> = {
   sea: '해',
 };
 
+export function normalizeCreatureHabitats(
+  input?: CreatureHabitat[] | CreatureHabitat | null
+): CreatureHabitat[] {
+  const rawList: CreatureHabitat[] = Array.isArray(input)
+    ? input
+    : input
+      ? [input]
+      : [];
+  const validSet = new Set<CreatureHabitat>();
+  for (const h of rawList) {
+    if (h === 'air' || h === 'land' || h === 'sea') validSet.add(h);
+  }
+  const ordered = CREATURE_HABITAT_LIST.filter((h) => validSet.has(h));
+  return ordered.length > 0 ? ordered : ['land'];
+}
+
+export function getMetaHabitats(meta?: Partial<CreatureMeta> | null): CreatureHabitat[] {
+  if (!meta) return ['land'];
+  if (Array.isArray(meta.habitats) && meta.habitats.length > 0) {
+    return normalizeCreatureHabitats(meta.habitats);
+  }
+  if (meta.habitat) {
+    return normalizeCreatureHabitats(meta.habitat);
+  }
+  return ['land'];
+}
+
+export function formatCreatureHabitatLabel(habitats: CreatureHabitat[]): string {
+  return normalizeCreatureHabitats(habitats)
+    .map((h) => CREATURE_HABITAT_LABELS[h])
+    .join('·');
+}
+
+export function getCreatureHabitatComboKey(habitats: CreatureHabitat[]): string {
+  return normalizeCreatureHabitats(habitats).join('-');
+}
+
 const CREATURE_HEADER_REGEX = /^<!--creature:(\{[^\n]+\})-->\n?/;
 
 export function serializeCreatureContent(meta: CreatureMeta, description: string): string {
-  const habitat: CreatureHabitat =
-    meta.habitat === 'air' || meta.habitat === 'sea' || meta.habitat === 'land'
-      ? meta.habitat
-      : 'land';
+  const habitats = getMetaHabitats(meta);
   const payload: CreatureMeta = {
     kind: meta.kind,
     realm: meta.realm === 'fantasy' ? 'fantasy' : 'real',
-    habitat,
+    habitats,
+    habitat: habitats[0],
   };
   if (meta.hasPlaced && typeof meta.x === 'number' && typeof meta.y === 'number') {
     payload.x = Math.round(meta.x);
@@ -67,10 +103,7 @@ export function parseCreatureContent(content: string): {
     const kind: CreatureKind =
       parsed.kind === 'animal' || parsed.kind === 'plant' ? parsed.kind : 'animal';
     const realm: CreatureRealm = parsed.realm === 'fantasy' ? 'fantasy' : 'real';
-    const habitat: CreatureHabitat =
-      parsed.habitat === 'air' || parsed.habitat === 'sea' || parsed.habitat === 'land'
-        ? parsed.habitat
-        : 'land';
+    const habitats = getMetaHabitats(parsed);
     const hasCoords =
       Boolean(parsed.hasPlaced) &&
       typeof parsed.x === 'number' &&
@@ -79,8 +112,8 @@ export function parseCreatureContent(content: string): {
       Number.isFinite(parsed.y);
     return {
       meta: hasCoords
-        ? { kind, realm, habitat, x: parsed.x, y: parsed.y, hasPlaced: true }
-        : { kind, realm, habitat },
+        ? { kind, realm, habitats, habitat: habitats[0], x: parsed.x, y: parsed.y, hasPlaced: true }
+        : { kind, realm, habitats, habitat: habitats[0] },
       description: content.slice(match[0].length),
     };
   } catch {
@@ -95,7 +128,7 @@ export interface CreatureEntryNode {
 }
 
 export interface CreatureHabitatSubGroup {
-  habitatKey: CreatureHabitat;
+  habitatKey: string;
   label: string;
   items: CreatureEntryNode[];
 }
@@ -116,19 +149,44 @@ export interface CreatureKindSection {
   realms: CreatureRealmSubGroup[];
 }
 
+const HABITAT_COMBO_ORDER = [
+  'air',
+  'land',
+  'sea',
+  'air-land',
+  'air-sea',
+  'land-sea',
+  'air-land-sea',
+];
+
 function buildHabitatGroups(items: CreatureEntryNode[]): CreatureHabitatSubGroup[] {
-  const groups: CreatureHabitatSubGroup[] = [];
-  for (const h of CREATURE_HABITAT_LIST) {
-    const matched = items.filter((i) => (i.meta?.habitat ?? 'land') === h);
-    if (matched.length > 0) {
-      groups.push({
-        habitatKey: h,
-        label: CREATURE_HABITAT_LABELS[h],
-        items: matched,
+  const map = new Map<string, { label: string; items: CreatureEntryNode[] }>();
+  for (const item of items) {
+    const habs = getMetaHabitats(item.meta);
+    const key = getCreatureHabitatComboKey(habs);
+    const existing = map.get(key);
+    if (existing) {
+      existing.items.push(item);
+    } else {
+      map.set(key, {
+        label: formatCreatureHabitatLabel(habs),
+        items: [item],
       });
     }
   }
-  return groups;
+
+  return Array.from(map.entries())
+    .sort(([a], [b]) => {
+      const ia = HABITAT_COMBO_ORDER.indexOf(a);
+      const ib = HABITAT_COMBO_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      return a.localeCompare(b);
+    })
+    .map(([habitatKey, val]) => ({
+      habitatKey,
+      label: val.label,
+      items: val.items,
+    }));
 }
 
 export function groupCreatureEntries(entries: NovelEntry[]): CreatureKindSection[] {
@@ -202,7 +260,7 @@ interface CreaturePresetEntry {
 
 export interface CreatureAutoFillResult {
   kind: CreatureKind;
-  habitat: CreatureHabitat;
+  habitats: CreatureHabitat[];
   defaultRealm: CreatureRealm;
   hasBothRealms: boolean;
   realDescription: string | null;
@@ -210,7 +268,9 @@ export interface CreatureAutoFillResult {
   source: 'local' | 'wiki';
 }
 
-const AIR_HABITAT_KEYWORDS = [
+const ALL_THREE_HABITAT_KEYWORDS = ['고룡', '청룡', '신수'];
+
+const AIR_LAND_HABITAT_KEYWORDS = [
   '독수리',
   '매',
   '수리',
@@ -220,8 +280,6 @@ const AIR_HABITAT_KEYWORDS = [
   '참새',
   '비둘기',
   '제비',
-  '갈매기',
-  '백조',
   '학',
   '두루미',
   '앵무새',
@@ -236,7 +294,6 @@ const AIR_HABITAT_KEYWORDS = [
   '반딧불이',
   '드래곤',
   '용',
-  '고룡',
   '비룡',
   '와이번',
   '그리핀',
@@ -249,10 +306,36 @@ const AIR_HABITAT_KEYWORDS = [
   '페어리',
   '요정',
   '하피',
-  '천사',
 ];
 
-const SEA_HABITAT_KEYWORDS = [
+const AIR_SEA_HABITAT_KEYWORDS = ['갈매기', '백조', '물수리', '알바트로스', '펠리컨', '해룡'];
+
+const LAND_SEA_HABITAT_KEYWORDS = [
+  '개구리',
+  '두꺼비',
+  '도롱뇽',
+  '거북',
+  '거북이',
+  '바다거북',
+  '악어',
+  '수달',
+  '해달',
+  '물개',
+  '바다표범',
+  '바다사자',
+  '펭귄',
+  '오리',
+  '청둥오리',
+  '집오리',
+  '거위',
+  '하마',
+  '갈대',
+  '맹그로브',
+  '게',
+  '꽃게',
+];
+
+const PURE_SEA_HABITAT_KEYWORDS = [
   '오징어',
   '문어',
   '낙지',
@@ -278,8 +361,6 @@ const SEA_HABITAT_KEYWORDS = [
   '해파리',
   '불가사리',
   '새우',
-  '게',
-  '꽃게',
   '랍스터',
   '조개',
   '전복',
@@ -287,18 +368,8 @@ const SEA_HABITAT_KEYWORDS = [
   '굴',
   '바지락',
   '홍합',
-  '물개',
-  '바다표범',
-  '해달',
-  '수달',
-  '거북',
-  '바다거북',
-  '펭귄',
-  '오리',
-  '청둥오리',
   '크라켄',
   '인어',
-  '해룡',
   '리바이어던',
   '연꽃',
   '수련',
@@ -309,30 +380,44 @@ const SEA_HABITAT_KEYWORDS = [
   '산호',
   '수초',
   '부레옥잠',
-  '갈대',
 ];
 
-export function inferCreatureHabitat(rawTitle: string, extraText = ''): CreatureHabitat {
+function matchKeywordList(title: string, keywords: string[]): boolean {
+  return keywords.some((kw) => (kw.length === 1 ? title === kw : title.includes(kw)));
+}
+
+export function inferCreatureHabitats(rawTitle: string, extraText = ''): CreatureHabitat[] {
   const cleanTitle = rawTitle.trim().toLowerCase();
   const combined = `${cleanTitle} ${extraText.toLowerCase()}`;
 
-  // 제목 기준 최우선 판별
-  for (const kw of SEA_HABITAT_KEYWORDS) {
-    if (kw.length === 1 ? cleanTitle === kw : cleanTitle.includes(kw)) return 'sea';
+  if (matchKeywordList(cleanTitle, ALL_THREE_HABITAT_KEYWORDS)) {
+    return ['air', 'land', 'sea'];
   }
-  for (const kw of AIR_HABITAT_KEYWORDS) {
-    if (kw.length === 1 ? cleanTitle === kw : cleanTitle.includes(kw)) return 'air';
+  if (matchKeywordList(cleanTitle, AIR_SEA_HABITAT_KEYWORDS)) {
+    return ['air', 'sea'];
+  }
+  if (matchKeywordList(cleanTitle, LAND_SEA_HABITAT_KEYWORDS)) {
+    return ['land', 'sea'];
+  }
+  if (matchKeywordList(cleanTitle, PURE_SEA_HABITAT_KEYWORDS)) {
+    return ['sea'];
+  }
+  if (matchKeywordList(cleanTitle, AIR_LAND_HABITAT_KEYWORDS)) {
+    return ['air', 'land'];
   }
 
   // 보조 텍스트(위키 설명/분류) 판별
-  if (/어류|해양|바다|민물|수생|갑각류|연체동물|두족류|해조류|수초|어패류|심해/.test(combined)) {
-    return 'sea';
+  if (/양서류|수륙양용|물과 육지|기각류|물새/.test(combined)) {
+    return ['land', 'sea'];
   }
-  if (/조류|맹금류|비행|날개|하늘을 날|공중/.test(combined) && !/닭|타조|펭귄|기러기|오리/.test(cleanTitle)) {
-    return 'air';
+  if (/해조류|어류|심해|두족류|어패류|갑각류|연체동물|수생 식물/.test(combined)) {
+    return ['sea'];
+  }
+  if (/조류|맹금류|비행|날개|하늘을 날/.test(combined) && !/닭|타조|펭귄/.test(cleanTitle)) {
+    return ['air', 'land'];
   }
 
-  return 'land';
+  return ['land'];
 }
 
 function formatCreatureDescription(
@@ -1055,7 +1140,7 @@ export function inferLocalCreatureProfile(rawTitle: string): CreatureAutoFillRes
 
   return {
     kind: preset.kind,
-    habitat: inferCreatureHabitat(rawTitle),
+    habitats: inferCreatureHabitats(rawTitle),
     defaultRealm: realDesc ? 'real' : 'fantasy',
     hasBothRealms: Boolean(realDesc && fantasyDesc),
     realDescription: realDesc,
@@ -1119,7 +1204,7 @@ function buildDynamicDescriptionsFromWiki(
 
     return {
       kind,
-      habitat: inferCreatureHabitat(title, `${categories.join(' ')} ${extract}`),
+      habitats: inferCreatureHabitats(title, `${categories.join(' ')} ${extract}`),
       defaultRealm: 'fantasy',
       hasBothRealms: false,
       realDescription: null,
@@ -1179,7 +1264,7 @@ function buildDynamicDescriptionsFromWiki(
 
   return {
     kind,
-    habitat: inferCreatureHabitat(title, `${categories.join(' ')} ${extract}`),
+    habitats: inferCreatureHabitats(title, `${categories.join(' ')} ${extract}`),
     defaultRealm: 'real',
     hasBothRealms: true,
     realDescription: formatCreatureDescription(kind, 'real', realFields),

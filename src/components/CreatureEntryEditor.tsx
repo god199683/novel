@@ -8,9 +8,12 @@ import {
   CREATURE_KIND_LIST,
   CREATURE_REALM_LABELS,
   CREATURE_REALM_LIST,
-  inferCreatureHabitat,
+  formatCreatureHabitatLabel,
+  getMetaHabitats,
+  inferCreatureHabitats,
   inferLocalCreatureProfile,
   lookupCreatureProfile,
+  normalizeCreatureHabitats,
   type CreatureAutoFillResult,
   type CreatureHabitat,
   type CreatureKind,
@@ -45,7 +48,7 @@ export function CreatureEntryEditor({
 }: CreatureEntryEditorProps) {
   const [kind, setKind] = useState<CreatureKind>(initialMeta?.kind ?? 'animal');
   const [realm, setRealm] = useState<CreatureRealm>(initialMeta?.realm ?? 'real');
-  const [habitat, setHabitat] = useState<CreatureHabitat>(initialMeta?.habitat ?? 'land');
+  const [habitats, setHabitats] = useState<CreatureHabitat[]>(() => getMetaHabitats(initialMeta));
   const [saveBothRealms, setSaveBothRealms] = useState(false);
 
   const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
@@ -77,7 +80,7 @@ export function CreatureEntryEditor({
     const initRealm = initialMeta?.realm ?? 'real';
     setKind(initialMeta?.kind ?? 'animal');
     setRealm(initRealm);
-    setHabitat(initialMeta?.habitat ?? 'land');
+    setHabitats(getMetaHabitats(initialMeta));
     setSaveBothRealms(false);
     setTitle(mode === 'edit' ? initialTitle : '');
     setRealDescription(mode === 'edit' && initRealm === 'real' ? initialDescription : '');
@@ -110,7 +113,7 @@ export function CreatureEntryEditor({
       setKind(result.kind);
     }
     if (force || !manualHabitat) {
-      setHabitat(result.habitat);
+      setHabitats(result.habitats);
     }
 
     if (mode === 'create' && (force || !manualRealmChoice)) {
@@ -135,7 +138,7 @@ export function CreatureEntryEditor({
       : CREATURE_REALM_LABELS[result.defaultRealm];
     const srcText = result.source === 'wiki' ? ' · 백과' : '';
     setAutoStatus(
-      `${CREATURE_KIND_LABELS[result.kind]} · ${CREATURE_HABITAT_LABELS[result.habitat]} · ${realmText}${srcText}`
+      `${CREATURE_KIND_LABELS[result.kind]} · ${formatCreatureHabitatLabel(result.habitats)} · ${realmText}${srcText}`
     );
   };
 
@@ -155,7 +158,7 @@ export function CreatureEntryEditor({
           if (mode === 'create') setManualRealmChoice(false);
         }
       } else if (!force) {
-        if (!manualHabitat) setHabitat(inferCreatureHabitat(clean));
+        if (!manualHabitat) setHabitats(inferCreatureHabitats(clean));
         setAutoStatus(null);
       }
     } finally {
@@ -163,6 +166,17 @@ export function CreatureEntryEditor({
         setLookingUp(false);
       }
     }
+  };
+
+  const toggleHabitat = (target: CreatureHabitat) => {
+    setManualHabitat(true);
+    setHabitats((prev) => {
+      if (prev.includes(target)) {
+        if (prev.length === 1) return prev; // 최소 1개 유지
+        return normalizeCreatureHabitats(prev.filter((h) => h !== target));
+      }
+      return normalizeCreatureHabitats([...prev, target]);
+    });
   };
 
   const handleTitleChange = (nextTitle: string) => {
@@ -220,16 +234,18 @@ export function CreatureEntryEditor({
       return;
     }
 
+    const cleanHabitats = normalizeCreatureHabitats(habitats);
+
     if (mode === 'create' && saveBothRealms) {
       await onSave([
         {
           title: cleanTitle,
-          meta: { kind, realm: 'real', habitat },
+          meta: { kind, realm: 'real', habitats: cleanHabitats, habitat: cleanHabitats[0] },
           description: realDescription,
         },
         {
           title: cleanTitle.includes('(판타지)') ? cleanTitle : `${cleanTitle} (판타지)`,
-          meta: { kind, realm: 'fantasy', habitat },
+          meta: { kind, realm: 'fantasy', habitats: cleanHabitats, habitat: cleanHabitats[0] },
           description: fantasyDescription,
         },
       ]);
@@ -242,7 +258,8 @@ export function CreatureEntryEditor({
         ...(initialMeta ?? {}),
         kind,
         realm,
-        habitat,
+        habitats: cleanHabitats,
+        habitat: cleanHabitats[0],
       },
       description: activeSingleDescription,
     });
@@ -303,23 +320,21 @@ export function CreatureEntryEditor({
 
           <div className="relation-selector-cell">
             <span className="relation-selector-label">영역</span>
-            <div className="relation-seg-row is-three" role="radiogroup" aria-label="공·육·해 구분 선택">
+            <div className="relation-seg-row is-three" role="group" aria-label="공·육·해 중복 선택">
               {CREATURE_HABITAT_LIST.map((item) => {
-                const active = habitat === item;
+                const active = habitats.includes(item);
                 return (
                   <button
                     key={item}
                     type="button"
-                    role="radio"
-                    aria-checked={active}
-                    className={`relation-seg-btn ${active ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setManualHabitat(true);
-                      setHabitat(item);
-                    }}
+                    aria-pressed={active}
+                    className={`relation-seg-btn is-check-seg ${active ? 'is-active' : ''}`}
+                    onClick={() => toggleHabitat(item)}
                     disabled={saving}
+                    title="중복 선택 가능 (예: 공·육, 육·해, 공·육·해)"
                   >
-                    {CREATURE_HABITAT_LABELS[item]}
+                    {active && <Check size={10} strokeWidth={2.8} />}
+                    <span>{CREATURE_HABITAT_LABELS[item]}</span>
                   </button>
                 );
               })}
