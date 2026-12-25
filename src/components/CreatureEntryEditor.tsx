@@ -2,13 +2,17 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, Layers, Loader2, Sparkles } from 'lucide-react';
 import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
+  CREATURE_HABITAT_LABELS,
+  CREATURE_HABITAT_LIST,
   CREATURE_KIND_LABELS,
   CREATURE_KIND_LIST,
   CREATURE_REALM_LABELS,
   CREATURE_REALM_LIST,
+  inferCreatureHabitat,
   inferLocalCreatureProfile,
   lookupCreatureProfile,
   type CreatureAutoFillResult,
+  type CreatureHabitat,
   type CreatureKind,
   type CreatureMeta,
   type CreatureRealm,
@@ -41,6 +45,7 @@ export function CreatureEntryEditor({
 }: CreatureEntryEditorProps) {
   const [kind, setKind] = useState<CreatureKind>(initialMeta?.kind ?? 'animal');
   const [realm, setRealm] = useState<CreatureRealm>(initialMeta?.realm ?? 'real');
+  const [habitat, setHabitat] = useState<CreatureHabitat>(initialMeta?.habitat ?? 'land');
   const [saveBothRealms, setSaveBothRealms] = useState(false);
 
   const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
@@ -52,6 +57,7 @@ export function CreatureEntryEditor({
   );
 
   const [manualKind, setManualKind] = useState(mode === 'edit');
+  const [manualHabitat, setManualHabitat] = useState(mode === 'edit');
   const [manualRealmChoice, setManualRealmChoice] = useState(mode === 'edit');
   const [manualRealDesc, setManualRealDesc] = useState(
     mode === 'edit' && (initialMeta?.realm ?? 'real') === 'real' && initialDescription.trim().length > 0
@@ -71,11 +77,13 @@ export function CreatureEntryEditor({
     const initRealm = initialMeta?.realm ?? 'real';
     setKind(initialMeta?.kind ?? 'animal');
     setRealm(initRealm);
+    setHabitat(initialMeta?.habitat ?? 'land');
     setSaveBothRealms(false);
     setTitle(mode === 'edit' ? initialTitle : '');
     setRealDescription(mode === 'edit' && initRealm === 'real' ? initialDescription : '');
     setFantasyDescription(mode === 'edit' && initRealm === 'fantasy' ? initialDescription : '');
     setManualKind(mode === 'edit');
+    setManualHabitat(mode === 'edit');
     setManualRealmChoice(mode === 'edit');
     setManualRealDesc(mode === 'edit' && initRealm === 'real' && initialDescription.trim().length > 0);
     setManualFantasyDesc(
@@ -101,6 +109,9 @@ export function CreatureEntryEditor({
     if (force || !manualKind) {
       setKind(result.kind);
     }
+    if (force || !manualHabitat) {
+      setHabitat(result.habitat);
+    }
 
     if (mode === 'create' && (force || !manualRealmChoice)) {
       if (result.hasBothRealms) {
@@ -123,7 +134,9 @@ export function CreatureEntryEditor({
       ? '현실 + 판타지 둘 다 감지'
       : CREATURE_REALM_LABELS[result.defaultRealm];
     const srcText = result.source === 'wiki' ? ' · 백과' : '';
-    setAutoStatus(`${CREATURE_KIND_LABELS[result.kind]} · ${realmText}${srcText}`);
+    setAutoStatus(
+      `${CREATURE_KIND_LABELS[result.kind]} · ${CREATURE_HABITAT_LABELS[result.habitat]} · ${realmText}${srcText}`
+    );
   };
 
   const runAsyncAutoFill = async (rawTitle: string, force = false) => {
@@ -138,9 +151,11 @@ export function CreatureEntryEditor({
         applyProfileResult(result, force);
         if (force) {
           setManualKind(false);
+          setManualHabitat(false);
           if (mode === 'create') setManualRealmChoice(false);
         }
       } else if (!force) {
+        if (!manualHabitat) setHabitat(inferCreatureHabitat(clean));
         setAutoStatus(null);
       }
     } finally {
@@ -209,12 +224,12 @@ export function CreatureEntryEditor({
       await onSave([
         {
           title: cleanTitle,
-          meta: { kind, realm: 'real' },
+          meta: { kind, realm: 'real', habitat },
           description: realDescription,
         },
         {
           title: cleanTitle.includes('(판타지)') ? cleanTitle : `${cleanTitle} (판타지)`,
-          meta: { kind, realm: 'fantasy' },
+          meta: { kind, realm: 'fantasy', habitat },
           description: fantasyDescription,
         },
       ]);
@@ -227,6 +242,7 @@ export function CreatureEntryEditor({
         ...(initialMeta ?? {}),
         kind,
         realm,
+        habitat,
       },
       description: activeSingleDescription,
     });
@@ -257,7 +273,7 @@ export function CreatureEntryEditor({
         </div>
       </div>
 
-      {/* 초컴팩트 인라인 구분(동물/식물) + 세계(현실/판타지/둘 다 따로 저장) 선택 */}
+      {/* 초컴팩트 인라인 구분(동물/식물) + 영역(공/육/해) + 세계(현실/판타지/둘 다 따로) 선택 */}
       <div className="relation-selector-panel">
         <div className="relation-selector-grid">
           <div className="relation-selector-cell">
@@ -286,10 +302,10 @@ export function CreatureEntryEditor({
           </div>
 
           <div className="relation-selector-cell">
-            <span className="relation-selector-label">세계</span>
-            <div className="relation-seg-row is-two" role="radiogroup" aria-label="현실/판타지 선택">
-              {CREATURE_REALM_LIST.map((item) => {
-                const active = !saveBothRealms && realm === item;
+            <span className="relation-selector-label">영역</span>
+            <div className="relation-seg-row is-three" role="radiogroup" aria-label="공·육·해 구분 선택">
+              {CREATURE_HABITAT_LIST.map((item) => {
+                const active = habitat === item;
                 return (
                   <button
                     key={item}
@@ -298,34 +314,63 @@ export function CreatureEntryEditor({
                     aria-checked={active}
                     className={`relation-seg-btn ${active ? 'is-active' : ''}`}
                     onClick={() => {
-                      setManualRealmChoice(true);
-                      setSaveBothRealms(false);
-                      setRealm(item);
+                      setManualHabitat(true);
+                      setHabitat(item);
                     }}
                     disabled={saving}
                   >
-                    {CREATURE_REALM_LABELS[item]}
+                    {CREATURE_HABITAT_LABELS[item]}
                   </button>
                 );
               })}
             </div>
-            {mode === 'create' && (
-              <button
-                type="button"
-                aria-pressed={saveBothRealms}
-                className={`item-electronic-pill ${saveBothRealms ? 'is-active' : ''}`}
-                onClick={() => {
-                  setManualRealmChoice(true);
-                  setSaveBothRealms((prev) => !prev);
-                }}
-                disabled={saving}
-                title="현실 버전과 판타지 버전을 각각 따로 2개의 항목으로 저장합니다"
-              >
-                {saveBothRealms ? <Check size={11} strokeWidth={2.8} /> : <Layers size={11} />}
-                <span>둘 다 따로</span>
-              </button>
-            )}
           </div>
+        </div>
+
+        <div className="relation-selector-inline-row is-creation-kinds">
+          <span className="relation-selector-label">세계</span>
+          <div
+            className="relation-seg-row is-two is-narrow"
+            role="radiogroup"
+            aria-label="현실/판타지 선택"
+          >
+            {CREATURE_REALM_LIST.map((item) => {
+              const active = !saveBothRealms && realm === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setManualRealmChoice(true);
+                    setSaveBothRealms(false);
+                    setRealm(item);
+                  }}
+                  disabled={saving}
+                >
+                  {CREATURE_REALM_LABELS[item]}
+                </button>
+              );
+            })}
+          </div>
+          {mode === 'create' && (
+            <button
+              type="button"
+              aria-pressed={saveBothRealms}
+              className={`item-electronic-pill ${saveBothRealms ? 'is-active' : ''}`}
+              onClick={() => {
+                setManualRealmChoice(true);
+                setSaveBothRealms((prev) => !prev);
+              }}
+              disabled={saving}
+              title="현실 버전과 판타지 버전을 각각 따로 2개의 항목으로 저장합니다"
+            >
+              {saveBothRealms ? <Check size={11} strokeWidth={2.8} /> : <Layers size={11} />}
+              <span>둘 다 따로</span>
+            </button>
+          )}
         </div>
       </div>
 

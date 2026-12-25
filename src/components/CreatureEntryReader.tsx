@@ -1,5 +1,6 @@
 import { Pencil, Pin, Trash2 } from 'lucide-react';
 import {
+  CREATURE_HABITAT_LABELS,
   CREATURE_KIND_LABELS,
   CREATURE_REALM_LABELS,
   type CreatureMeta,
@@ -26,6 +27,7 @@ export function CreatureEntryReader({
   onDelete,
 }: CreatureEntryReaderProps) {
   const realm = meta?.realm ?? 'real';
+  const habitat = meta?.habitat ?? 'land';
 
   return (
     <article className="entry-reader">
@@ -36,9 +38,14 @@ export function CreatureEntryReader({
               {meta ? CREATURE_KIND_LABELS[meta.kind] : '미분류'}
             </span>
             {meta && (
-              <span className={`creature-realm-badge is-${realm}`}>
-                {CREATURE_REALM_LABELS[realm]}
-              </span>
+              <>
+                <span className={`creature-realm-badge is-${realm}`}>
+                  {CREATURE_REALM_LABELS[realm]}
+                </span>
+                <span className={`creature-habitat-badge is-${habitat}`}>
+                  {CREATURE_HABITAT_LABELS[habitat]}
+                </span>
+              </>
             )}
           </div>
           <h2 className="entry-reader-title">{entry.title}</h2>

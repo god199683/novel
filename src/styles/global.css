@@ -5859,6 +5859,33 @@ select {
   color: #6538d4;
 }
 
+.creature-habitat-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.creature-habitat-badge.is-air {
+  background: #e6f4ff;
+  color: #0e74bc;
+}
+
+.creature-habitat-badge.is-land {
+  background: #f5efe4;
+  color: #875624;
+}
+
+.creature-habitat-badge.is-sea {
+  background: #e2f7fa;
+  color: #0e7a8c;
+}
+
 .creature-dual-editors {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

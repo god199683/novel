@@ -97,10 +97,12 @@ import {
   type CreationUsage,
 } from '../lib/creationUtils';
 import {
+  CREATURE_HABITAT_LABELS,
   CREATURE_REALM_LABELS,
   groupCreatureEntries,
   parseCreatureContent,
   serializeCreatureContent,
+  type CreatureHabitat,
   type CreatureKind,
   type CreatureRealm,
 } from '../lib/creatureUtils';
@@ -177,6 +179,7 @@ type CreationKindFilter = 'all' | CreationKind;
 type CreationUsageFilter = 'all' | CreationUsage;
 type CreatureKindFilter = 'all' | CreatureKind;
 type CreatureRealmFilter = 'all' | CreatureRealm;
+type CreatureHabitatFilter = 'all' | CreatureHabitat;
 type PlaceTypeFilter = 'all' | PlaceType;
 
 function formatDate(iso: string): string {
@@ -220,6 +223,8 @@ export function CategorySpaceView() {
   const [creationUsageFilter, setCreationUsageFilter] = useState<CreationUsageFilter>('all');
   const [creatureKindFilter, setCreatureKindFilter] = useState<CreatureKindFilter>('all');
   const [creatureRealmFilter, setCreatureRealmFilter] = useState<CreatureRealmFilter>('all');
+  const [creatureHabitatFilter, setCreatureHabitatFilter] =
+    useState<CreatureHabitatFilter>('all');
   const [itemMajorFilter, setItemMajorFilter] = useState<string>('all');
   const [itemMinorFilter, setItemMinorFilter] = useState<string>('all');
   const [itemElectronicOnly, setItemElectronicOnly] = useState(false);
@@ -389,6 +394,7 @@ export function CategorySpaceView() {
     setCreationUsageFilter('all');
     setCreatureKindFilter('all');
     setCreatureRealmFilter('all');
+    setCreatureHabitatFilter('all');
     setItemMajorFilter('all');
     setItemMinorFilter('all');
     setItemElectronicOnly(false);
@@ -533,6 +539,12 @@ export function CategorySpaceView() {
         ) {
           return false;
         }
+        if (
+          creatureHabitatFilter !== 'all' &&
+          (parsed.meta?.habitat ?? 'land') !== creatureHabitatFilter
+        ) {
+          return false;
+        }
       }
 
       if (isItemCategory) {
@@ -602,6 +614,7 @@ export function CategorySpaceView() {
     isCreatureCategory,
     creatureKindFilter,
     creatureRealmFilter,
+    creatureHabitatFilter,
     isItemCategory,
     itemMajorFilter,
     itemMinorFilter,
@@ -762,6 +775,9 @@ export function CategorySpaceView() {
         next[`creature:${sec.kindKey}`] = true;
         sec.realms.forEach((r) => {
           next[`creature-realm:${sec.kindKey}:${r.realmKey}`] = true;
+          r.habitats.forEach((h) => {
+            next[`creature-habitat:${sec.kindKey}:${r.realmKey}:${h.habitatKey}`] = true;
+          });
         });
       });
     } else if (isItemCategory) {
@@ -2293,42 +2309,39 @@ export function CategorySpaceView() {
 
               {isCreatureCategory && (
                 <div className="relation-filter-compact">
-                  <div className="relation-seg-row is-three" role="tablist" aria-label="생명체 구분 필터">
-                    {(
-                      [
-                        ['all', '전체'],
-                        ['animal', '동물'],
-                        ['plant', '식물'],
-                      ] as [CreatureKindFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`relation-seg-btn ${creatureKindFilter === k ? 'is-active' : ''}`}
-                        onClick={() => setCreatureKindFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="relation-seg-row is-three" role="tablist" aria-label="현실/판타지 필터">
-                    {(
-                      [
-                        ['all', '전체'],
-                        ['real', '현실'],
-                        ['fantasy', '판타지'],
-                      ] as [CreatureRealmFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`relation-seg-btn ${creatureRealmFilter === k ? 'is-active' : ''}`}
-                        onClick={() => setCreatureRealmFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                  <select
+                    className="select-input relation-filter-select"
+                    value={creatureKindFilter}
+                    onChange={(e) => setCreatureKindFilter(e.target.value as CreatureKindFilter)}
+                    aria-label="생명체 구분 필터"
+                  >
+                    <option value="all">구분: 전체</option>
+                    <option value="animal">동물</option>
+                    <option value="plant">식물</option>
+                  </select>
+                  <select
+                    className="select-input relation-filter-select"
+                    value={creatureRealmFilter}
+                    onChange={(e) => setCreatureRealmFilter(e.target.value as CreatureRealmFilter)}
+                    aria-label="현실/판타지 필터"
+                  >
+                    <option value="all">세계: 전체</option>
+                    <option value="real">현실</option>
+                    <option value="fantasy">판타지</option>
+                  </select>
+                  <select
+                    className="select-input relation-filter-select"
+                    value={creatureHabitatFilter}
+                    onChange={(e) =>
+                      setCreatureHabitatFilter(e.target.value as CreatureHabitatFilter)
+                    }
+                    aria-label="공·육·해 영역 필터"
+                  >
+                    <option value="all">영역: 전체</option>
+                    <option value="air">공</option>
+                    <option value="land">육</option>
+                    <option value="sea">해</option>
+                  </select>
                 </div>
               )}
 
@@ -3403,88 +3416,130 @@ export function CategorySpaceView() {
                                 </span>
                               </button>
 
-                              {isRealmExpanded && (
-                                <div className="color-children-list">
-                                  {realmGroup.items.map(({ entry, meta, description }) => {
-                                    const active =
-                                      editorMode !== 'create' && entry.id === selectedId;
-                                    const isBulkChecked = bulkSelectedSet.has(entry.id);
-                                    const itemRealm = meta?.realm ?? 'real';
-                                    return (
-                                      <div
-                                        key={entry.id}
-                                        role="button"
-                                        tabIndex={0}
-                                        className={`entry-item color-child-item ${
-                                          selectMode
-                                            ? isBulkChecked
-                                              ? 'is-bulk-checked'
-                                              : ''
-                                            : active
-                                              ? 'is-selected'
-                                              : ''
-                                        }`}
-                                        onClick={() =>
-                                          selectMode
-                                            ? toggleBulkItem(entry.id)
-                                            : handleSelectEntry(entry)
-                                        }
-                                        onKeyDown={(e) => {
-                                          if (e.key === 'Enter' || e.key === ' ') {
-                                            e.preventDefault();
-                                            if (selectMode) {
-                                              toggleBulkItem(entry.id);
-                                            } else {
-                                              handleSelectEntry(entry);
-                                            }
-                                          }
-                                        }}
+                              {isRealmExpanded &&
+                                realmGroup.habitats.map((habGroup) => {
+                                  const habKey = `creature-habitat:${section.kindKey}:${realmGroup.realmKey}:${habGroup.habitatKey}`;
+                                  const isHabExpanded = isGroupExpanded(habKey);
+                                  return (
+                                    <div
+                                      key={`${section.kindKey}-${realmGroup.realmKey}-${habGroup.habitatKey}`}
+                                      className="relation-surname-group"
+                                    >
+                                      <button
+                                        type="button"
+                                        className="relation-surname-heading is-collapsible"
+                                        onClick={() => toggleGroupExpanded(habKey)}
                                       >
-                                        <div className="color-tree-row">
-                                          {selectMode ? (
-                                            <span
-                                              className="bulk-checkbox-icon"
-                                              aria-hidden="true"
-                                            >
-                                              {isBulkChecked ? (
-                                                <CheckSquare
-                                                  size={15}
-                                                  className="bulk-check-active"
-                                                />
-                                              ) : (
-                                                <Square size={15} />
-                                              )}
-                                            </span>
+                                        <span className="relation-surname-label">
+                                          {isHabExpanded ? (
+                                            <ChevronDown size={12} />
                                           ) : (
-                                            <span
-                                              className="tree-branch-mark"
-                                              aria-hidden="true"
-                                            >
-                                              └
-                                            </span>
+                                            <ChevronRight size={12} />
                                           )}
-                                          <div className="color-tree-text">
-                                            <span className="entry-item-title">
-                                              {entry.is_pinned && (
-                                                <Pin size={12} className="pin-inline" />
-                                              )}
-                                              {entry.title}
-                                            </span>
-                                            {description.trim() && (
-                                              <span className="color-tree-sub">
-                                                {description.trim()}
-                                              </span>
-                                            )}
-                                          </div>
-                                          <span className={`creature-realm-badge is-${itemRealm}`}>
-                                            {CREATURE_REALM_LABELS[itemRealm]}
+                                          <span
+                                            className={`creature-habitat-badge is-${habGroup.habitatKey}`}
+                                          >
+                                            {habGroup.label}
                                           </span>
+                                        </span>
+                                        <span className="family-child-count">
+                                          {habGroup.items.length}
+                                        </span>
+                                      </button>
+
+                                      {isHabExpanded && (
+                                        <div className="color-children-list">
+                                          {habGroup.items.map(({ entry, meta, description }) => {
+                                            const active =
+                                              editorMode !== 'create' && entry.id === selectedId;
+                                            const isBulkChecked = bulkSelectedSet.has(entry.id);
+                                            const itemRealm = meta?.realm ?? 'real';
+                                            const itemHabitat = meta?.habitat ?? 'land';
+                                            return (
+                                              <div
+                                                key={entry.id}
+                                                role="button"
+                                                tabIndex={0}
+                                                className={`entry-item color-child-item relation-surname-item ${
+                                                  selectMode
+                                                    ? isBulkChecked
+                                                      ? 'is-bulk-checked'
+                                                      : ''
+                                                    : active
+                                                      ? 'is-selected'
+                                                      : ''
+                                                }`}
+                                                onClick={() =>
+                                                  selectMode
+                                                    ? toggleBulkItem(entry.id)
+                                                    : handleSelectEntry(entry)
+                                                }
+                                                onKeyDown={(e) => {
+                                                  if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault();
+                                                    if (selectMode) {
+                                                      toggleBulkItem(entry.id);
+                                                    } else {
+                                                      handleSelectEntry(entry);
+                                                    }
+                                                  }
+                                                }}
+                                              >
+                                                <div className="color-tree-row">
+                                                  {selectMode ? (
+                                                    <span
+                                                      className="bulk-checkbox-icon"
+                                                      aria-hidden="true"
+                                                    >
+                                                      {isBulkChecked ? (
+                                                        <CheckSquare
+                                                          size={15}
+                                                          className="bulk-check-active"
+                                                        />
+                                                      ) : (
+                                                        <Square size={15} />
+                                                      )}
+                                                    </span>
+                                                  ) : (
+                                                    <span
+                                                      className="tree-branch-mark"
+                                                      aria-hidden="true"
+                                                    >
+                                                      └
+                                                    </span>
+                                                  )}
+                                                  <div className="color-tree-text">
+                                                    <span className="entry-item-title">
+                                                      {entry.is_pinned && (
+                                                        <Pin size={12} className="pin-inline" />
+                                                      )}
+                                                      {entry.title}
+                                                    </span>
+                                                    {description.trim() && (
+                                                      <span className="color-tree-sub">
+                                                        {description.trim()}
+                                                      </span>
+                                                    )}
+                                                  </div>
+                                                  <span
+                                                    className={`creature-habitat-badge is-${itemHabitat}`}
+                                                  >
+                                                    {CREATURE_HABITAT_LABELS[itemHabitat]}
+                                                  </span>
+                                                  <span
+                                                    className={`creature-realm-badge is-${itemRealm}`}
+                                                  >
+                                                    {CREATURE_REALM_LABELS[itemRealm]}
+                                                  </span>
+                                                </div>
+                                              </div>
+                                            );
+                                          })}
                                         </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
+                                      )}
+                                    </div>
+                                  );
+                                })}
                             </div>
                           );
                         })}
