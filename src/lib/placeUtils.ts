@@ -83,7 +83,7 @@ export const ZONE_RADIUS_PRESETS = [
   { label: '대', value: 170 },
 ] as const;
 
-export const SYSTEM_MAP_WIDTH = 1024;
+export const SYSTEM_MAP_WIDTH = 960;
 export const SYSTEM_MAP_HEIGHT = 704;
 
 export const DEFAULT_PLACE_META: PlaceMeta = {
@@ -91,7 +91,7 @@ export const DEFAULT_PLACE_META: PlaceMeta = {
   world: '',
   parentId: null,
   x: 480,
-  y: 224,
+  y: 160,
   hasPlaced: false,
   zoneRadius: 0,
   zoneLabel: '',
@@ -247,19 +247,24 @@ export function findNextAutoPosition(
   existingNodes: PlaceEntryNode[],
   placeType: PlaceType = 'city'
 ): { x: number; y: number } {
-  const occupied = new Set<string>(['7,5', '8,5']);
+  const occupied = new Set<string>();
+  for (let c = 6; c <= 8; c += 1) {
+    for (let r = 4; r <= 6; r += 1) {
+      occupied.add(`${c},${r}`);
+    }
+  }
   for (const n of existingNodes) {
     if (!n.meta.hasPlaced) continue;
-    const col = Math.max(0, Math.min(15, Math.floor(n.meta.x / 64)));
+    const col = Math.max(0, Math.min(14, Math.floor(n.meta.x / 64)));
     const row = Math.max(0, Math.min(10, Math.floor(n.meta.y / 64)));
     occupied.add(`${col},${row}`);
   }
 
   const prefTile: Record<PlaceType, { col: number; row: number }> = {
-    country: { col: 7, row: 2 },
-    city: { col: 8, row: 3 },
-    building: { col: 6, row: 3 },
-    nature: { col: 3, row: 2 },
+    country: { col: 7, row: 1 },
+    city: { col: 7, row: 2 },
+    building: { col: 5, row: 2 },
+    nature: { col: 2, row: 2 },
   };
   const pref = prefTile[placeType];
 
@@ -268,7 +273,7 @@ export function findNextAutoPosition(
   let bestDist = Infinity;
 
   for (let r = 0; r < 11; r += 1) {
-    for (let c = 0; c < 16; c += 1) {
+    for (let c = 0; c < 15; c += 1) {
       if (occupied.has(`${c},${r}`)) continue;
       const dist = Math.hypot(c - pref.col, r - pref.row);
       if (dist < bestDist) {

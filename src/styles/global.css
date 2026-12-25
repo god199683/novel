@@ -4716,7 +4716,22 @@ select {
   opacity: 0.85;
 }
 
-/* 중앙 영수·세계수 랜드마크 스프라이트 */
+/* 중앙 3x3 영수 호수 & 한가운데 솟은 세계수 */
+.farm-yeongsu-lake-ring {
+  position: absolute;
+  width: 186px;
+  height: 186px;
+  transform: translate(-50%, -50%);
+  border-radius: 34px;
+  border: 3px solid rgba(224, 244, 255, 0.85);
+  box-shadow:
+    inset 0 0 26px rgba(255, 255, 255, 0.45),
+    0 0 0 4px rgba(102, 189, 120, 0.35),
+    0 6px 20px rgba(25, 130, 196, 0.3);
+  pointer-events: none;
+  z-index: 2;
+}
+
 .farm-landmark-piece {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -4730,21 +4745,20 @@ select {
   align-items: center;
 }
 
-.farm-landmark-svg {
-  width: 60px;
-  height: 60px;
-  filter: drop-shadow(0 4px 6px rgba(18, 66, 98, 0.28));
+.farm-worldtree-in-lake-svg {
+  width: 112px;
+  height: 112px;
+  margin-top: -26px;
+  filter: drop-shadow(0 6px 10px rgba(16, 62, 48, 0.32));
   transition: transform 0.16s ease;
 }
 
-.farm-landmark-svg.is-world-tree {
-  width: 72px;
-  height: 78px;
-  margin-top: -16px;
+.farm-landmark-piece:hover .farm-worldtree-in-lake-svg {
+  transform: scale(1.06);
 }
 
-.farm-landmark-piece:hover .farm-landmark-svg {
-  transform: scale(1.07);
+.farm-landmark-piece.is-lake-label {
+  z-index: 4;
 }
 
 .farm-landmark-plate {

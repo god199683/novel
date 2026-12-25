@@ -42,7 +42,10 @@ import {
 } from 'lucide-react';
 import {
   buildFarmTerrainGrid,
+  FARM_CENTER_COL,
+  FARM_CENTER_LAKE_TILES,
   FARM_CENTER_LANDMARKS,
+  FARM_CENTER_ROW,
   FARM_COLS,
   FARM_MAP_HEIGHT,
   FARM_MAP_WIDTH,
@@ -288,68 +291,56 @@ function FarmObjectSprite({ kind, terrain }: { kind: SystemMapKind; terrain: Far
 }
 
 /**
- * 중앙 고정 랜드마크 SVG: 영수(신성한 샘) & 세계수
+ * 중앙 고정 랜드마크 SVG: 영수 호수 한가운데에 뿌리내린 세계수 & 영수 수면 파문
  */
-function CenterLandmarkSprite({ kind }: { kind: 'yeongsu' | 'world_tree' }) {
-  if (kind === 'yeongsu') {
-    return (
-      <svg className="farm-landmark-svg" viewBox="0 0 64 64" aria-hidden="true">
-        <ellipse cx="32" cy="36" rx="26" ry="18" fill="#dbeafe" stroke="#60a5fa" strokeWidth="2.2" />
-        <ellipse cx="32" cy="36" rx="21" ry="14" fill="#38bdf8" />
-        <ellipse cx="32" cy="35" rx="15" ry="9.5" fill="#7dd3fc" />
-        <path
-          d="M32 34 C29 24 23 19 20 24 M32 34 C35 24 41 19 44 24 M32 34 V14"
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        />
-        <circle cx="32" cy="12" r="3.2" fill="#e0f2fe" />
-        <circle cx="19" cy="22" r="2" fill="#ffffff" />
-        <circle cx="45" cy="22" r="2" fill="#ffffff" />
-        <ellipse
-          cx="32"
-          cy="36"
-          rx="11"
-          ry="5.5"
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth="1.4"
-          strokeDasharray="4 4"
-        />
-        <circle cx="14" cy="28" r="2" fill="#fef08a" />
-        <circle cx="50" cy="28" r="2" fill="#fef08a" />
-      </svg>
-    );
-  }
-
+function CenterWorldTreeInYeongsuSprite() {
   return (
-    <svg className="farm-landmark-svg is-world-tree" viewBox="0 0 72 78" aria-hidden="true">
-      <ellipse cx="36" cy="67" rx="24" ry="8" fill="rgba(22,56,28,0.28)" />
-      <path
-        d="M27 65 Q30 52 29 38 H43 Q42 52 45 65 Q36 69 27 65 Z"
-        fill="#8c5a35"
-        stroke="#523218"
+    <svg className="farm-worldtree-in-lake-svg" viewBox="0 0 120 120" aria-hidden="true">
+      {/* 세계수 뿌리를 감싸는 영수의 빛나는 물결 고리 */}
+      <ellipse
+        cx="60"
+        cy="88"
+        rx="48"
+        ry="19"
+        fill="rgba(125,211,252,0.38)"
+        stroke="#e0f2fe"
         strokeWidth="1.8"
+        strokeDasharray="6 5"
       />
-      <path d="M32 63 Q35 54 34 43" stroke="#b0794d" strokeWidth="2" fill="none" strokeLinecap="round" />
-      <circle cx="21" cy="36" r="14" fill="#2d9448" stroke="#1b5e2d" strokeWidth="1.6" />
-      <circle cx="51" cy="36" r="14" fill="#2d9448" stroke="#1b5e2d" strokeWidth="1.6" />
-      <circle cx="36" cy="33" r="18" fill="#3eb857" stroke="#1f6e33" strokeWidth="1.6" />
-      <circle cx="26" cy="22" r="13" fill="#53cc63" stroke="#267d39" strokeWidth="1.5" />
-      <circle cx="46" cy="22" r="13" fill="#53cc63" stroke="#267d39" strokeWidth="1.5" />
-      <circle cx="36" cy="17" r="14" fill="#7be078" stroke="#2e8b40" strokeWidth="1.5" />
-      <circle cx="23" cy="20" r="2.6" fill="#fef08a" />
-      <circle cx="48" cy="21" r="2.4" fill="#bae6fd" />
-      <circle cx="36" cy="13" r="2.8" fill="#fef08a" />
-      <circle cx="31" cy="31" r="2.2" fill="#e0f2fe" />
-      <circle cx="43" cy="33" r="2.2" fill="#fef08a" />
+      <ellipse cx="60" cy="88" rx="34" ry="13" fill="rgba(186,230,253,0.52)" />
+      {/* 영수 한가운데 세계수가 뿌리내린 작은 이끼 섬 */}
+      <ellipse cx="60" cy="86" rx="26" ry="10.5" fill="#78c860" stroke="#367a34" strokeWidth="1.8" />
+      <ellipse cx="60" cy="84" rx="19" ry="7" fill="#9de07c" />
+      {/* 웅장한 세계수 뿌리와 기둥 */}
+      <path
+        d="M48 84 Q53 68 51 50 H69 Q67 68 72 84 Q60 89 48 84 Z"
+        fill="#8c5a35"
+        stroke="#4f2e14"
+        strokeWidth="2"
+      />
+      <path d="M55 82 Q58 70 57 56" stroke="#b57d50" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+      <path d="M64 81 Q63 70 64 58" stroke="#b57d50" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+      {/* 다층 에메랄드 수관 */}
+      <circle cx="38" cy="48" r="18" fill="#2d9448" stroke="#1a5c2c" strokeWidth="1.8" />
+      <circle cx="82" cy="48" r="18" fill="#2d9448" stroke="#1a5c2c" strokeWidth="1.8" />
+      <circle cx="60" cy="44" r="24" fill="#3eb857" stroke="#1f6e33" strokeWidth="1.8" />
+      <circle cx="46" cy="30" r="17" fill="#53cc63" stroke="#267d39" strokeWidth="1.6" />
+      <circle cx="74" cy="30" r="17" fill="#53cc63" stroke="#267d39" strokeWidth="1.6" />
+      <circle cx="60" cy="23" r="18" fill="#7be078" stroke="#2e8b40" strokeWidth="1.6" />
+      {/* 신성한 빛 방울 & 영수 반짝임 */}
+      <circle cx="42" cy="28" r="3" fill="#fef08a" />
+      <circle cx="78" cy="29" r="2.8" fill="#bae6fd" />
+      <circle cx="60" cy="18" r="3.4" fill="#fef08a" />
+      <circle cx="52" cy="42" r="2.6" fill="#e0f2fe" />
+      <circle cx="69" cy="45" r="2.6" fill="#fef08a" />
+      <circle cx="24" cy="86" r="2.6" fill="#e0f2fe" />
+      <circle cx="96" cy="86" r="2.6" fill="#e0f2fe" />
     </svg>
   );
 }
 
 /**
- * 마을 안을 걸어 다니는 귀여운 스타듀 밸리풍 탐험 캐릭터 SVG
+ * 마을 안을 걸어 다니는 귀여운 스타듀 밸리풍 여자 탐험 캐릭터 SVG
  */
 function ExplorerCharacterSprite({
   facing,
@@ -363,28 +354,62 @@ function ExplorerCharacterSprite({
       className={`farm-explorer-svg ${walking ? 'is-walking' : ''} ${
         facing === 'left' ? 'is-facing-left' : ''
       }`}
-      viewBox="0 0 48 56"
+      viewBox="0 0 48 58"
       aria-hidden="true"
     >
-      <ellipse cx="24" cy="50" rx="12" ry="4.5" fill="rgba(18,38,16,0.28)" />
-      {/* 다리 */}
-      <rect x="17" y="40" width="5" height="9" rx="2" fill="#4b5563" />
-      <rect x="26" y="40" width="5" height="9" rx="2" fill="#4b5563" />
-      {/* 하늘색 튜닉 몸통 */}
-      <rect x="14" y="26" width="20" height="16" rx="6" fill="#38bdf8" stroke="#0369a1" strokeWidth="1.6" />
-      <rect x="14" y="34" width="20" height="3.5" fill="#92400e" />
-      <rect x="21.5" y="33.5" width="5" height="4.5" rx="1" fill="#fde047" />
+      <ellipse cx="24" cy="52" rx="12" ry="4.5" fill="rgba(18,38,16,0.28)" />
+      {/* 긴 웨이브 뒷머리 */}
+      <path
+        d="M12 20 C9 30 10 40 14 43 H34 C38 40 39 30 36 20 C35 12 13 12 12 20 Z"
+        fill="#6b3e26"
+        stroke="#3f2112"
+        strokeWidth="1.4"
+      />
+      {/* 다리 & 귀여운 구두 */}
+      <rect x="18" y="42" width="4" height="8" rx="2" fill="#fde2c4" />
+      <rect x="26" y="42" width="4" height="8" rx="2" fill="#fde2c4" />
+      <ellipse cx="20" cy="50" rx="3.4" ry="2.2" fill="#7c4a2d" />
+      <ellipse cx="28" cy="50" rx="3.4" ry="2.2" fill="#7c4a2d" />
+      {/* 하늘색 원피스 & 하얀 앞치마 */}
+      <path
+        d="M15 28 H33 L36 44 H12 Z"
+        fill="#38bdf8"
+        stroke="#0369a1"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      {/* 퍼프 소매 */}
+      <circle cx="14" cy="31" r="4" fill="#7dd3fc" stroke="#0369a1" strokeWidth="1.3" />
+      <circle cx="34" cy="31" r="4" fill="#7dd3fc" stroke="#0369a1" strokeWidth="1.3" />
+      {/* 하얀 앞치마 & 허리 리본 */}
+      <path d="M18.5 34 H29.5 L31 44 H17 Z" fill="#ffffff" stroke="#bae6fd" strokeWidth="1.1" />
+      <rect x="16" y="33" width="16" height="3" rx="1.5" fill="#f472b6" />
+      <circle cx="24" cy="34.5" r="2.2" fill="#ec4899" />
       {/* 얼굴 */}
-      <circle cx="24" cy="20" r="9.5" fill="#fde6c4" stroke="#8a5a36" strokeWidth="1.5" />
-      {/* 볼터치 & 눈 */}
-      <circle cx="21" cy="20" r="1.4" fill="#1e293b" />
-      <circle cx="27.5" cy="20" r="1.4" fill="#1e293b" />
-      <ellipse cx="18.5" cy="22.5" rx="2" ry="1.1" fill="#fda4af" opacity="0.7" />
-      <ellipse cx="29.5" cy="22.5" rx="2" ry="1.1" fill="#fda4af" opacity="0.7" />
-      {/* 밀짚모자 */}
-      <ellipse cx="24" cy="13.5" rx="14" ry="4.5" fill="#facc15" stroke="#a16207" strokeWidth="1.5" />
-      <path d="M15 13 C16 5 32 5 33 13 Z" fill="#fde047" stroke="#a16207" strokeWidth="1.5" />
-      <path d="M15.5 12.2 H32.5" stroke="#0ea5e9" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="24" cy="21" r="9.2" fill="#ffebd2" stroke="#8a5a36" strokeWidth="1.4" />
+      {/* 앞머리 & 옆머리 */}
+      <path
+        d="M14.5 19 C16 12.5 32 12.5 33.5 19 C30 16.5 27 16 24 18.2 C21 16 18 16.5 14.5 19 Z"
+        fill="#7c4a2d"
+        stroke="#3f2112"
+        strokeWidth="1.2"
+      />
+      <path d="M14.5 19 Q13.5 26 15.5 31" stroke="#6b3e26" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+      <path d="M33.5 19 Q34.5 26 32.5 31" stroke="#6b3e26" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+      {/* 또렷한 눈 & 속눈썹 & 볼터치 & 미소 */}
+      <circle cx="20.6" cy="21.6" r="1.7" fill="#1e293b" />
+      <circle cx="27.4" cy="21.6" r="1.7" fill="#1e293b" />
+      <circle cx="20.1" cy="21.0" r="0.6" fill="#ffffff" />
+      <circle cx="26.9" cy="21.0" r="0.6" fill="#ffffff" />
+      <ellipse cx="18.2" cy="24.2" rx="2.1" ry="1.1" fill="#fb7185" opacity="0.65" />
+      <ellipse cx="29.8" cy="24.2" rx="2.1" ry="1.1" fill="#fb7185" opacity="0.65" />
+      <path d="M22.4 25 Q24 26.6 25.6 25" stroke="#b45309" strokeWidth="1.1" fill="none" strokeLinecap="round" />
+      {/* 꽃장식 리본 밀짚모자 */}
+      <ellipse cx="24" cy="13.8" rx="14" ry="4.2" fill="#fde047" stroke="#a16207" strokeWidth="1.4" />
+      <path d="M16 13.4 C17 6.2 31 6.2 32 13.4 Z" fill="#fef08a" stroke="#a16207" strokeWidth="1.4" />
+      <path d="M16.2 12.6 H31.8" stroke="#f472b6" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="30" cy="11.5" r="2.6" fill="#ff85b3" />
+      <circle cx="30" cy="11.5" r="1.1" fill="#fef08a" />
     </svg>
   );
 }
@@ -674,8 +699,8 @@ export function PlaceSystemMap({
   const [hoverTile, setHoverTile] = useState<{ col: number; row: number }>({ col: 7, row: 5 });
   const hasAutoFitRef = useRef(false);
 
-  // 탐험 캐릭터 상태 (기본 위치: 영수·세계수 바로 앞 성역 광장 7, 6)
-  const [playerPos, setPlayerPos] = useState<{ col: number; row: number }>({ col: 7, row: 6 });
+  // 탐험 캐릭터 상태 (기본 위치: 영수 호수 남쪽 기슭 7, 7)
+  const [playerPos, setPlayerPos] = useState<{ col: number; row: number }>({ col: 7, row: 7 });
   const [playerFacing, setPlayerFacing] = useState<'left' | 'right'>('right');
   const [walkQueue, setWalkQueue] = useState<{ col: number; row: number }[]>([]);
 
@@ -777,7 +802,7 @@ export function PlaceSystemMap({
 
   const placedAssignments = useMemo<PlacedTileAssignment[]>(() => {
     const occupied = new Set<string>(
-      FARM_CENTER_LANDMARKS.map((lm) => tileKey(lm.col, lm.row))
+      FARM_CENTER_LAKE_TILES.map((t) => tileKey(t.col, t.row))
     );
     const results: PlacedTileAssignment[] = [];
 
@@ -813,7 +838,7 @@ export function PlaceSystemMap({
   }, [placedAssignments]);
 
   const occupiedObjectTiles = useMemo(() => {
-    const set = new Set<string>(FARM_CENTER_LANDMARKS.map((lm) => tileKey(lm.col, lm.row)));
+    const set = new Set<string>(FARM_CENTER_LAKE_TILES.map((t) => tileKey(t.col, t.row)));
     for (const a of placedAssignments) set.add(tileKey(a.col, a.row));
     return set;
   }, [placedAssignments]);
@@ -823,9 +848,9 @@ export function PlaceSystemMap({
     [placedAssignments]
   );
 
-  // 캐릭터가 통과할 수 없는 타일 (영수·세계수·건물·오브젝트)
+  // 캐릭터가 통과할 수 없는 타일 (3x3 영수 호수·세계수·건물·오브젝트)
   const blockedWalkTiles = useMemo(() => {
-    const set = new Set<string>(FARM_CENTER_LANDMARKS.map((lm) => tileKey(lm.col, lm.row)));
+    const set = new Set<string>(FARM_CENTER_LAKE_TILES.map((t) => tileKey(t.col, t.row)));
     for (const a of placedAssignments) {
       set.add(tileKey(a.col, a.row));
     }
@@ -841,11 +866,12 @@ export function PlaceSystemMap({
         return { type: 'node' as const, assignment: a };
       }
     }
-    for (const lm of FARM_CENTER_LANDMARKS) {
-      const dist = Math.abs(lm.col - playerPos.col) + Math.abs(lm.row - playerPos.row);
-      if (dist <= 1) {
-        return { type: 'landmark' as const, landmark: lm };
-      }
+    // 3x3 영수 호수 가장자리에 서 있으면 영수·세계수 상호작용 가능
+    const nearLake = FARM_CENTER_LAKE_TILES.some(
+      (t) => Math.abs(t.col - playerPos.col) + Math.abs(t.row - playerPos.row) <= 1
+    );
+    if (nearLake) {
+      return { type: 'landmark' as const, landmark: FARM_CENTER_LANDMARKS[0] };
     }
     return null;
   }, [exploreMode, placedAssignments, playerPos]);
@@ -1778,27 +1804,55 @@ export function PlaceSystemMap({
                 </div>
               ))}
 
-            {/* 4) 정중앙 고정 랜드마크: 영수(7,5) & 세계수(8,5) */}
-            {FARM_CENTER_LANDMARKS.map((lm) => {
-              const pos = tileToPixel(lm.col, lm.row);
-              const isSelected = activeLandmark?.id === lm.id;
+            {/* 4) 정중앙 3x3 영수 호수 한가운데 뿌리내린 세계수 */}
+            <div
+              className="farm-yeongsu-lake-ring"
+              style={{
+                left: FARM_CENTER_COL * FARM_TILE_SIZE + FARM_TILE_SIZE / 2,
+                top: FARM_CENTER_ROW * FARM_TILE_SIZE + FARM_TILE_SIZE / 2,
+              }}
+              aria-hidden="true"
+            />
+            {(() => {
+              const worldTreeLm = FARM_CENTER_LANDMARKS[0];
+              const yeongsuLm = FARM_CENTER_LANDMARKS[1];
+              const centerPos = tileToPixel(FARM_CENTER_COL, FARM_CENTER_ROW);
+              const lakePlatePos = tileToPixel(yeongsuLm.col, yeongsuLm.row);
               return (
-                <button
-                  key={lm.id}
-                  type="button"
-                  className={`farm-landmark-piece is-${lm.key} ${isSelected ? 'is-selected' : ''}`}
-                  style={{ left: pos.x, top: pos.y }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActiveLandmark(lm);
-                  }}
-                  title={`${lm.title} — ${lm.subtitle} (중앙 기본 배치)`}
-                >
-                  <CenterLandmarkSprite kind={lm.key} />
-                  <span className="farm-landmark-plate">{lm.title}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className={`farm-landmark-piece is-world_tree is-in-yeongsu ${
+                      activeLandmark?.id === worldTreeLm.id ? 'is-selected' : ''
+                    }`}
+                    style={{ left: centerPos.x, top: centerPos.y }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveLandmark(worldTreeLm);
+                    }}
+                    title="세계수 — 영수 한가운데의 수호 대수"
+                  >
+                    <CenterWorldTreeInYeongsuSprite />
+                    <span className="farm-landmark-plate">{worldTreeLm.title}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`farm-landmark-piece is-yeongsu is-lake-label ${
+                      activeLandmark?.id === yeongsuLm.id ? 'is-selected' : ''
+                    }`}
+                    style={{ left: lakePlatePos.x, top: lakePlatePos.y + 12 }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveLandmark(yeongsuLm);
+                    }}
+                    title="영수 — 세계수를 감싸는 신성한 성수"
+                  >
+                    <span className="farm-landmark-plate">💧 {yeongsuLm.title}</span>
+                  </button>
+                </>
               );
-            })}
+            })()}
 
             {/* 5) 배치된 공간·동물·식물 오브젝트 레이어 */}
             {placedAssignments.map((assignment) => {

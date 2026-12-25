@@ -1,9 +1,9 @@
 import type { SystemMapKind, SystemMapNode } from './placeUtils';
 
-export const FARM_COLS = 16;
+export const FARM_COLS = 15;
 export const FARM_ROWS = 11;
 export const FARM_TILE_SIZE = 64;
-export const FARM_MAP_WIDTH = FARM_COLS * FARM_TILE_SIZE; // 1024
+export const FARM_MAP_WIDTH = FARM_COLS * FARM_TILE_SIZE; // 960
 export const FARM_MAP_HEIGHT = FARM_ROWS * FARM_TILE_SIZE; // 704
 
 export type FarmTerrain =
@@ -51,35 +51,51 @@ export interface FarmCenterLandmark {
 }
 
 /**
- * 16 x 11 타일 격자의 정중앙(행 5, 열 7·8)에 기본으로 고정 배치되는 영수와 세계수
+ * 15 x 11 타일 격자의 정중앙 3x3(열 6~8, 행 4~6)은 신성한 영수 호수이며,
+ * 그 한가운데(7, 5)에 세계수가 뿌리내려 솟아 있습니다.
  */
+export const FARM_CENTER_COL = 7;
+export const FARM_CENTER_ROW = 5;
+
+export const FARM_CENTER_LAKE_TILES: { col: number; row: number }[] = [
+  { col: 6, row: 4 },
+  { col: 7, row: 4 },
+  { col: 8, row: 4 },
+  { col: 6, row: 5 },
+  { col: 7, row: 5 },
+  { col: 8, row: 5 },
+  { col: 6, row: 6 },
+  { col: 7, row: 6 },
+  { col: 8, row: 6 },
+];
+
 export const FARM_CENTER_LANDMARKS: FarmCenterLandmark[] = [
-  {
-    id: '__landmark_yeongsu__',
-    key: 'yeongsu',
-    title: '영수',
-    subtitle: '중앙 신성한 샘',
-    col: 7,
-    row: 5,
-    terrain: 'sacred_water',
-    description:
-      '농장 맵 정중앙에 맑게 솟아나는 영수(靈水)입니다. 세계수 바로 곁에서 주변의 모든 공간과 동식물에 생명력을 불어넣습니다.',
-  },
   {
     id: '__landmark_world_tree__',
     key: 'world_tree',
     title: '세계수',
-    subtitle: '중앙 수호 대수',
-    col: 8,
+    subtitle: '영수 한가운데의 수호 대수',
+    col: 7,
     row: 5,
-    terrain: 'sanctuary',
+    terrain: 'sacred_water',
     description:
-      '농장 맵 정중앙에 뿌리내린 거대한 세계수입니다. 영수와 나란히 서서 사방에 배치되는 나라·마을·자연과 동식물의 중심축이 됩니다.',
+      '영수 호수의 정가운데 작은 섬에 뿌리내린 거대한 세계수입니다. 맑은 영수의 기운을 머금고 사방의 나라와 마을, 동식물을 품어 안습니다.',
+  },
+  {
+    id: '__landmark_yeongsu__',
+    key: 'yeongsu',
+    title: '영수',
+    subtitle: '세계수를 감싸는 신성한 성수',
+    col: 7,
+    row: 6,
+    terrain: 'sacred_water',
+    description:
+      '세계수를 사방에서 감싸며 맑게 빛나는 영수(靈水)입니다. 주변의 대지와 모든 생명체에 끝없는 생명력을 불어넣습니다.',
   },
 ];
 
 export function isCenterLandmarkTile(col: number, row: number): boolean {
-  return FARM_CENTER_LANDMARKS.some((lm) => lm.col === col && lm.row === row);
+  return col >= 6 && col <= 8 && row >= 4 && row <= 6;
 }
 
 export function tileToPixel(col: number, row: number): { x: number; y: number } {
@@ -630,39 +646,39 @@ interface ZoneAnchor {
 
 function getPreferredZoneAnchor(kind: SystemMapKind, terrain: FarmTerrain): ZoneAnchor {
   // 수생 생물 및 물/바다 공간은 남동쪽 연못·바다 구역으로 자연스럽게 집결
-  if (terrain === 'water') return { col: 11.5, row: 8.2 };
+  if (terrain === 'water') return { col: 11.2, row: 8.4 };
   // 설원·산악은 북동쪽 고지대
-  if (terrain === 'snow' || terrain === 'mountain') return { col: 13.0, row: 2.2 };
+  if (terrain === 'snow' || terrain === 'mountain') return { col: 12.2, row: 2.0 };
   // 사막·모래는 남서쪽 외곽
-  if (terrain === 'sand') return { col: 2.2, row: 8.8 };
+  if (terrain === 'sand') return { col: 2.0, row: 8.8 };
   // 꽃밭은 중앙 서쪽/남서쪽 정원
-  if (terrain === 'flower_garden') return { col: 4.5, row: 6.4 };
+  if (terrain === 'flower_garden') return { col: 3.6, row: 6.8 };
   // 밭·작물은 서쪽 농지 구역
-  if (terrain === 'farmland') return { col: 3.4, row: 4.8 };
+  if (terrain === 'farmland') return { col: 2.8, row: 4.8 };
   // 목장·동물은 동쪽 목초지 구역
-  if (terrain === 'pasture') return { col: 12.2, row: 5.2 };
+  if (terrain === 'pasture') return { col: 11.6, row: 5.0 };
   // 숲·자연은 북서·외곽 숲 구역
-  if (terrain === 'forest') return { col: 2.8, row: 2.2 };
+  if (terrain === 'forest') return { col: 2.4, row: 2.0 };
 
   // 나라·도시·건물은 중앙 북쪽 마을 광장·길 주변
   switch (kind) {
     case 'country':
-      return { col: 7.5, row: 2.0 };
+      return { col: 7.0, row: 1.8 };
     case 'city':
-      return { col: 7.5, row: 3.0 };
+      return { col: 7.0, row: 2.6 };
     case 'building':
-      return { col: 6.0, row: 3.2 };
+      return { col: 5.4, row: 2.8 };
     case 'nature':
-      return { col: 3.0, row: 2.2 };
+      return { col: 2.4, row: 2.0 };
     case 'animal':
-      return { col: 12.0, row: 5.2 };
+      return { col: 11.6, row: 5.0 };
     case 'plant':
-      return { col: 3.6, row: 5.4 };
+      return { col: 3.0, row: 5.4 };
   }
 }
 
 /**
- * 선택된 항목들만 중앙의 영수(7,5)·세계수(8,5) 주위로 지형·유형 구역에 맞춰 겹침 없이 자동 배치합니다.
+ * 선택된 항목들만 중앙의 영수 호수(3x3)·세계수(7,5) 주위로 지형·유형 구역에 맞춰 겹침 없이 자동 배치합니다.
  */
 export function computeFarmAutoLayout(
   selectedNodes: SystemMapNode[]
@@ -673,9 +689,9 @@ export function computeFarmAutoLayout(
   >();
   if (selectedNodes.length === 0) return result;
 
-  // 중앙 영수(7,5)와 세계수(8,5)는 영구 예약
+  // 중앙 3x3 영수 호수 & 세계수(7,5)는 영구 예약
   const occupied = new Set<string>(
-    FARM_CENTER_LANDMARKS.map((lm) => tileKey(lm.col, lm.row))
+    FARM_CENTER_LAKE_TILES.map((t) => tileKey(t.col, t.row))
   );
 
   // 같은 구역·유형끼리 보기 좋게 모이도록 정렬
@@ -708,7 +724,6 @@ export function computeFarmAutoLayout(
       return a.node.title.localeCompare(b.node.title, 'ko', { numeric: true });
     });
 
-  // 같은 지형 그룹별로 적당한 간격을 유지하며 배치할 수 있도록 좌표 계산
   const placedCoords: { col: number; row: number; terrain: FarmTerrain }[] = [];
 
   for (const item of enriched) {
@@ -720,33 +735,28 @@ export function computeFarmAutoLayout(
       for (let c = 0; c < FARM_COLS; c += 1) {
         if (occupied.has(tileKey(c, r))) continue;
 
-        // 중앙 영수/세계수 바로 위·아래 1칸은 광장 숨구멍으로 약간 후순위(항목이 많으면 사용 가능)
-        const distCenter = Math.min(
-          Math.hypot(c - 7, r - 5),
-          Math.hypot(c - 8, r - 5)
-        );
-        const centerBufferPenalty = distCenter < 1.35 ? 2.4 : 0;
+        // 영수 바로 앞 호숫가 산책로(7,7)는 캐릭터 시작점으로 약간 후순위
+        const startPenalty = c === 7 && r === 7 ? 3.0 : 0;
 
         // 앵커와의 거리
         const anchorDist = Math.hypot(c - anchor.col, r - anchor.row);
 
-        // 같은 지형 항목과는 적당히 가깝게(1.4~2.5칸), 다른 지형 항목과는 조금 여유 있게
+        // 같은 지형 항목과는 자연스러운 군락, 다른 지형과는 적당한 여유
         let crowdPenalty = 0;
         let sameTerrainBonus = 0;
         for (const p of placedCoords) {
           const d = Math.hypot(c - p.col, r - p.row);
           if (p.terrain === item.terrain) {
             if (d < 1.15) {
-              crowdPenalty += 0.9; // 너무 딱 붙기보다 살짝 여유 (항목 많으면 붙음)
+              crowdPenalty += 0.9;
             } else if (d <= 2.4) {
-              sameTerrainBonus -= 0.45; // 같은 지형끼리 자연스러운 군락 형성!
+              sameTerrainBonus -= 0.45;
             }
           } else if (d < 1.6) {
             crowdPenalty += 2.2;
           }
         }
 
-        // 가장자리보다 안쪽 선호 (자연/설원/산악/사막/물은 외곽도 자연스러움)
         const isEdgeBiome =
           item.terrain === 'forest' ||
           item.terrain === 'snow' ||
@@ -758,12 +768,13 @@ export function computeFarmAutoLayout(
             ? 1.5
             : 0;
 
-        // 십자 메인 길(col=7,8 또는 row=5)은 가급적 길로 비워둠
-        const isMainRoad = (c === 7 || c === 8 || r === 5) && distCenter <= 4.5;
+        // 십자 메인 길(col=7 또는 row=5)은 가급적 길로 비워둠
+        const distCenter = Math.hypot(c - FARM_CENTER_COL, r - FARM_CENTER_ROW);
+        const isMainRoad = (c === FARM_CENTER_COL || r === FARM_CENTER_ROW) && distCenter <= 4.8;
         const roadPenalty = isMainRoad ? 1.8 : 0;
 
         const score =
-          anchorDist + centerBufferPenalty + crowdPenalty + sameTerrainBonus + edgePenalty + roadPenalty;
+          anchorDist + startPenalty + crowdPenalty + sameTerrainBonus + edgePenalty + roadPenalty;
 
         if (score < bestScore) {
           bestScore = score;
@@ -790,7 +801,7 @@ export function computeFarmAutoLayout(
 }
 
 // ============================================================================
-// 배치된 공간·동물·식물에 맞춘 지형 자동 생성기 (16 x 11 타일 그리드)
+// 배치된 공간·동물·식물에 맞춘 지형 자동 생성기 (15 x 11 타일 그리드)
 // ============================================================================
 
 export interface PlacedTileAssignment {
@@ -801,7 +812,7 @@ export interface PlacedTileAssignment {
 }
 
 /**
- * 배치된 모든 마커(공간·동물·식물)와 중앙 영수·세계수를 바탕으로
+ * 배치된 모든 마커(공간·동물·식물)와 중앙 영수 호수·세계수를 바탕으로
  * 각 항목에 어울리는 지형과 주변 자연스러운 농장 타일을 자동 생성합니다.
  */
 export function buildFarmTerrainGrid(assignments: PlacedTileAssignment[]): FarmTerrain[][] {
@@ -810,9 +821,9 @@ export function buildFarmTerrainGrid(assignments: PlacedTileAssignment[]): FarmT
     Array.from({ length: FARM_COLS }, () => 'meadow' as FarmTerrain)
   );
 
-  // 2) 중앙 성역(영수·세계수) 및 사방으로 뻗는 아늑한 농장 오솔길 생성
-  for (let c = 6; c <= 9; c += 1) {
-    for (let r = 4; r <= 6; r += 1) {
+  // 2) 영수 호수를 감싸는 1칸 성역 호숫가 잔디(열 5~9, 행 3~7)
+  for (let c = 5; c <= 9; c += 1) {
+    for (let r = 3; r <= 7; r += 1) {
       grid[r][c] = 'sanctuary';
     }
   }
@@ -820,16 +831,14 @@ export function buildFarmTerrainGrid(assignments: PlacedTileAssignment[]): FarmT
   // 북·남·서·동으로 이어지는 흙길
   for (let r = 1; r <= 3; r += 1) {
     grid[r][7] = 'path';
-    grid[r][8] = 'path';
   }
   for (let r = 7; r <= 9; r += 1) {
     grid[r][7] = 'path';
-    grid[r][8] = 'path';
   }
   for (let c = 2; c <= 5; c += 1) {
     grid[5][c] = 'path';
   }
-  for (let c = 10; c <= 13; c += 1) {
+  for (let c = 9; c <= 12; c += 1) {
     grid[5][c] = 'path';
   }
 
@@ -844,8 +853,7 @@ export function buildFarmTerrainGrid(assignments: PlacedTileAssignment[]): FarmT
     expandCandidates.push({ col: item.col, row: item.row, terrain: item.terrain });
   }
 
-  // 4) 배치된 항목의 지형을 인접 빈 풀밭 타일로 자연스럽게 1칸 확장(군락 느낌)
-  //    단, 중앙 성역·길·다른 항목 타일은 덮어쓰지 않음!
+  // 4) 배치된 항목의 지형을 인접 빈 풀밭 타일로 자연스럽게 1칸 확장
   const expandableTerrains = new Set<FarmTerrain>([
     'water',
     'farmland',
@@ -865,7 +873,6 @@ export function buildFarmTerrainGrid(assignments: PlacedTileAssignment[]): FarmT
     [0, -1],
   ];
 
-  // 결정적 해시로 자연스러운 모양 연출
   const deterministicPick = (c: number, r: number) => ((c * 31 + r * 17) % 5) < 3;
 
   for (const src of expandCandidates) {
@@ -878,7 +885,6 @@ export function buildFarmTerrainGrid(assignments: PlacedTileAssignment[]): FarmT
       if (nodeTileSet.has(tileKey(nc, nr))) continue;
       if (grid[nr][nc] !== 'meadow') continue;
 
-      // 물·밭·목장·꽃밭·설원·사막·숲은 인접 1~2칸을 자연스럽게 확장
       if (
         src.terrain === 'water' ||
         src.terrain === 'pasture' ||
@@ -891,9 +897,10 @@ export function buildFarmTerrainGrid(assignments: PlacedTileAssignment[]): FarmT
     }
   }
 
-  // 5) 중앙 영수(7,5)·세계수(8,5) 타일 최우선 고정
-  grid[5][7] = 'sacred_water';
-  grid[5][8] = 'sanctuary';
+  // 5) 중앙 3x3(열 6~8, 행 4~6)은 신성한 영수 호수로 최우선 고정 (정중앙 7,5에 세계수!)
+  for (const t of FARM_CENTER_LAKE_TILES) {
+    grid[t.row][t.col] = 'sacred_water';
+  }
 
   return grid;
 }
@@ -916,7 +923,7 @@ export const FARM_ZONE_SIGNPOSTS: FarmZoneSignpost[] = [
     id: 'zone-village',
     label: '마을 · 나라 구역',
     sublabel: '북쪽 광장',
-    col: 7.5,
+    col: 7.0,
     row: 0.7,
     tone: 'village',
   },
@@ -924,7 +931,7 @@ export const FARM_ZONE_SIGNPOSTS: FarmZoneSignpost[] = [
     id: 'zone-farm',
     label: '농장 · 꽃밭 구역',
     sublabel: '서쪽 경작지',
-    col: 2.3,
+    col: 2.2,
     row: 5.0,
     tone: 'farm',
   },
@@ -932,7 +939,7 @@ export const FARM_ZONE_SIGNPOSTS: FarmZoneSignpost[] = [
     id: 'zone-pasture',
     label: '목장 · 초원 구역',
     sublabel: '동쪽 목초지',
-    col: 13.0,
+    col: 12.2,
     row: 4.0,
     tone: 'pasture',
   },
@@ -940,7 +947,7 @@ export const FARM_ZONE_SIGNPOSTS: FarmZoneSignpost[] = [
     id: 'zone-water',
     label: '호수 · 바다 구역',
     sublabel: '남동쪽 수변',
-    col: 12.2,
+    col: 11.6,
     row: 9.2,
     tone: 'water',
   },
@@ -948,7 +955,7 @@ export const FARM_ZONE_SIGNPOSTS: FarmZoneSignpost[] = [
     id: 'zone-wild',
     label: '자연 · 숲 구역',
     sublabel: '북서쪽 외곽',
-    col: 2.1,
+    col: 2.0,
     row: 1.0,
     tone: 'wild',
   },
