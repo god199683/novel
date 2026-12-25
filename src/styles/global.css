@@ -1787,6 +1787,8 @@ select {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .entry-list-header {
@@ -1797,6 +1799,7 @@ select {
   padding: 12px 14px;
   border-bottom: 1px solid var(--border);
   background: #ffffff;
+  flex-shrink: 0;
 }
 
 .entry-list-title {
@@ -1866,6 +1869,7 @@ select {
   flex-direction: column;
   gap: 6px;
   background: #f8fbff;
+  flex-shrink: 0;
 }
 
 .entry-search-wrap {
@@ -1895,6 +1899,8 @@ select {
 .entry-list {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   max-height: 62vh;
   overflow-y: auto;
 }
@@ -5616,7 +5622,11 @@ select {
   }
 
   .entry-list-pane {
-    max-height: 360px;
+    max-height: min(460px, 55vh);
+  }
+
+  .entry-list {
+    max-height: none;
   }
 
   .entry-detail-pane {
@@ -5715,7 +5725,7 @@ select {
   }
 
   .entry-list-pane {
-    max-height: 310px;
+    max-height: min(400px, 50vh);
   }
 
   .entry-detail-pane {
