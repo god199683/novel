@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Check, Sparkles, Wand2, Zap } from 'lucide-react';
+import { Check, Sparkles, Wand2 } from 'lucide-react';
 import {
   ABILITY_ORIGIN_LABELS,
   ABILITY_ORIGIN_LIST,
@@ -172,57 +172,58 @@ export function AbilityEntryEditor({
         </div>
       </div>
 
-      {/* 구분 선택: 고유 / 습득 / 창조 */}
-      <div className="field">
-        <label>
-          능력 구분 <span className="req">*</span>
-        </label>
-        <div className="ability-origin-toggle" role="radiogroup" aria-label="능력 구분">
-          {ABILITY_ORIGIN_LIST.map((item) => {
-            const active = origin === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`kind-option ${active ? 'is-active' : ''}`}
-                onClick={() => setOrigin(item)}
-                disabled={saving}
-              >
-                <Sparkles size={14} />
-                <span>{ABILITY_ORIGIN_LABELS[item]}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* 초컴팩트 인라인 선택 패널: 능력 구분 · 발동 형태 */}
+      <div className="relation-selector-panel">
+        <div className="relation-selector-grid">
+          <div className="relation-selector-cell">
+            <span className="relation-selector-label">구분</span>
+            <div className="relation-seg-row is-three" role="radiogroup" aria-label="능력 구분">
+              {ABILITY_ORIGIN_LIST.map((item) => {
+                const active = origin === item;
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                    onClick={() => setOrigin(item)}
+                    disabled={saving}
+                  >
+                    {ABILITY_ORIGIN_LABELS[item]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-      {/* 발동 형태 선택: 액티브 / 패시브 (하나 또는 둘 다 선택 가능) */}
-      <div className="field">
-        <label>
-          발동 형태 <span className="req">*</span>{' '}
-          <span className="field-inline-hint">(하나 또는 둘 다 선택 가능)</span>
-        </label>
-        <div className="kind-toggle" role="group" aria-label="액티브 또는 패시브 선택">
-          {ABILITY_TRIGGER_LIST.map((item) => {
-            const active = triggers.includes(item);
-            return (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={active}
-                className={`trigger-option ${active ? 'is-active' : ''}`}
-                onClick={() => toggleTrigger(item)}
-                disabled={saving}
-              >
-                <span className="trigger-check">
-                  {active ? <Check size={13} strokeWidth={2.8} /> : <Zap size={13} />}
-                </span>
-                <span>{ABILITY_TRIGGER_LABELS[item]}</span>
-              </button>
-            );
-          })}
+          <div className="relation-selector-cell">
+            <span className="relation-selector-label" title="하나 또는 둘 다 선택 가능">
+              형태
+            </span>
+            <div
+              className="relation-seg-row is-two"
+              role="group"
+              aria-label="액티브 또는 패시브 선택"
+            >
+              {ABILITY_TRIGGER_LIST.map((item) => {
+                const active = triggers.includes(item);
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={active}
+                    className={`relation-seg-btn is-check-seg ${active ? 'is-active' : ''}`}
+                    onClick={() => toggleTrigger(item)}
+                    disabled={saving}
+                  >
+                    {active && <Check size={10} strokeWidth={2.8} />}
+                    <span>{ABILITY_TRIGGER_LABELS[item]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 

@@ -74,26 +74,32 @@ export function CreatureEntryEditor({
         </div>
       </div>
 
-      {/* 구분: 동물 / 식물 */}
-      <div className="field">
-        <label>구분</label>
-        <div className="ability-trigger-toggle" role="radiogroup" aria-label="생명체 구분 선택">
-          {CREATURE_KIND_LIST.map((item) => {
-            const active = kind === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`ability-origin-btn ${active ? 'is-active' : ''}`}
-                onClick={() => setKind(item)}
-                disabled={saving}
-              >
-                {CREATURE_KIND_LABELS[item]}
-              </button>
-            );
-          })}
+      {/* 초컴팩트 인라인 구분 선택: 동물 / 식물 */}
+      <div className="relation-selector-panel">
+        <div className="relation-selector-inline-row is-single">
+          <span className="relation-selector-label">구분</span>
+          <div
+            className="relation-seg-row is-two is-narrow"
+            role="radiogroup"
+            aria-label="생명체 구분 선택"
+          >
+            {CREATURE_KIND_LIST.map((item) => {
+              const active = kind === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                  onClick={() => setKind(item)}
+                  disabled={saving}
+                >
+                  {CREATURE_KIND_LABELS[item]}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

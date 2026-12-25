@@ -4,20 +4,15 @@ import {
   DEFAULT_PLACE_META,
   PLACE_TYPE_LABELS,
   PLACE_TYPE_LIST,
-  ZONE_RADIUS_PRESETS,
   type PlaceMeta,
   type PlaceType,
 } from '../lib/placeUtils';
-import type { NovelEntry } from '../types/novel';
 
 interface PlaceEntryEditorProps {
   mode: 'create' | 'edit';
   initialMeta: PlaceMeta | null;
   initialTitle: string;
   initialDescription: string;
-  availableWorlds: string[];
-  allPlaceEntries: NovelEntry[];
-  editingEntryId?: string | null;
   saving: boolean;
   onCancel: () => void;
   onSave: (payload: {
@@ -32,9 +27,6 @@ export function PlaceEntryEditor({
   initialMeta,
   initialTitle,
   initialDescription,
-  availableWorlds,
-  allPlaceEntries,
-  editingEntryId,
   saving,
   onCancel,
   onSave,
@@ -42,10 +34,6 @@ export function PlaceEntryEditor({
   const base = initialMeta ?? DEFAULT_PLACE_META;
 
   const [placeType, setPlaceType] = useState<PlaceType>(base.placeType);
-  const [world, setWorld] = useState(base.world);
-  const [parentId, setParentId] = useState<string | null>(base.parentId);
-  const [zoneRadius, setZoneRadius] = useState(base.zoneRadius);
-  const [zoneLabel, setZoneLabel] = useState(base.zoneLabel);
   const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
   const [description, setDescription] = useState(mode === 'edit' ? initialDescription : '');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -53,19 +41,10 @@ export function PlaceEntryEditor({
   useEffect(() => {
     const next = initialMeta ?? DEFAULT_PLACE_META;
     setPlaceType(next.placeType);
-    setWorld(next.world);
-    setParentId(next.parentId);
-    setZoneRadius(next.zoneRadius);
-    setZoneLabel(next.zoneLabel);
     setTitle(mode === 'edit' ? initialTitle : '');
     setDescription(mode === 'edit' ? initialDescription : '');
     setLocalError(null);
   }, [mode, initialMeta, initialTitle, initialDescription]);
-
-  const parentCandidates = allPlaceEntries.filter((e) => e.id !== editingEntryId);
-  const worldOptions = Array.from(
-    new Set([...availableWorlds, ...(world ? [world] : [])])
-  );
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -80,11 +59,10 @@ export function PlaceEntryEditor({
       meta: {
         ...baseMeta,
         placeType,
-        world,
-        parentId: parentId || null,
-        zoneRadius,
-        zoneLabel: zoneLabel.trim(),
-        // 새 공간 생성 시 기본적으로 맵에 바로 배치되도록 좌표 활성화
+        world: '',
+        parentId: null,
+        zoneRadius: 0,
+        zoneLabel: '',
         hasPlaced: mode === 'create' ? true : baseMeta.hasPlaced,
       },
       description,
@@ -110,106 +88,30 @@ export function PlaceEntryEditor({
         </div>
       </div>
 
-      {/* 공간 유형 선택 */}
-      <div className="field">
-        <label>공간 유형</label>
-        <div className="relation-pill-row is-three" role="radiogroup" aria-label="공간 유형 선택">
-          {PLACE_TYPE_LIST.map((item) => {
-            const active = placeType === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`relation-choice-btn place-type-choice is-${item} ${
-                  active ? 'is-active' : ''
-                }`}
-                onClick={() => setPlaceType(item)}
-                disabled={saving}
-              >
-                {PLACE_TYPE_LABELS[item]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 소속 세계관 / 상위 공간 */}
-      <div className="color-fields-grid">
-        <div className="field">
-          <label htmlFor="place-world">소속 세계관</label>
-          <select
-            id="place-world"
-            className="select-input"
-            value={world}
-            onChange={(e) => setWorld(e.target.value)}
-            disabled={saving}
-          >
-            <option value="">전체 / 미지정</option>
-            {worldOptions.map((w) => (
-              <option key={w} value={w}>
-                {w}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="field">
-          <label htmlFor="place-parent">상위 공간 (하위 맵 계층)</label>
-          <select
-            id="place-parent"
-            className="select-input"
-            value={parentId ?? ''}
-            onChange={(e) => setParentId(e.target.value || null)}
-            disabled={saving}
-          >
-            <option value="">최상위 맵 (루트)</option>
-            {parentCandidates.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title} 내부
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* 영역(결계/범위) 표시 */}
-      <div className="color-fields-grid">
-        <div className="field">
-          <label>영역(결계·범위) 크기</label>
-          <div className="relation-seg-row is-four" role="radiogroup" aria-label="영역 크기">
-            {ZONE_RADIUS_PRESETS.map((preset) => {
-              const active = zoneRadius === preset.value;
+      {/* 초컴팩트 인라인 유형 선택: 나라 / 도시·마을 / 건물·실내 / 자연·지형 */}
+      <div className="relation-selector-panel">
+        <div className="relation-selector-inline-row is-single">
+          <span className="relation-selector-label">유형</span>
+          <div className="relation-seg-row is-four" role="radiogroup" aria-label="공간 유형 선택">
+            {PLACE_TYPE_LIST.map((item) => {
+              const active = placeType === item;
               return (
                 <button
-                  key={preset.label}
+                  key={item}
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  className={`relation-seg-btn ${active ? 'is-active' : ''}`}
-                  onClick={() => setZoneRadius(preset.value)}
+                  className={`relation-seg-btn place-type-choice is-${item} ${
+                    active ? 'is-active' : ''
+                  }`}
+                  onClick={() => setPlaceType(item)}
                   disabled={saving}
                 >
-                  {preset.label}
+                  {PLACE_TYPE_LABELS[item]}
                 </button>
               );
             })}
           </div>
-        </div>
-
-        <div className="field">
-          <label htmlFor="place-zone-label">
-            영역 라벨 <span className="field-inline-hint">(선택)</span>
-          </label>
-          <input
-            id="place-zone-label"
-            type="text"
-            placeholder="예: 안전 결계, 마수 위험 구역, 공작령"
-            value={zoneLabel}
-            onChange={(e) => setZoneLabel(e.target.value)}
-            disabled={saving || zoneRadius === 0}
-          />
         </div>
       </div>
 
@@ -230,7 +132,7 @@ export function PlaceEntryEditor({
         <input
           id="place-title"
           type="text"
-          placeholder="예: 아카데미 중앙탑, 어둠의 미궁, 별빛 여관"
+          placeholder="예: 아르카디아 제국, 수도 아스텔, 중앙 아카데미, 안개의 숲"
           value={title}
           onChange={(e) => {
             setTitle(e.target.value);
@@ -246,8 +148,8 @@ export function PlaceEntryEditor({
         <label htmlFor="place-desc">설명</label>
         <textarea
           id="place-desc"
-          rows={8}
-          placeholder="지형, 분위기, 주요 시설, 출현 존재, 설정 메모 등을 자유롭게 적어 주세요."
+          rows={10}
+          placeholder="지형, 분위기, 주요 시설, 설정 메모 등을 자유롭게 적어 주세요."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           disabled={saving}

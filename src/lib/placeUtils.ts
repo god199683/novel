@@ -1,6 +1,6 @@
 import type { NovelEntry } from '../types/novel';
 
-export type PlaceType = 'safe' | 'city' | 'building' | 'dungeon' | 'dimension' | 'nature';
+export type PlaceType = 'country' | 'city' | 'building' | 'nature';
 
 export type PlaceConnectionKind = 'road' | 'portal';
 
@@ -23,29 +23,23 @@ export interface PlaceMeta {
 }
 
 export const PLACE_TYPE_LIST: PlaceType[] = [
-  'safe',
+  'country',
   'city',
   'building',
-  'dungeon',
-  'dimension',
   'nature',
 ];
 
 export const PLACE_TYPE_LABELS: Record<PlaceType, string> = {
-  safe: '안전지대',
+  country: '나라',
   city: '도시·마을',
   building: '건물·실내',
-  dungeon: '던전·위험',
-  dimension: '특수·차원',
   nature: '자연·지형',
 };
 
 export const PLACE_TYPE_COLORS: Record<PlaceType, string> = {
-  safe: '#12997a',
+  country: '#2563eb',
   city: '#1e88e5',
   building: '#4a6bb5',
-  dungeon: '#d64550',
-  dimension: '#7c4dff',
   nature: '#2e9d5b',
 };
 

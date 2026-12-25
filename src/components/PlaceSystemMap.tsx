@@ -1,18 +1,14 @@
 import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
-  ArrowUpLeft,
   Building2,
-  ChevronRight,
   Crosshair,
+  Flag,
   GitBranch,
   Home,
-  Layers,
   Maximize2,
   MousePointer2,
   Plus,
   Radio,
-  ShieldCheck,
-  Skull,
   Sparkles,
   Trash2,
   Trees,
@@ -21,7 +17,6 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
-  getPlaceAncestors,
   PLACE_TYPE_COLORS,
   PLACE_TYPE_LABELS,
   SYSTEM_MAP_HEIGHT,
@@ -35,14 +30,9 @@ type MapToolMode = 'select' | 'place' | 'road' | 'portal';
 
 interface PlaceSystemMapProps {
   allNodes: PlaceEntryNode[];
-  availableWorlds: string[];
-  worldFilter: string;
-  onWorldFilterChange: (world: string) => void;
-  currentParentId: string | null;
-  onChangeParentId: (parentId: string | null) => void;
   selectedId: string | null;
   onSelectPlace: (entryId: string) => void;
-  onCreateAtPoint: (coords: { x: number; y: number; world: string; parentId: string | null }) => void;
+  onCreateAtPoint: (coords: { x: number; y: number }) => void;
   onMovePlace: (entryId: string, x: number, y: number) => Promise<void>;
   onPlaceUnplaced: (entryId: string, x: number, y: number) => Promise<void>;
   onUpsertConnection: (
@@ -56,16 +46,12 @@ interface PlaceSystemMapProps {
 
 function getPlaceIcon(type: PlaceType) {
   switch (type) {
-    case 'safe':
-      return ShieldCheck;
+    case 'country':
+      return Flag;
     case 'city':
       return Building2;
     case 'building':
       return Home;
-    case 'dungeon':
-      return Skull;
-    case 'dimension':
-      return Sparkles;
     case 'nature':
       return Trees;
   }
@@ -73,11 +59,6 @@ function getPlaceIcon(type: PlaceType) {
 
 export function PlaceSystemMap({
   allNodes,
-  availableWorlds,
-  worldFilter,
-  onWorldFilterChange,
-  currentParentId,
-  onChangeParentId,
   selectedId,
   onSelectPlace,
   onCreateAtPoint,
@@ -91,7 +72,6 @@ export function PlaceSystemMap({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [cursorCoords, setCursorCoords] = useState({ x: 500, y: 320 });
 
-  // 드래그 중인 마커 임시 위치 (60fps 부드러운 이동 후 드롭 시 저장)
   const [draggingNode, setDraggingNode] = useState<{
     id: string;
     x: number;
@@ -99,7 +79,6 @@ export function PlaceSystemMap({
     moved: boolean;
   } | null>(null);
 
-  // 연결 모드 시작 노드 및 라벨 편집 팝오버
   const [connectStartId, setConnectStartId] = useState<string | null>(null);
   const [linkModal, setLinkModal] = useState<{
     fromId: string;
@@ -133,40 +112,13 @@ export function PlaceSystemMap({
     return map;
   }, [allNodes]);
 
-  // 각 공간의 하위 공간 개수 집계
-  const childCountMap = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const n of allNodes) {
-      if (n.meta.parentId) {
-        counts.set(n.meta.parentId, (counts.get(n.meta.parentId) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [allNodes]);
-
-  const ancestors = useMemo(
-    () => getPlaceAncestors(currentParentId, nodeMap),
-    [currentParentId, nodeMap]
-  );
-
-  // 현재 계층(parentId) + 세계관 필터에 해당하는 노드
-  const scopedNodes = useMemo(() => {
-    return allNodes.filter((n) => {
-      if (n.meta.parentId !== currentParentId) return false;
-      if (currentParentId === null && worldFilter !== 'all') {
-        return n.meta.world === worldFilter;
-      }
-      return true;
-    });
-  }, [allNodes, currentParentId, worldFilter]);
-
   const placedNodes = useMemo(
-    () => scopedNodes.filter((n) => n.meta.hasPlaced),
-    [scopedNodes]
+    () => allNodes.filter((n) => n.meta.hasPlaced),
+    [allNodes]
   );
   const unplacedNodes = useMemo(
-    () => scopedNodes.filter((n) => !n.meta.hasPlaced),
-    [scopedNodes]
+    () => allNodes.filter((n) => !n.meta.hasPlaced),
+    [allNodes]
   );
 
   const getEffectivePos = (node: PlaceEntryNode) => {
@@ -176,7 +128,6 @@ export function PlaceSystemMap({
     return { x: node.meta.x, y: node.meta.y };
   };
 
-  // 현재 화면에 보이는 배치된 노드들 간의 중복 제거된 연결선
   const visibleEdges = useMemo(() => {
     const placedSet = new Map<string, PlaceEntryNode>();
     for (const n of placedNodes) placedSet.set(n.entry.id, n);
@@ -222,24 +173,13 @@ export function PlaceSystemMap({
 
   const handleViewportPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    // 마커나 버튼 위 클릭은 무시
     if ((e.target as HTMLElement).closest('.sysmap-marker, .sysmap-edge-hit, .sysmap-link-modal')) {
       return;
     }
 
     if (toolMode === 'place') {
       const pt = clientToMapCoords(e.clientX, e.clientY);
-      const currentParentWorld = currentParentId
-        ? nodeMap.get(currentParentId)?.meta.world ?? ''
-        : worldFilter === 'all'
-          ? ''
-          : worldFilter;
-      onCreateAtPoint({
-        x: pt.x,
-        y: pt.y,
-        world: currentParentWorld,
-        parentId: currentParentId,
-      });
+      onCreateAtPoint(pt);
       setToolMode('select');
       return;
     }
@@ -306,17 +246,7 @@ export function PlaceSystemMap({
       return;
     }
     const pt = clientToMapCoords(e.clientX, e.clientY);
-    const currentParentWorld = currentParentId
-      ? nodeMap.get(currentParentId)?.meta.world ?? ''
-      : worldFilter === 'all'
-        ? ''
-        : worldFilter;
-    onCreateAtPoint({
-      x: pt.x,
-      y: pt.y,
-      world: currentParentWorld,
-      parentId: currentParentId,
-    });
+    onCreateAtPoint(pt);
   };
 
   const handleMarkerPointerDown = (
@@ -379,63 +309,39 @@ export function PlaceSystemMap({
             <Radio size={12} className="sysmap-pulse-icon" />
             SYSTEM MAP
           </span>
-
-          {/* 상위/하위 계층 브레드크럼 */}
-          <div className="sysmap-breadcrumb">
-            <button
-              type="button"
-              className={`sysmap-crumb-btn ${currentParentId === null ? 'is-current' : ''}`}
-              onClick={() => onChangeParentId(null)}
-            >
-              전체 맵
-            </button>
-            {ancestors.map((anc) => (
-              <span key={anc.entry.id} className="sysmap-crumb-item">
-                <ChevronRight size={12} />
-                <button
-                  type="button"
-                  className={`sysmap-crumb-btn ${
-                    anc.entry.id === currentParentId ? 'is-current' : ''
-                  }`}
-                  onClick={() => onChangeParentId(anc.entry.id)}
-                >
-                  {anc.entry.title}
-                </button>
-              </span>
-            ))}
-          </div>
+          <span className="sysmap-count-summary">배치됨 {placedNodes.length}곳</span>
         </div>
 
-        <div className="sysmap-hud-right">
-          {currentParentId !== null && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs"
-              onClick={() => {
-                const parentOfCurr = nodeMap.get(currentParentId)?.meta.parentId ?? null;
-                onChangeParentId(parentOfCurr);
-              }}
-            >
-              <ArrowUpLeft size={13} />
-              상위 맵
-            </button>
-          )}
-
-          {currentParentId === null && availableWorlds.length > 0 && (
-            <select
-              className="select-input sysmap-world-select"
-              value={worldFilter}
-              onChange={(e) => onWorldFilterChange(e.target.value)}
-              aria-label="세계관별 맵 필터"
-            >
-              <option value="all">모든 세계관</option>
-              {availableWorlds.map((w) => (
-                <option key={w} value={w}>
-                  {w}
-                </option>
-              ))}
-            </select>
-          )}
+        <div className="sysmap-zoom-group">
+          <span className="sysmap-coord-readout">
+            <Crosshair size={11} /> X {cursorCoords.x} · Y {cursorCoords.y}
+          </span>
+          <button
+            type="button"
+            className="sysmap-icon-btn"
+            onClick={() => handleZoom(-0.2)}
+            aria-label="축소"
+          >
+            <ZoomOut size={14} />
+          </button>
+          <span className="sysmap-zoom-label">{Math.round(zoom * 100)}%</span>
+          <button
+            type="button"
+            className="sysmap-icon-btn"
+            onClick={() => handleZoom(0.2)}
+            aria-label="확대"
+          >
+            <ZoomIn size={14} />
+          </button>
+          <button
+            type="button"
+            className="sysmap-icon-btn"
+            onClick={handleResetView}
+            aria-label="화면 초기화"
+            title="화면 초기화"
+          >
+            <Maximize2 size={13} />
+          </button>
         </div>
       </div>
 
@@ -487,38 +393,6 @@ export function PlaceSystemMap({
             포털 연결
           </button>
         </div>
-
-        <div className="sysmap-zoom-group">
-          <span className="sysmap-coord-readout">
-            <Crosshair size={11} /> X {cursorCoords.x} · Y {cursorCoords.y}
-          </span>
-          <button
-            type="button"
-            className="sysmap-icon-btn"
-            onClick={() => handleZoom(-0.2)}
-            aria-label="축소"
-          >
-            <ZoomOut size={14} />
-          </button>
-          <span className="sysmap-zoom-label">{Math.round(zoom * 100)}%</span>
-          <button
-            type="button"
-            className="sysmap-icon-btn"
-            onClick={() => handleZoom(0.2)}
-            aria-label="확대"
-          >
-            <ZoomIn size={14} />
-          </button>
-          <button
-            type="button"
-            className="sysmap-icon-btn"
-            onClick={handleResetView}
-            aria-label="화면 초기화"
-            title="화면 초기화"
-          >
-            <Maximize2 size={13} />
-          </button>
-        </div>
       </div>
 
       {/* 모드 안내 배너 */}
@@ -559,7 +433,6 @@ export function PlaceSystemMap({
         onPointerUp={handleViewportPointerUp}
         onDoubleClick={handleViewportDoubleClick}
       >
-        {/* HUD 모서리 프레임 장식 */}
         <span className="sysmap-corner is-tl" aria-hidden="true" />
         <span className="sysmap-corner is-tr" aria-hidden="true" />
         <span className="sysmap-corner is-bl" aria-hidden="true" />
@@ -573,14 +446,13 @@ export function PlaceSystemMap({
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
           }}
         >
-          {/* SVG 레이어: 레이더 링 + 영역(결계) + 경로/포털 선 */}
+          {/* SVG 레이어: 레이더 링 + 경로/포털 선 */}
           <svg
             className="sysmap-svg-layer"
             width={SYSTEM_MAP_WIDTH}
             height={SYSTEM_MAP_HEIGHT}
             viewBox={`0 0 ${SYSTEM_MAP_WIDTH} ${SYSTEM_MAP_HEIGHT}`}
           >
-            {/* 은은한 시스템 레이더 배경 원 */}
             <g className="sysmap-radar-bg" pointerEvents="none">
               <circle cx="500" cy="320" r="140" />
               <circle cx="500" cy="320" r="270" />
@@ -588,43 +460,6 @@ export function PlaceSystemMap({
               <line x1="20" y1="320" x2="980" y2="320" />
             </g>
 
-            {/* 영역(결계/영지/위험구역) 반투명 원 */}
-            {placedNodes
-              .filter((n) => n.meta.zoneRadius > 0)
-              .map((node) => {
-                const pos = getEffectivePos(node);
-                const color = PLACE_TYPE_COLORS[node.meta.placeType];
-                return (
-                  <g key={`zone-${node.entry.id}`} pointerEvents="none">
-                    <circle
-                      cx={pos.x}
-                      cy={pos.y}
-                      r={node.meta.zoneRadius}
-                      fill={color}
-                      fillOpacity={0.09}
-                      stroke={color}
-                      strokeOpacity={0.45}
-                      strokeWidth={1.5}
-                      strokeDasharray="6 5"
-                    />
-                    {node.meta.zoneLabel && (
-                      <text
-                        x={pos.x}
-                        y={pos.y - node.meta.zoneRadius + 16}
-                        textAnchor="middle"
-                        fill={color}
-                        fontSize="11"
-                        fontWeight="700"
-                        opacity="0.85"
-                      >
-                        {node.meta.zoneLabel}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
-
-            {/* 연결선: 경로(실선) / 포털(점선) */}
             {visibleEdges.map((edge) => {
               const p1 = getEffectivePos(edge.from);
               const p2 = getEffectivePos(edge.to);
@@ -646,7 +481,6 @@ export function PlaceSystemMap({
                     });
                   }}
                 >
-                  {/* 클릭 영역 확보용 투명 굵은 선 */}
                   <line
                     x1={p1.x}
                     y1={p1.y}
@@ -690,7 +524,6 @@ export function PlaceSystemMap({
               );
             })}
 
-            {/* 연결 모드 중 마우스 미리보기 선 */}
             {connectStartNode && (toolMode === 'road' || toolMode === 'portal') && (
               <line
                 x1={getEffectivePos(connectStartNode).x}
@@ -712,7 +545,6 @@ export function PlaceSystemMap({
             const color = PLACE_TYPE_COLORS[node.meta.placeType];
             const isSelected = node.entry.id === selectedId;
             const isConnectOrigin = node.entry.id === connectStartId;
-            const subCount = childCountMap.get(node.entry.id) ?? 0;
 
             return (
               <button
@@ -727,20 +559,10 @@ export function PlaceSystemMap({
                   ['--marker-color' as string]: color,
                 }}
                 onPointerDown={(e) => handleMarkerPointerDown(e, node)}
-                onDoubleClick={(e) => {
-                  e.stopPropagation();
-                  onChangeParentId(node.entry.id);
-                }}
-                title={`${node.entry.title} (${PLACE_TYPE_LABELS[node.meta.placeType]}) · 더블클릭 시 하위 맵 이동`}
+                title={`${node.entry.title} (${PLACE_TYPE_LABELS[node.meta.placeType]})`}
               >
                 <span className="sysmap-marker-pin">
                   <Icon size={15} strokeWidth={2.2} />
-                  {subCount > 0 && (
-                    <span className="sysmap-sub-badge" title={`하위 공간 ${subCount}개`}>
-                      <Layers size={9} />
-                      {subCount}
-                    </span>
-                  )}
                 </span>
                 <span className="sysmap-marker-label">{node.entry.title}</span>
               </button>
@@ -748,7 +570,6 @@ export function PlaceSystemMap({
           })}
         </div>
 
-        {/* 배치된 공간이 없을 때 가이드 */}
         {placedNodes.length === 0 && (
           <div className="sysmap-empty-overlay">
             <p>
@@ -758,7 +579,6 @@ export function PlaceSystemMap({
           </div>
         )}
 
-        {/* 경로/포털 연결 라벨 모달 */}
         {linkModal && (
           <div
             className="sysmap-link-modal"
@@ -782,7 +602,7 @@ export function PlaceSystemMap({
               {nodeMap.get(linkModal.fromId)?.entry.title ?? '공간'} ↔{' '}
               {nodeMap.get(linkModal.toId)?.entry.title ?? '공간'}
             </p>
-            <div className="relation-seg-row is-four" style={{ gridTemplateColumns: '1fr 1fr' }}>
+            <div className="relation-seg-row is-two">
               <button
                 type="button"
                 className={`relation-seg-btn ${linkModal.kind === 'road' ? 'is-active' : ''}`}
@@ -839,7 +659,6 @@ export function PlaceSystemMap({
         )}
       </div>
 
-      {/* 미배치 공간 트레이 (기존 텍스트 공간 항목을 클릭 한 번에 맵에 올리기) */}
       {unplacedNodes.length > 0 && (
         <div className="sysmap-unplaced-tray">
           <span className="sysmap-unplaced-label">미배치 공간 ({unplacedNodes.length}):</span>

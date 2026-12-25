@@ -119,32 +119,45 @@ export function ItemEntryEditor({
         </span>
       </div>
 
-      {/* 1. 대분류 (6종 선택) */}
-      <div className="field">
-        <label>대분류</label>
-        <div className="relation-pill-row is-three" role="radiogroup" aria-label="대분류 선택">
-          {ITEM_MAJOR_LIST.map((item) => {
-            const active = major === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`relation-choice-btn ${active ? 'is-active' : ''}`}
-                onClick={() => {
-                  setMajor(item);
-                  if (major !== item) {
-                    setMinor('');
-                    setSub('');
-                  }
-                }}
-                disabled={saving}
-              >
-                {item}
-              </button>
-            );
-          })}
+      {/* 1. 대분류 (6종 슬림 인라인) + 전자기기 체크 */}
+      <div className="relation-selector-panel">
+        <div className="relation-selector-inline-row is-single">
+          <span className="relation-selector-label">대분류</span>
+          <div className="relation-seg-row is-six" role="radiogroup" aria-label="대분류 선택">
+            {ITEM_MAJOR_LIST.map((item) => {
+              const active = major === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setMajor(item);
+                    if (major !== item) {
+                      setMinor('');
+                      setSub('');
+                    }
+                  }}
+                  disabled={saving}
+                >
+                  {item}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            aria-pressed={isElectronic}
+            className={`item-electronic-pill ${isElectronic ? 'is-active' : ''}`}
+            onClick={() => setIsElectronic((prev) => !prev)}
+            disabled={saving}
+            title="전자기기 여부 선택"
+          >
+            {isElectronic ? <Check size={11} strokeWidth={2.8} /> : <Cpu size={11} />}
+            <span>전자기기</span>
+          </button>
         </div>
       </div>
 
@@ -222,23 +235,6 @@ export function ItemEntryEditor({
             onChange={(e) => setDetail(e.target.value)}
             disabled={saving}
           />
-          <div className="chip-picker">
-            <button
-              type="button"
-              aria-pressed={isElectronic}
-              className={`ability-trigger-btn item-electronic-toggle ${
-                isElectronic ? 'is-active' : ''
-              }`}
-              onClick={() => setIsElectronic((prev) => !prev)}
-              disabled={saving}
-            >
-              <span className="ability-check-box" aria-hidden="true">
-                {isElectronic && <Check size={12} strokeWidth={2.8} />}
-              </span>
-              <Cpu size={13} />
-              <span>전자기기</span>
-            </button>
-          </div>
         </div>
       </div>
 

@@ -74,26 +74,32 @@ export function TitleEntryEditor({
         </div>
       </div>
 
-      {/* 구분: 고유 / 습득 / 창조 */}
-      <div className="field">
-        <label>구분</label>
-        <div className="ability-origin-toggle" role="radiogroup" aria-label="칭호 구분 선택">
-          {TITLE_ORIGIN_LIST.map((item) => {
-            const active = origin === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`ability-origin-btn ${active ? 'is-active' : ''}`}
-                onClick={() => setOrigin(item)}
-                disabled={saving}
-              >
-                {TITLE_ORIGIN_LABELS[item]}
-              </button>
-            );
-          })}
+      {/* 초컴팩트 인라인 구분 선택: 고유 / 습득 / 창조 */}
+      <div className="relation-selector-panel">
+        <div className="relation-selector-inline-row is-single">
+          <span className="relation-selector-label">구분</span>
+          <div
+            className="relation-seg-row is-three is-narrow"
+            role="radiogroup"
+            aria-label="칭호 구분 선택"
+          >
+            {TITLE_ORIGIN_LIST.map((item) => {
+              const active = origin === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                  onClick={() => setOrigin(item)}
+                  disabled={saving}
+                >
+                  {TITLE_ORIGIN_LABELS[item]}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

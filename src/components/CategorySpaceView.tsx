@@ -208,14 +208,7 @@ export function CategorySpaceView() {
   const [itemElectronicOnly, setItemElectronicOnly] = useState(false);
   const [placeViewMode, setPlaceViewMode] = useState<'map' | 'list'>('map');
   const [placeTypeFilter, setPlaceTypeFilter] = useState<PlaceTypeFilter>('all');
-  const [placeWorldFilter, setPlaceWorldFilter] = useState<string>('all');
-  const [placeMapParentId, setPlaceMapParentId] = useState<string | null>(null);
-  const [placeDraftSeed, setPlaceDraftSeed] = useState<{
-    x: number;
-    y: number;
-    world: string;
-    parentId: string | null;
-  } | null>(null);
+  const [placeDraftSeed, setPlaceDraftSeed] = useState<{ x: number; y: number } | null>(null);
   const [colorLetterFilter, setColorLetterFilter] = useState<string>('all');
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
@@ -374,8 +367,6 @@ export function CategorySpaceView() {
     setItemMinorFilter('all');
     setItemElectronicOnly(false);
     setPlaceTypeFilter('all');
-    setPlaceWorldFilter('all');
-    setPlaceMapParentId(null);
     setPlaceDraftSeed(null);
     setColorLetterFilter('all');
     setExpandedGroups({});
@@ -524,12 +515,9 @@ export function CategorySpaceView() {
         }
       }
 
-      if (isPlaceCategory) {
+      if (isPlaceCategory && placeTypeFilter !== 'all') {
         const parsed = parsePlaceContent(item.content);
-        if (placeTypeFilter !== 'all' && parsed.meta.placeType !== placeTypeFilter) {
-          return false;
-        }
-        if (placeWorldFilter !== 'all' && parsed.meta.world !== placeWorldFilter) {
+        if (parsed.meta.placeType !== placeTypeFilter) {
           return false;
         }
       }
@@ -578,7 +566,6 @@ export function CategorySpaceView() {
     itemElectronicOnly,
     isPlaceCategory,
     placeTypeFilter,
-    placeWorldFilter,
   ]);
 
   const colorSections = useMemo(() => {
@@ -663,6 +650,91 @@ export function CategorySpaceView() {
       ...prev,
       [groupKey]: !prev[groupKey],
     }));
+  };
+
+  const hasGroupedList =
+    isColorCategory ||
+    isPatternCategory ||
+    isAbilityCategory ||
+    isRelationCategory ||
+    isKnowledgeCategory ||
+    isTitleCategory ||
+    isCreationCategory ||
+    isCreatureCategory ||
+    isItemCategory ||
+    isPlaceCategory;
+
+  const hasAnyExpandedGroup = Object.values(expandedGroups).some(Boolean);
+
+  const handleToggleAllGroups = () => {
+    if (hasAnyExpandedGroup) {
+      setExpandedGroups({});
+      return;
+    }
+    const next: Record<string, boolean> = {};
+    if (isColorCategory) {
+      visibleColorSections.forEach((sec) => {
+        next[`color-letter:${sec.letter}`] = true;
+        sec.families.forEach((fam) => {
+          next[`color-family:${fam.familyKey}`] = true;
+        });
+      });
+    } else if (isPatternCategory) {
+      patternSections.forEach((sec) => {
+        next[`pattern:${sec.classification}`] = true;
+      });
+    } else if (isAbilityCategory) {
+      abilitySections.forEach((sec) => {
+        next[`ability:${sec.originKey}`] = true;
+      });
+    } else if (isRelationCategory) {
+      relationSections.forEach((sec) => {
+        next[`rel-species:${sec.speciesKey}`] = true;
+        sec.bonds.forEach((b) => {
+          next[`rel-bond:${sec.speciesKey}:${b.bondKey}`] = true;
+          b.surnames.forEach((s) => {
+            next[`rel-surname:${sec.speciesKey}:${b.bondKey}:${s.surnameKey}`] = true;
+          });
+        });
+      });
+    } else if (isKnowledgeCategory) {
+      knowledgeSections.forEach((sec) => {
+        next[`know-major:${sec.major}`] = true;
+        sec.minors.forEach((m) => {
+          next[`know-minor:${sec.major}:${m.minor}`] = true;
+        });
+      });
+    } else if (isTitleCategory) {
+      titleSections.forEach((sec) => {
+        next[`title:${sec.originKey}`] = true;
+      });
+    } else if (isCreationCategory) {
+      creationSections.forEach((sec) => {
+        next[`creation-origin:${sec.originKey}`] = true;
+        sec.kinds.forEach((k) => {
+          next[`creation-kind:${sec.originKey}:${k.kindKey}`] = true;
+        });
+      });
+    } else if (isCreatureCategory) {
+      creatureSections.forEach((sec) => {
+        next[`creature:${sec.kindKey}`] = true;
+      });
+    } else if (isItemCategory) {
+      itemSections.forEach((sec) => {
+        next[`item-major:${sec.major}`] = true;
+        sec.minors.forEach((m) => {
+          next[`item-minor:${sec.major}:${m.minorKey}`] = true;
+          m.subs.forEach((s) => {
+            if (s.label) next[`item-sub:${sec.major}:${m.minorKey}:${s.subKey}`] = true;
+          });
+        });
+      });
+    } else if (isPlaceCategory) {
+      placeSections.forEach((sec) => {
+        next[`place:${sec.typeKey}`] = true;
+      });
+    }
+    setExpandedGroups(next);
   };
 
   const patternSections = useMemo(() => {
@@ -779,16 +851,6 @@ export function CategorySpaceView() {
     return placeNodeMap.get(selectedEntry.id) ?? null;
   }, [isPlaceCategory, selectedEntry, placeNodeMap]);
 
-  const selectedPlaceParent = useMemo(() => {
-    if (!selectedPlaceNode?.meta.parentId) return null;
-    return placeNodeMap.get(selectedPlaceNode.meta.parentId) ?? null;
-  }, [selectedPlaceNode, placeNodeMap]);
-
-  const selectedPlaceChildren = useMemo(() => {
-    if (!selectedPlaceNode) return [];
-    return allPlaceNodes.filter((n) => n.meta.parentId === selectedPlaceNode.entry.id);
-  }, [selectedPlaceNode, allPlaceNodes]);
-
   const selectedPlaceConnections = useMemo(() => {
     if (!selectedPlaceNode) return [];
     const results: { node: PlaceEntryNode; kind: PlaceConnectionKind; label: string }[] = [];
@@ -804,21 +866,7 @@ export function CategorySpaceView() {
   const startCreate = () => {
     setDraftTitle('');
     setDraftContent('');
-    setPlaceDraftSeed(
-      isPlaceCategory
-        ? {
-            x: 500,
-            y: 320,
-            world:
-              placeMapParentId
-                ? placeNodeMap.get(placeMapParentId)?.meta.world ?? ''
-                : placeWorldFilter === 'all'
-                  ? ''
-                  : placeWorldFilter,
-            parentId: placeMapParentId,
-          }
-        : null
-    );
+    setPlaceDraftSeed(isPlaceCategory ? { x: 500, y: 320 } : null);
     setError(null);
     setEditorMode('create');
   };
@@ -1530,11 +1578,6 @@ export function CategorySpaceView() {
             <div className="sysmap-pane">
               <PlaceSystemMap
                 allNodes={allPlaceNodes}
-                availableWorlds={availableWorlds}
-                worldFilter={placeWorldFilter}
-                onWorldFilterChange={setPlaceWorldFilter}
-                currentParentId={placeMapParentId}
-                onChangeParentId={setPlaceMapParentId}
                 selectedId={selectedId}
                 onSelectPlace={(entryId) => {
                   setSelectedId(entryId);
@@ -1559,6 +1602,16 @@ export function CategorySpaceView() {
                 목록 <strong>{filteredEntries.length}</strong>
               </span>
               <div className="entry-list-header-actions">
+                {hasGroupedList && filteredEntries.length > 0 && !selectMode && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    onClick={handleToggleAllGroups}
+                    title={hasAnyExpandedGroup ? '모든 분류 접기' : '모든 분류 펼치기'}
+                  >
+                    {hasAnyExpandedGroup ? '접기' : '펼치기'}
+                  </button>
+                )}
                 {entries.length > 0 && (
                   <button
                     type="button"
@@ -1637,34 +1690,25 @@ export function CategorySpaceView() {
               </div>
 
               {isPatternCategory && (
-                <div className="pattern-filter-bar">
-                  <div className="pattern-kind-pills">
-                    {(
-                      [
-                        ['all', '전체'],
-                        ['shape', '모양'],
-                        ['pattern', '무늬'],
-                      ] as [PatternKindFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`mini-chip ${patternKindFilter === k ? 'is-selected' : ''}`}
-                        onClick={() => setPatternKindFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-
+                <div className="relation-filter-compact">
+                  <select
+                    className="select-input relation-filter-select"
+                    value={patternKindFilter}
+                    onChange={(e) => setPatternKindFilter(e.target.value as PatternKindFilter)}
+                    aria-label="구분 필터"
+                  >
+                    <option value="all">구분: 전체</option>
+                    <option value="shape">모양</option>
+                    <option value="pattern">무늬</option>
+                  </select>
                   {availablePatternClasses.length > 0 && (
                     <select
-                      className="select-input entry-sort"
+                      className="select-input relation-filter-select"
                       value={patternClassFilter}
                       onChange={(e) => setPatternClassFilter(e.target.value)}
                       aria-label="분류 필터"
                     >
-                      <option value="all">모든 분류</option>
+                      <option value="all">분류: 전체</option>
                       {availablePatternClasses.map((cls) => (
                         <option key={cls} value={cls}>
                           {cls}
@@ -1676,26 +1720,20 @@ export function CategorySpaceView() {
               )}
 
               {isKnowledgeCategory && availableKnowledgeMajors.length > 0 && (
-                <div className="pattern-filter-bar">
-                  <div className="pattern-kind-pills">
-                    <button
-                      type="button"
-                      className={`mini-chip ${knowledgeMajorFilter === 'all' ? 'is-selected' : ''}`}
-                      onClick={() => setKnowledgeMajorFilter('all')}
-                    >
-                      전체
-                    </button>
+                <div className="relation-filter-compact">
+                  <select
+                    className="select-input relation-filter-select"
+                    value={knowledgeMajorFilter}
+                    onChange={(e) => setKnowledgeMajorFilter(e.target.value)}
+                    aria-label="대분류 필터"
+                  >
+                    <option value="all">대분류: 전체</option>
                     {availableKnowledgeMajors.map((maj) => (
-                      <button
-                        key={maj}
-                        type="button"
-                        className={`mini-chip ${knowledgeMajorFilter === maj ? 'is-selected' : ''}`}
-                        onClick={() => setKnowledgeMajorFilter(maj)}
-                      >
+                      <option key={maj} value={maj}>
                         {maj}
-                      </button>
+                      </option>
                     ))}
-                  </div>
+                  </select>
                 </div>
               )}
 
@@ -1747,68 +1785,52 @@ export function CategorySpaceView() {
               )}
 
               {isAbilityCategory && (
-                <div className="pattern-filter-bar">
-                  <div className="pattern-kind-pills">
-                    {(
-                      [
-                        ['all', '전체'],
-                        ['unique', '고유'],
-                        ['acquired', '습득'],
-                        ['created', '창조'],
-                      ] as [AbilityOriginFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`mini-chip ${abilityOriginFilter === k ? 'is-selected' : ''}`}
-                        onClick={() => setAbilityOriginFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="pattern-kind-pills">
-                    {(
-                      [
-                        ['all', '전체 형태'],
-                        ['active', '액티브'],
-                        ['passive', '패시브'],
-                      ] as [AbilityTriggerFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`mini-chip ${abilityTriggerFilter === k ? 'is-selected' : ''}`}
-                        onClick={() => setAbilityTriggerFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                <div className="relation-filter-compact">
+                  <select
+                    className="select-input relation-filter-select"
+                    value={abilityOriginFilter}
+                    onChange={(e) => setAbilityOriginFilter(e.target.value as AbilityOriginFilter)}
+                    aria-label="구분 필터"
+                  >
+                    <option value="all">구분: 전체</option>
+                    <option value="unique">고유</option>
+                    <option value="acquired">습득</option>
+                    <option value="created">창조</option>
+                  </select>
+                  <select
+                    className="select-input relation-filter-select"
+                    value={abilityTriggerFilter}
+                    onChange={(e) =>
+                      setAbilityTriggerFilter(e.target.value as AbilityTriggerFilter)
+                    }
+                    aria-label="발동 형태 필터"
+                  >
+                    <option value="all">형태: 전체</option>
+                    <option value="active">액티브</option>
+                    <option value="passive">패시브</option>
+                  </select>
                 </div>
               )}
 
               {isTitleCategory && (
-                <div className="pattern-filter-bar">
-                  <div className="pattern-kind-pills">
-                    {(
-                      [
-                        ['all', '전체'],
-                        ['unique', '고유'],
-                        ['acquired', '습득'],
-                        ['created', '창조'],
-                      ] as [TitleOriginFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`mini-chip ${titleOriginFilter === k ? 'is-selected' : ''}`}
-                        onClick={() => setTitleOriginFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                <div className="relation-seg-row is-four" role="tablist" aria-label="칭호 구분 필터">
+                  {(
+                    [
+                      ['all', '전체'],
+                      ['unique', '고유'],
+                      ['acquired', '습득'],
+                      ['created', '창조'],
+                    ] as [TitleOriginFilter, string][]
+                  ).map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={`relation-seg-btn ${titleOriginFilter === k ? 'is-active' : ''}`}
+                      onClick={() => setTitleOriginFilter(k)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
               )}
 
@@ -1855,72 +1877,52 @@ export function CategorySpaceView() {
               )}
 
               {isCreatureCategory && (
-                <div className="pattern-filter-bar">
-                  <div className="pattern-kind-pills">
-                    {(
-                      [
-                        ['all', '전체'],
-                        ['animal', '동물'],
-                        ['plant', '식물'],
-                      ] as [CreatureKindFilter, string][]
-                    ).map(([k, label]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`mini-chip ${creatureKindFilter === k ? 'is-selected' : ''}`}
-                        onClick={() => setCreatureKindFilter(k)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                <div className="relation-seg-row is-three" role="tablist" aria-label="생명체 구분 필터">
+                  {(
+                    [
+                      ['all', '전체'],
+                      ['animal', '동물'],
+                      ['plant', '식물'],
+                    ] as [CreatureKindFilter, string][]
+                  ).map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={`relation-seg-btn ${creatureKindFilter === k ? 'is-active' : ''}`}
+                      onClick={() => setCreatureKindFilter(k)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
               )}
 
               {isItemCategory && (
-                <div className="pattern-filter-bar">
-                  <div className="pattern-kind-pills">
-                    <button
-                      type="button"
-                      className={`mini-chip ${itemMajorFilter === 'all' ? 'is-selected' : ''}`}
-                      onClick={() => {
-                        setItemMajorFilter('all');
-                        setItemMinorFilter('all');
-                      }}
-                    >
-                      전체
-                    </button>
+                <div className="relation-filter-compact">
+                  <select
+                    className="select-input relation-filter-select"
+                    value={itemMajorFilter}
+                    onChange={(e) => {
+                      setItemMajorFilter(e.target.value);
+                      setItemMinorFilter('all');
+                    }}
+                    aria-label="대분류 필터"
+                  >
+                    <option value="all">대분류: 전체</option>
                     {ITEM_MAJOR_LIST.map((maj) => (
-                      <button
-                        key={maj}
-                        type="button"
-                        className={`mini-chip ${itemMajorFilter === maj ? 'is-selected' : ''}`}
-                        onClick={() => {
-                          setItemMajorFilter(maj);
-                          setItemMinorFilter('all');
-                        }}
-                      >
+                      <option key={maj} value={maj}>
                         {maj}
-                      </button>
+                      </option>
                     ))}
-                  </div>
-                  <div className="pattern-kind-pills">
-                    <button
-                      type="button"
-                      className={`mini-chip ${itemElectronicOnly ? 'is-selected' : ''}`}
-                      onClick={() => setItemElectronicOnly((prev) => !prev)}
-                    >
-                      전자기기만
-                    </button>
-                  </div>
+                  </select>
                   {availableItemMinors.length > 0 && (
                     <select
-                      className="select-input entry-sort"
+                      className="select-input relation-filter-select"
                       value={itemMinorFilter}
                       onChange={(e) => setItemMinorFilter(e.target.value)}
                       aria-label="중분류 필터"
                     >
-                      <option value="all">모든 중분류</option>
+                      <option value="all">중분류: 전체</option>
                       {availableItemMinors.map((m) => (
                         <option key={m} value={m}>
                           {m}
@@ -1928,45 +1930,35 @@ export function CategorySpaceView() {
                       ))}
                     </select>
                   )}
+                  <button
+                    type="button"
+                    className={`relation-filter-toggle-btn ${itemElectronicOnly ? 'is-active' : ''}`}
+                    onClick={() => setItemElectronicOnly((prev) => !prev)}
+                  >
+                    전자기기
+                  </button>
                 </div>
               )}
 
               {isPlaceCategory && (
-                <div className="pattern-filter-bar">
-                  <div className="pattern-kind-pills">
+                <div className="relation-seg-row is-five" role="tablist" aria-label="공간 유형 필터">
+                  <button
+                    type="button"
+                    className={`relation-seg-btn ${placeTypeFilter === 'all' ? 'is-active' : ''}`}
+                    onClick={() => setPlaceTypeFilter('all')}
+                  >
+                    전체
+                  </button>
+                  {PLACE_TYPE_LIST.map((pt) => (
                     <button
+                      key={pt}
                       type="button"
-                      className={`mini-chip ${placeTypeFilter === 'all' ? 'is-selected' : ''}`}
-                      onClick={() => setPlaceTypeFilter('all')}
+                      className={`relation-seg-btn ${placeTypeFilter === pt ? 'is-active' : ''}`}
+                      onClick={() => setPlaceTypeFilter(pt)}
                     >
-                      전체
+                      {PLACE_TYPE_LABELS[pt]}
                     </button>
-                    {PLACE_TYPE_LIST.map((pt) => (
-                      <button
-                        key={pt}
-                        type="button"
-                        className={`mini-chip ${placeTypeFilter === pt ? 'is-selected' : ''}`}
-                        onClick={() => setPlaceTypeFilter(pt)}
-                      >
-                        {PLACE_TYPE_LABELS[pt]}
-                      </button>
-                    ))}
-                  </div>
-                  {availableWorlds.length > 0 && (
-                    <select
-                      className="select-input entry-sort"
-                      value={placeWorldFilter}
-                      onChange={(e) => setPlaceWorldFilter(e.target.value)}
-                      aria-label="세계관 필터"
-                    >
-                      <option value="all">모든 세계관</option>
-                      {availableWorlds.map((w) => (
-                        <option key={w} value={w}>
-                          {w}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                  ))}
                 </div>
               )}
 
@@ -3203,12 +3195,9 @@ export function CategorySpaceView() {
                       </button>
 
                       {!isCollapsed &&
-                        section.items.map(({ entry, meta, description }) => {
+                        section.items.map(({ entry, description }) => {
                           const active = editorMode !== 'create' && entry.id === selectedId;
                           const isBulkChecked = bulkSelectedSet.has(entry.id);
-                          const parentTitle = meta.parentId
-                            ? placeNodeMap.get(meta.parentId)?.entry.title
-                            : '';
                           return (
                             <div
                               key={entry.id}
@@ -3252,11 +3241,9 @@ export function CategorySpaceView() {
                                     {entry.is_pinned && <Pin size={12} className="pin-inline" />}
                                     {entry.title}
                                   </span>
-                                  <span className="color-tree-sub">
-                                    {[meta.world, parentTitle ? `${parentTitle} 내부` : '', description.trim()]
-                                      .filter(Boolean)
-                                      .join(' · ') || '시스템 맵에 배치 가능'}
-                                  </span>
+                                  {description.trim() && (
+                                    <span className="color-tree-sub">{description.trim()}</span>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -3498,8 +3485,6 @@ export function CategorySpaceView() {
                             ...DEFAULT_PLACE_META,
                             x: placeDraftSeed.x,
                             y: placeDraftSeed.y,
-                            world: placeDraftSeed.world,
-                            parentId: placeDraftSeed.parentId,
                             hasPlaced: true,
                           }
                         : null
@@ -3508,9 +3493,6 @@ export function CategorySpaceView() {
                   initialDescription={
                     editorMode === 'edit' ? selectedPlaceNode?.description ?? '' : ''
                   }
-                  availableWorlds={availableWorlds}
-                  allPlaceEntries={entries}
-                  editingEntryId={editorMode === 'edit' ? selectedEntry?.id ?? null : null}
                   saving={saving}
                   onCancel={() => {
                     setEditorMode('view');
@@ -3690,13 +3672,7 @@ export function CategorySpaceView() {
                   meta={selectedPlaceNode.meta}
                   description={selectedPlaceNode.description}
                   formattedDate={formatDate(selectedEntry.updated_at)}
-                  parentNode={selectedPlaceParent}
-                  childNodes={selectedPlaceChildren}
                   connectedNodes={selectedPlaceConnections}
-                  onOpenSubMap={(targetId) => {
-                    setPlaceMapParentId(targetId);
-                    setPlaceViewMode('map');
-                  }}
                   onSelectPlace={(targetEntry) => {
                     setSelectedId(targetEntry.id);
                     setEditorMode('view');

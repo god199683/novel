@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Shapes, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import {
   classifyPattern,
   PATTERN_CLASSIFICATION_LIST,
@@ -116,29 +116,32 @@ export function PatternEntryEditor({
         </div>
       </div>
 
-      {/* 모양 / 무늬 2선택 토글 */}
-      <div className="field">
-        <label>
-          구분 선택 <span className="req">*</span>
-        </label>
-        <div className="kind-toggle" role="radiogroup" aria-label="모양 또는 무늬 선택">
-          {(['shape', 'pattern'] as PatternKind[]).map((item) => {
-            const active = kind === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`kind-option ${active ? 'is-active' : ''}`}
-                onClick={() => handleKindChange(item)}
-                disabled={saving}
-              >
-                <Shapes size={15} />
-                <span>{PATTERN_KIND_LABELS[item]}</span>
-              </button>
-            );
-          })}
+      {/* 초컴팩트 인라인 구분 선택: 모양 / 무늬 */}
+      <div className="relation-selector-panel">
+        <div className="relation-selector-inline-row is-single">
+          <span className="relation-selector-label">구분</span>
+          <div
+            className="relation-seg-row is-two is-narrow"
+            role="radiogroup"
+            aria-label="모양 또는 무늬 선택"
+          >
+            {(['shape', 'pattern'] as PatternKind[]).map((item) => {
+              const active = kind === item;
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`relation-seg-btn ${active ? 'is-active' : ''}`}
+                  onClick={() => handleKindChange(item)}
+                  disabled={saving}
+                >
+                  {PATTERN_KIND_LABELS[item]}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
