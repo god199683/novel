@@ -14,6 +14,7 @@ import {
   Pin,
   Plus,
   Search,
+  Sparkles,
   Square,
   Trash2,
   X,
@@ -126,6 +127,12 @@ import {
 import { computeFarmAutoLayout } from '../lib/farmMapUtils';
 import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
+  extractManaStoneGrade,
+  getManaStoneGradeColor,
+  getManaStoneGradeRank,
+  MANASTONE_PRESETS,
+} from '../lib/manastoneUtils';
+import {
   findCategoryForSpace,
   getAllCategoriesForSpace,
   MATERIAL_CATEGORIES,
@@ -234,6 +241,7 @@ export function CategorySpaceView() {
   const [bulkSelectedIds, setBulkSelectedIds] = useState<string[]>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [seedingManaStones, setSeedingManaStones] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const allCategories = useMemo(() => getAllCategoriesForSpace(space), [space]);
@@ -262,6 +270,7 @@ export function CategorySpaceView() {
   const isCreatureCategory = activeCategoryKey === 'creature';
   const isItemCategory = activeCategoryKey === 'item';
   const isPlaceCategory = activeCategoryKey === 'place';
+  const isManaStoneCategory = activeCategoryKey === 'manastone';
   const isTitleOnlyCategory = activeCategoryKey === 'world';
   const CategoryIcon = getCategoryIcon(activeCategoryKey);
 
@@ -542,7 +551,14 @@ export function CategorySpaceView() {
 
     return [...list].sort((a, b) => {
       if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-      if (sortBy === 'title') return a.title.localeCompare(b.title, 'ko', { numeric: true });
+      if (sortBy === 'title') {
+        if (isManaStoneCategory) {
+          const ra = getManaStoneGradeRank(a.title);
+          const rb = getManaStoneGradeRank(b.title);
+          if (ra !== rb) return ra - rb;
+        }
+        return a.title.localeCompare(b.title, 'ko', { numeric: true });
+      }
       if (sortBy === 'created') {
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       }
@@ -552,6 +568,7 @@ export function CategorySpaceView() {
     entries,
     searchQuery,
     sortBy,
+    isManaStoneCategory,
     isPatternCategory,
     patternKindFilter,
     patternClassFilter,
@@ -1604,6 +1621,79 @@ export function CategorySpaceView() {
     }
   };
 
+  const handleSeedManaStones = useCallback(
+    async (silentIfFull = false) => {
+      if (!id || seedingManaStones || needsSchemaSetup) return;
+      const existingGrades = new Set(
+        entries
+          .map((e) => extractManaStoneGrade(e.title))
+          .filter((g): g is NonNullable<typeof g> => Boolean(g))
+      );
+      const missing = MANASTONE_PRESETS.filter((p) => !existingGrades.has(p.grade));
+      if (missing.length === 0) {
+        if (!silentIfFull) showToast('F급부터 EX급까지 마나석이 이미 모두 채워져 있습니다.');
+        return;
+      }
+
+      setSeedingManaStones(true);
+      try {
+        const createdList = await Promise.all(
+          missing.map((preset) =>
+            createNovelEntry({
+              space_id: id,
+              category: 'manastone',
+              title: preset.title,
+              content: preset.content,
+            })
+          )
+        );
+        setAllSpaceEntries((prev) => {
+          const existingIds = new Set(prev.map((item) => item.id));
+          const fresh = createdList.filter((item) => !existingIds.has(item.id));
+          return [...fresh, ...prev];
+        });
+        for (const item of createdList) {
+          upsertCachedEntry(userId, id, item);
+        }
+        setSelectedId((prev) => prev ?? createdList[0]?.id ?? null);
+        try {
+          window.localStorage.setItem(`manastone_seeded:${id}`, '1');
+        } catch {
+          // ignore storage quota errors
+        }
+        showToast(`F급~EX급 마나석 ${createdList.length}개를 자동으로 채웠습니다.`);
+      } catch (err) {
+        setError(formatSaveError(err));
+      } finally {
+        setSeedingManaStones(false);
+      }
+    },
+    [id, entries, seedingManaStones, needsSchemaSetup, userId, showToast]
+  );
+
+  // 마나석 공간이 비어 있는 경우 최초 1회 자동으로 F급~EX급 채우기
+  useEffect(() => {
+    if (!isManaStoneCategory || loading || needsSchemaSetup || !id) return;
+    if (entries.length > 0 || seedingManaStones) return;
+    let alreadySeeded = false;
+    try {
+      alreadySeeded = window.localStorage.getItem(`manastone_seeded:${id}`) === '1';
+    } catch {
+      alreadySeeded = false;
+    }
+    if (!alreadySeeded) {
+      void handleSeedManaStones(true);
+    }
+  }, [
+    isManaStoneCategory,
+    loading,
+    needsSchemaSetup,
+    id,
+    entries.length,
+    seedingManaStones,
+    handleSeedManaStones,
+  ]);
+
   const handleConfirmDelete = async () => {
     if (!deletingEntry || !id) return;
     setDeleting(true);
@@ -1746,6 +1836,19 @@ export function CategorySpaceView() {
               <p className="category-desc">{categoryMeta.desc}</p>
             </div>
           </div>
+
+          {isManaStoneCategory && !needsSchemaSetup && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void handleSeedManaStones(false)}
+              disabled={seedingManaStones}
+              title="누락된 F급~EX급 마나석 설정을 자동으로 채웁니다"
+            >
+              <Sparkles size={14} />
+              {seedingManaStones ? '채우는 중...' : 'F급~EX급 채우기'}
+            </button>
+          )}
 
           {isPlaceCategory && (
             <div className="place-view-switcher" role="tablist" aria-label="공간 보기 방식">
@@ -3548,6 +3651,19 @@ export function CategorySpaceView() {
                               aria-hidden="true"
                             />
                           )}
+                          {isManaStoneCategory &&
+                            (() => {
+                              const grade = extractManaStoneGrade(entry.title);
+                              if (!grade) return null;
+                              return (
+                                <span
+                                  className="manastone-grade-badge"
+                                  style={{ backgroundColor: getManaStoneGradeColor(grade) }}
+                                >
+                                  {grade}
+                                </span>
+                              );
+                            })()}
                           {entry.is_pinned && <Pin size={12} className="pin-inline" />}
                           {entry.title}
                         </span>

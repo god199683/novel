@@ -5798,6 +5798,22 @@ select {
   letter-spacing: 0.02em;
 }
 
+.manastone-grade-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16);
+}
+
 @media (max-width: 540px) {
   .btn-kbd-hint {
     display: none;
