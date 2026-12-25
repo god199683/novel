@@ -1796,6 +1796,7 @@ export function CategorySpaceView() {
 
   return (
     <div className="app-shell">
+      <div className="category-sticky-header">
       <header className="topbar">
         <div className="topbar-inner space-topbar">
           <div className="breadcrumb-nav">
@@ -1896,6 +1897,7 @@ export function CategorySpaceView() {
           )}
         </div>
       </nav>
+      </div>
 
       <main className="main-container category-main">
         <section className="category-header">
