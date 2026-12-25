@@ -210,6 +210,7 @@ export function CategorySpaceView() {
   const [itemMinorFilter, setItemMinorFilter] = useState<string>('all');
   const [itemElectronicOnly, setItemElectronicOnly] = useState(false);
   const [placeViewMode, setPlaceViewMode] = useState<'map' | 'list'>('map');
+  const [mapExpanded, setMapExpanded] = useState(false);
   const [placeTypeFilter, setPlaceTypeFilter] = useState<PlaceTypeFilter>('all');
   const [placeDraftSeed, setPlaceDraftSeed] = useState<{
     x: number;
@@ -374,6 +375,7 @@ export function CategorySpaceView() {
     setItemMinorFilter('all');
     setItemElectronicOnly(false);
     setPlaceTypeFilter('all');
+    setMapExpanded(false);
     setPlaceDraftSeed(null);
     setColorLetterFilter('all');
     setExpandedGroups({});
@@ -931,6 +933,7 @@ export function CategorySpaceView() {
   const startCreate = () => {
     setDraftTitle('');
     setDraftContent('');
+    setMapExpanded(false);
     setPlaceDraftSeed(
       isPlaceCategory
         ? { ...findNextAutoPosition(allPlaceNodes, 'city'), hasPlaced: false }
@@ -1737,21 +1740,31 @@ export function CategorySpaceView() {
 
         <div
           className={`workspace-split ${
-            isPlaceCategory && placeViewMode === 'map' ? 'is-map-mode' : ''
+            isPlaceCategory && placeViewMode === 'map'
+              ? mapExpanded
+                ? 'is-map-mode is-map-expanded'
+                : 'is-map-mode'
+              : ''
           }`}
         >
-          {/* 왼쪽: 시스템 맵 또는 자료 목록 */}
+          {/* 왼쪽: 농장 마을 맵 또는 자료 목록 */}
           {isPlaceCategory && placeViewMode === 'map' ? (
             <div className="sysmap-pane">
               <PlaceSystemMap
                 allNodes={allSystemMapNodes}
                 selectedId={selectedId}
+                isExpanded={mapExpanded}
+                onToggleExpand={() => setMapExpanded((prev) => !prev)}
                 onSelectNode={(node) => {
                   setSelectedId(node.id);
                   setEditorMode('view');
                   setError(null);
                 }}
+                onEditNode={(node) => {
+                  startEdit(node.entry);
+                }}
                 onCreateAtPoint={(coords) => {
+                  setMapExpanded(false);
                   setPlaceDraftSeed({ ...coords, hasPlaced: true });
                   setError(null);
                   setEditorMode('create');

@@ -897,3 +897,230 @@ export function buildFarmTerrainGrid(assignments: PlacedTileAssignment[]): FarmT
 
   return grid;
 }
+
+// ============================================================================
+// 마을 구역 팻말 (한눈에 보는 구역 가이드)
+// ============================================================================
+
+export interface FarmZoneSignpost {
+  id: string;
+  label: string;
+  sublabel: string;
+  col: number;
+  row: number;
+  tone: 'center' | 'village' | 'farm' | 'pasture' | 'water' | 'wild';
+}
+
+export const FARM_ZONE_SIGNPOSTS: FarmZoneSignpost[] = [
+  {
+    id: 'zone-village',
+    label: '마을 · 나라 구역',
+    sublabel: '북쪽 광장',
+    col: 7.5,
+    row: 0.7,
+    tone: 'village',
+  },
+  {
+    id: 'zone-farm',
+    label: '농장 · 꽃밭 구역',
+    sublabel: '서쪽 경작지',
+    col: 2.3,
+    row: 5.0,
+    tone: 'farm',
+  },
+  {
+    id: 'zone-pasture',
+    label: '목장 · 초원 구역',
+    sublabel: '동쪽 목초지',
+    col: 13.0,
+    row: 4.0,
+    tone: 'pasture',
+  },
+  {
+    id: 'zone-water',
+    label: '호수 · 바다 구역',
+    sublabel: '남동쪽 수변',
+    col: 12.2,
+    row: 9.2,
+    tone: 'water',
+  },
+  {
+    id: 'zone-wild',
+    label: '자연 · 숲 구역',
+    sublabel: '북서쪽 외곽',
+    col: 2.1,
+    row: 1.0,
+    tone: 'wild',
+  },
+];
+
+// ============================================================================
+// 캐릭터 탐험용 타일 길찾기 (BFS — 100% 로컬 계산)
+// ============================================================================
+
+export function findWalkPath(
+  start: { col: number; row: number },
+  goal: { col: number; row: number },
+  blockedTiles: Set<string>
+): { col: number; row: number }[] {
+  if (start.col === goal.col && start.row === goal.row) return [];
+
+  const targetKey = tileKey(goal.col, goal.row);
+  const startKey = tileKey(start.col, start.row);
+
+  // 목표 타일이 막혀 있으면 인접한 가장 가까운 빈 타일을 목적지로 설정
+  let effectiveGoal = goal;
+  if (blockedTiles.has(targetKey)) {
+    const dirs = [
+      [0, 1],
+      [0, -1],
+      [-1, 0],
+      [1, 0],
+    ];
+    let bestAdj: { col: number; row: number; dist: number } | null = null;
+    for (const [dc, dr] of dirs) {
+      const nc = goal.col + dc;
+      const nr = goal.row + dr;
+      if (nc < 0 || nc >= FARM_COLS || nr < 0 || nr >= FARM_ROWS) continue;
+      const k = tileKey(nc, nr);
+      if (blockedTiles.has(k) && k !== startKey) continue;
+      const d = Math.hypot(nc - start.col, nr - start.row);
+      if (!bestAdj || d < bestAdj.dist) {
+        bestAdj = { col: nc, row: nr, dist: d };
+      }
+    }
+    if (!bestAdj) return [];
+    effectiveGoal = { col: bestAdj.col, row: bestAdj.row };
+  }
+
+  const goalKey = tileKey(effectiveGoal.col, effectiveGoal.row);
+  if (goalKey === startKey) return [];
+
+  const queue: { col: number; row: number }[] = [start];
+  const parent = new Map<string, string | null>([[startKey, null]]);
+  const dirs = [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ];
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    const curKey = tileKey(cur.col, cur.row);
+    if (curKey === goalKey) break;
+
+    for (const [dc, dr] of dirs) {
+      const nc = cur.col + dc;
+      const nr = cur.row + dr;
+      if (nc < 0 || nc >= FARM_COLS || nr < 0 || nr >= FARM_ROWS) continue;
+      const nk = tileKey(nc, nr);
+      if (parent.has(nk)) continue;
+      if (blockedTiles.has(nk) && nk !== goalKey) continue;
+      parent.set(nk, curKey);
+      queue.push({ col: nc, row: nr });
+    }
+  }
+
+  if (!parent.has(goalKey)) return [];
+
+  const path: { col: number; row: number }[] = [];
+  let trace: string | null = goalKey;
+  while (trace && trace !== startKey) {
+    const [cStr, rStr] = trace.split(',');
+    path.unshift({ col: Number(cStr), row: Number(rStr) });
+    trace = parent.get(trace) ?? null;
+  }
+  return path;
+}
+
+// ============================================================================
+// 건물·공간 내부 들어가기 장면 설정
+// ============================================================================
+
+export type InteriorTheme =
+  | 'cottage'
+  | 'town_hall'
+  | 'castle'
+  | 'forest_glade'
+  | 'water_cove'
+  | 'snow_glade'
+  | 'desert_oasis'
+  | 'mountain_camp'
+  | 'flower_pavilion';
+
+export interface InteriorSceneConfig {
+  theme: InteriorTheme;
+  roomTypeLabel: string;
+  ambientLine: string;
+}
+
+export function getInteriorSceneConfig(
+  kind: SystemMapKind,
+  terrain: FarmTerrain
+): InteriorSceneConfig {
+  if (kind === 'country') {
+    return {
+      theme: 'castle',
+      roomTypeLabel: '왕국 본성 · 알현실',
+      ambientLine: '푸른 깃발과 대리석 기둥이 늘어선 웅장한 중심 전당입니다.',
+    };
+  }
+  if (kind === 'city') {
+    return {
+      theme: 'town_hall',
+      roomTypeLabel: '마을 광장 · 회관',
+      ambientLine: '따뜻한 등불과 상점가, 마을 게시판이 어우러진 활기찬 공간입니다.',
+    };
+  }
+  if (kind === 'building') {
+    return {
+      theme: 'cottage',
+      roomTypeLabel: '실내 · 아늑한 공간',
+      ambientLine: '따스한 나무 바닥과 창가 햇살이 스며드는 아늑한 실내입니다.',
+    };
+  }
+
+  // 자연·지형 또는 동식물 서식지
+  if (terrain === 'water') {
+    return {
+      theme: 'water_cove',
+      roomTypeLabel: '맑은 수변 · 물가',
+      ambientLine: '잔잔한 물결과 시원한 물안개가 반짝이는 수변 구역입니다.',
+    };
+  }
+  if (terrain === 'snow') {
+    return {
+      theme: 'snow_glade',
+      roomTypeLabel: '설원 · 눈꽃 쉼터',
+      ambientLine: '하얀 눈결정이 고요히 반짝이는 맑은 설원 풍경입니다.',
+    };
+  }
+  if (terrain === 'sand') {
+    return {
+      theme: 'desert_oasis',
+      roomTypeLabel: '사막 · 오아시스',
+      ambientLine: '황금빛 모래 언덕 너머 시원한 야자수와 샘이 자리한 오아시스입니다.',
+    };
+  }
+  if (terrain === 'mountain') {
+    return {
+      theme: 'mountain_camp',
+      roomTypeLabel: '고지대 · 산악 전망',
+      ambientLine: '바위 능선과 맑은 바람이 불어오는 탁 트인 고지대입니다.',
+    };
+  }
+  if (terrain === 'flower_garden') {
+    return {
+      theme: 'flower_pavilion',
+      roomTypeLabel: '꽃밭 · 정원 쉼터',
+      ambientLine: '형형색색의 꽃향기가 가득 퍼지는 화사한 정원입니다.',
+    };
+  }
+  return {
+    theme: 'forest_glade',
+    roomTypeLabel: '숲속 · 아늑한 빈터',
+    ambientLine: '나뭇잎 사이로 햇살이 내려앉는 평화로운 숲속 공간입니다.',
+  };
+}
+

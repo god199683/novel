@@ -4969,6 +4969,518 @@ select {
 }
 
 /* ============================================================================
+ * 1) 전체화면(넓게 보기) 모드
+ * ============================================================================ */
+
+.workspace-split.is-map-expanded {
+  grid-template-columns: 1fr;
+}
+
+.workspace-split.is-map-expanded .entry-detail-pane {
+  display: none;
+}
+
+.farm-viewport.is-expanded {
+  height: min(76vh, 720px);
+}
+
+.farm-expand-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
+.sysmap-tool-btn.is-quarter.is-active {
+  background: #2b7de9;
+  border-color: #2b7de9;
+  color: #ffffff;
+}
+
+.sysmap-tool-btn.is-signpost.is-active {
+  background: #9c6a34;
+  border-color: #9c6a34;
+  color: #ffffff;
+}
+
+.sysmap-tool-btn.is-explore.is-active {
+  background: #2f9a53;
+  border-color: #2f9a53;
+  color: #ffffff;
+}
+
+/* ============================================================================
+ * 2) 2.5D 쿼터뷰 디오라마 (입체 기울기 + 흙 단면 + 세워진 스프라이트)
+ * ============================================================================ */
+
+.farm-viewport.is-proj-quarter {
+  background: radial-gradient(circle at 50% 35%, #d6f0ff 0%, #a9daf7 48%, #7ec2e6 100%);
+  perspective: 1200px;
+}
+
+.farm-world-stage.is-proj-quarter {
+  box-shadow: none;
+  transform-style: preserve-3d;
+}
+
+.farm-board-plane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+  transform-style: preserve-3d;
+}
+
+.farm-board-plane.is-proj-quarter {
+  transform: rotateX(46deg) rotateZ(-22deg) scale(0.86);
+  border-radius: 14px;
+  box-shadow:
+    -8px 14px 0 #7b5535,
+    -12px 22px 0 #5b3c22,
+    -18px 34px 40px rgba(24, 52, 74, 0.38);
+}
+
+.farm-board-plane.is-proj-quarter .farm-tile-grid {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 3px solid #659642;
+}
+
+/* 2.5D 쿼터뷰에서 오브젝트·영수·세계수·캐릭터가 지면 위에 똑바로 서도록 역회전 */
+.farm-board-plane.is-proj-quarter .farm-object-piece,
+.farm-board-plane.is-proj-quarter .farm-landmark-piece,
+.farm-board-plane.is-proj-quarter .farm-explorer-piece,
+.farm-board-plane.is-proj-quarter .farm-zone-signpost {
+  transform: translate(-50%, -62%) rotateZ(22deg) rotateX(-40deg);
+  transform-origin: center bottom;
+}
+
+/* ============================================================================
+ * 3) 마을 구역 팻말
+ * ============================================================================ */
+
+.farm-zone-signpost {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  pointer-events: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.farm-sign-board {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: rgba(255, 248, 232, 0.9);
+  border: 1.5px solid #a8753e;
+  box-shadow: 0 3px 8px rgba(56, 36, 14, 0.2);
+  white-space: nowrap;
+}
+
+.farm-sign-board strong {
+  font-size: 11px;
+  font-weight: 800;
+  color: #5b3a17;
+  line-height: 1.2;
+}
+
+.farm-sign-board small {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #8c6234;
+}
+
+.farm-zone-signpost.is-village .farm-sign-board {
+  border-color: #3a7bd5;
+  background: rgba(242, 249, 255, 0.92);
+}
+.farm-zone-signpost.is-village .farm-sign-board strong {
+  color: #164e99;
+}
+
+.farm-zone-signpost.is-water .farm-sign-board {
+  border-color: #2093d8;
+  background: rgba(235, 248, 255, 0.92);
+}
+.farm-zone-signpost.is-water .farm-sign-board strong {
+  color: #0e5c8f;
+}
+
+.farm-zone-signpost.is-pasture .farm-sign-board {
+  border-color: #c7722c;
+}
+.farm-zone-signpost.is-wild .farm-sign-board {
+  border-color: #2f8545;
+  background: rgba(238, 252, 241, 0.92);
+}
+.farm-zone-signpost.is-wild .farm-sign-board strong {
+  color: #1e5e30;
+}
+
+.farm-sign-post {
+  width: 4px;
+  height: 7px;
+  background: #8a5c2e;
+  border-radius: 0 0 2px 2px;
+}
+
+/* ============================================================================
+ * 4) 마을 안 탐험 캐릭터 + 말풍선 + 방향패드 + 빠른 액션 바
+ * ============================================================================ */
+
+.farm-tile.is-walk-target {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7);
+  filter: brightness(1.06);
+}
+
+.farm-explorer-piece {
+  position: absolute;
+  transform: translate(-50%, -62%);
+  z-index: 5;
+  transition: left 0.13s linear, top 0.13s linear;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.farm-explorer-svg {
+  width: 42px;
+  height: 50px;
+  filter: drop-shadow(0 4px 5px rgba(20, 42, 18, 0.3));
+  transition: transform 0.12s ease;
+}
+
+.farm-explorer-svg.is-facing-left {
+  transform: scaleX(-1);
+}
+
+.farm-explorer-svg.is-walking {
+  animation: farmWalkBob 0.26s ease-in-out infinite alternate;
+}
+
+@keyframes farmWalkBob {
+  from {
+    margin-top: 0px;
+  }
+  to {
+    margin-top: -5px;
+  }
+}
+
+.farm-explorer-bubble {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #1d86e8;
+  background: #ffffff;
+  color: #145da6;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(20, 80, 145, 0.25);
+  animation: farmBubbleFloat 1.4s ease-in-out infinite alternate;
+}
+
+.farm-explorer-bubble:hover {
+  background: #1d86e8;
+  color: #ffffff;
+}
+
+@keyframes farmBubbleFloat {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-3px);
+  }
+}
+
+.farm-quick-action-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px 7px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #b4d8fa;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 24px rgba(18, 72, 130, 0.18);
+  backdrop-filter: blur(6px);
+}
+
+.farm-quick-action-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.farm-quick-action-info strong {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.farm-quick-action-info span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.farm-quick-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.farm-dpad {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  z-index: 9;
+  display: grid;
+  grid-template-columns: repeat(3, 28px);
+  grid-template-rows: repeat(3, 28px);
+  gap: 3px;
+  padding: 5px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1.5px solid #b7d8b5;
+  box-shadow: 0 8px 20px rgba(24, 62, 34, 0.18);
+}
+
+.farm-dpad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  border: 1px solid #cce3cc;
+  background: #ffffff;
+  color: #25683a;
+  cursor: pointer;
+}
+
+.farm-dpad-btn:hover {
+  background: #2f9a53;
+  border-color: #2f9a53;
+  color: #ffffff;
+}
+
+.farm-dpad-btn.is-up {
+  grid-column: 2;
+  grid-row: 1;
+}
+.farm-dpad-btn.is-left {
+  grid-column: 1;
+  grid-row: 2;
+}
+.farm-dpad-center {
+  grid-column: 2;
+  grid-row: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b9e76;
+}
+.farm-dpad-btn.is-right {
+  grid-column: 3;
+  grid-row: 2;
+}
+.farm-dpad-btn.is-down {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+/* ============================================================================
+ * 5) 건물·공간 내부 들어가기 오버레이 (스타듀 밸리풍 실내 뷰)
+ * ============================================================================ */
+
+.farm-interior-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(16, 36, 56, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.farm-interior-card {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  border-radius: var(--radius-lg);
+  border: 2px solid #9cccf7;
+  background: #ffffff;
+  box-shadow: 0 20px 44px rgba(14, 46, 82, 0.32);
+  display: flex;
+  flex-direction: column;
+}
+
+.farm-interior-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: linear-gradient(90deg, #eff7ff 0%, #f8fcff 100%);
+  border-bottom: 1px solid #d5e9fb;
+  flex-wrap: wrap;
+}
+
+.farm-interior-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.farm-interior-badge {
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e1f1ff;
+  color: #1463b8;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.farm-interior-title-group h3 {
+  margin: 0;
+  font-size: 16.5px;
+  color: var(--text);
+}
+
+.farm-interior-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.farm-interior-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.farm-interior-stage {
+  position: relative;
+  height: 205px;
+  overflow: hidden;
+  border-bottom: 1px solid #e2eef9;
+  background: #eef6ff;
+}
+
+.interior-scene-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.farm-interior-visitor {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 10px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.farm-interior-ambient {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 253, 246, 0.94);
+  border: 1.5px solid #c99d66;
+  color: #4f3518;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(45, 30, 12, 0.16);
+}
+
+.farm-interior-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.farm-interior-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+.farm-interior-doors {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed #d5e7f8;
+}
+
+.farm-interior-doors-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--sky-700);
+}
+
+.farm-interior-door-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.farm-door-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #a8d2fa;
+  background: #f0f8ff;
+  color: #145da6;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.farm-door-chip:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.farm-door-chip.is-portal {
+  border-color: #c9b5ff;
+  background: #f5f0ff;
+  color: #5d30d4;
+}
+
+.farm-door-chip.is-portal:hover {
+  background: #7c4dff;
+  border-color: #7c4dff;
+  color: #ffffff;
+}
+
+.farm-legend-tip {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* ============================================================================
  * 좁은 화면(반쪽 창 / 태블릿 / 모바일) 통합 반응형 레이아웃
  * ============================================================================ */
 
@@ -5070,6 +5582,28 @@ select {
   .farm-picker-row-label {
     width: auto;
     padding-top: 0;
+  }
+
+  .farm-quick-action-bar {
+    left: 10px;
+    right: 116px;
+    bottom: 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .farm-dpad {
+    bottom: 10px;
+    right: 10px;
+  }
+
+  .farm-interior-stage {
+    height: 165px;
+  }
+
+  .farm-legend-tip {
+    margin-left: 0;
+    flex-basis: 100%;
   }
 }
 
