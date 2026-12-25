@@ -3,11 +3,13 @@ import { Check, ChevronRight, Cpu, Loader2, Package, Sparkles } from 'lucide-rea
 import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   DEFAULT_ITEM_META,
+  findLocalMedicalItemDescription,
   inferItemClassification,
   ITEM_MAJOR_LIST,
   ITEM_MINOR_PRESETS,
   ITEM_SUB_PRESETS,
   lookupItemClassification,
+  lookupMedicalItemDescription,
   type ItemClassificationResult,
   type ItemMeta,
 } from '../lib/itemUtils';
@@ -45,8 +47,12 @@ export function ItemEntryEditor({
   const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
   const [description, setDescription] = useState(mode === 'edit' ? initialDescription : '');
   const [manualCategory, setManualCategory] = useState(mode === 'edit');
+  const [manualDescription, setManualDescription] = useState(
+    mode === 'edit' && initialDescription.trim().length > 0
+  );
   const [autoMatchedLabel, setAutoMatchedLabel] = useState<string | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
+  const [fillingDesc, setFillingDesc] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const lookupSeqRef = useRef(0);
   const debounceRef = useRef<number | null>(null);
@@ -61,8 +67,10 @@ export function ItemEntryEditor({
     setTitle(mode === 'edit' ? initialTitle : '');
     setDescription(mode === 'edit' ? initialDescription : '');
     setManualCategory(mode === 'edit');
+    setManualDescription(mode === 'edit' && initialDescription.trim().length > 0);
     setAutoMatchedLabel(null);
     setLookingUp(false);
+    setFillingDesc(false);
     setLocalError(null);
     if (debounceRef.current) {
       window.clearTimeout(debounceRef.current);
@@ -96,6 +104,13 @@ export function ItemEntryEditor({
       if (result) {
         applyClassificationResult(result, result.source === 'wiki');
         if (force) setManualCategory(false);
+        // 의학용품(약품·위험물·응급도구)이면 설명도 자동 채우기
+        if (result.minor === '의학용품' && (force || !manualDescription)) {
+          const medDesc = await lookupMedicalItemDescription(rawTitle, result.sub);
+          if (seq === lookupSeqRef.current && medDesc) {
+            setDescription(medDesc);
+          }
+        }
       } else if (!force) {
         setAutoMatchedLabel(null);
       }
@@ -103,6 +118,21 @@ export function ItemEntryEditor({
       if (seq === lookupSeqRef.current) {
         setLookingUp(false);
       }
+    }
+  };
+
+  const handleAutoFillMedicalDesc = async () => {
+    const clean = title.trim();
+    if (!clean) return;
+    setFillingDesc(true);
+    try {
+      const medDesc = await lookupMedicalItemDescription(clean, sub);
+      if (medDesc) {
+        setDescription(medDesc);
+        setManualDescription(false);
+      }
+    } finally {
+      setFillingDesc(false);
     }
   };
 
@@ -117,29 +147,46 @@ export function ItemEntryEditor({
     lookupSeqRef.current += 1;
     setLookingUp(false);
 
-    if (manualCategory) return;
-
     const clean = nextTitle.trim();
     if (!clean) {
       setAutoMatchedLabel(null);
+      if (!manualDescription) setDescription('');
       return;
     }
 
     // 1) 로컬 사전 즉시 분류 (0ms)
     const localHit = inferItemClassification(clean);
     if (localHit) {
-      applyClassificationResult(localHit, false);
+      if (!manualCategory) {
+        applyClassificationResult(localHit, false);
+      }
+      // 약품·위험물·응급도구는 설명(효과·사용법·주의사항·해독법)도 즉시 자동 채우기
+      if (localHit.minor === '의학용품' && !manualDescription) {
+        const localMedDesc = findLocalMedicalItemDescription(clean);
+        if (localMedDesc) {
+          setDescription(localMedDesc);
+        } else if (clean.length >= 2) {
+          debounceRef.current = window.setTimeout(() => {
+            void runAsyncAutoClassify(clean, false);
+          }, 420);
+        }
+      }
       return;
     }
 
-    // 2) 사전에 없는 단어는 480ms 후 위키백과·위키낱말사전 자동 분류
-    setAutoMatchedLabel(null);
-    if (clean.length >= 2) {
-      debounceRef.current = window.setTimeout(() => {
-        runAsyncAutoClassify(clean, false);
-      }, 480);
+    // 2) 사전에 없는 단어는 480ms 후 위키백과·위키낱말사전 자동 분류 (+ 의학용품일 때 설명 자동 채우기)
+    if (!manualCategory) {
+      setAutoMatchedLabel(null);
+      if (clean.length >= 2) {
+        debounceRef.current = window.setTimeout(() => {
+          void runAsyncAutoClassify(clean, false);
+        }, 480);
+      }
     }
   };
+
+  const isMedicalLike =
+    minor.trim() === '의학용품' || Boolean(findLocalMedicalItemDescription(title));
 
   const minorPresets = ITEM_MINOR_PRESETS[major] ?? [];
   const subPresets = ITEM_SUB_PRESETS[minor] ?? [];
@@ -381,15 +428,36 @@ export function ItemEntryEditor({
         />
       </div>
 
-      {/* 5. 설명 (기존 유지) */}
+      {/* 5. 설명 (약품·위험물·응급도구는 효과·사용법·주의사항·해독법 자동 채우기 지원) */}
       <div className="field entry-content-field">
-        <label htmlFor="item-description">설명</label>
+        <div className="field-label-row">
+          <label htmlFor="item-description">
+            설명
+            {isMedicalLike && (
+              <span className="field-inline-hint"> (약품·위험물은 효과·사용법·주의사항·해독법 자동 입력)</span>
+            )}
+          </label>
+          {isMedicalLike && title.trim().length >= 1 && (
+            <button
+              type="button"
+              className="text-link-btn inline-icon-link"
+              onClick={() => void handleAutoFillMedicalDesc()}
+              disabled={saving || fillingDesc}
+            >
+              {fillingDesc ? <Loader2 size={12} className="spin-icon" /> : <Sparkles size={12} />}
+              {fillingDesc ? '채우는 중...' : '약품 설명 자동 채우기'}
+            </button>
+          )}
+        </div>
         <textarea
           id="item-description"
           rows={9}
           placeholder="물품의 특징, 용도, 설정, 메모 등을 자유롭게 적어 주세요. (Enter 저장 · Shift+Enter 줄바꿈)"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            setManualDescription(e.target.value.trim().length > 0);
+          }}
           onKeyDown={handleTextareaEnterToSubmit}
           disabled={saving}
         />
