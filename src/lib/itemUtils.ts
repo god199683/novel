@@ -129,6 +129,87 @@ export function isFoodOrDrinkCategory(major: string, minor = ''): boolean {
   return /요리|음식|음료|주류|디저트|식재료|조미료/.test(`${m} ${minor}`);
 }
 
+/**
+ * 가구·인테리어 공간 용도 분류 (공용 / 방별 전용 · 중복 선택 가능)
+ */
+export const INTERIOR_ROOM_LIST = [
+  '공용',
+  '거실',
+  '침실',
+  '주방',
+  '욕실',
+  '서재',
+  '현관',
+] as const;
+
+export type InteriorRoom = (typeof INTERIOR_ROOM_LIST)[number];
+
+export function normalizeInteriorRooms(input?: string[] | null): InteriorRoom[] {
+  if (!Array.isArray(input) || input.length === 0) return [];
+  const validSet = new Set<InteriorRoom>();
+  for (const raw of input) {
+    if ((INTERIOR_ROOM_LIST as readonly string[]).includes(raw)) {
+      validSet.add(raw as InteriorRoom);
+    }
+  }
+  return INTERIOR_ROOM_LIST.filter((r) => validSet.has(r));
+}
+
+export function isInteriorCategory(major: string, minor = ''): boolean {
+  const m = major.trim();
+  if (m === '가구·인테리어' || m === '인테리어') return true;
+  return /가구|인테리어|욕실용품|조명|바닥\/벽/.test(`${m} ${minor}`);
+}
+
+export function inferInteriorRooms(
+  rawTitle: string,
+  major: string,
+  categories: string[] = [],
+  extraText = ''
+): InteriorRoom[] {
+  if (!isInteriorCategory(major, categories.join(' '))) {
+    return [];
+  }
+
+  const title = rawTitle.trim().toLowerCase();
+  const text = `${title} ${categories.join(' ').toLowerCase()} ${extraText.slice(0, 220).toLowerCase()}`;
+  const found = new Set<InteriorRoom>();
+
+  // 방별 전용 용도 감지
+  if (/샤워기|세면대|욕조|변기|비데|욕실장|욕실|화장실|수전|수도꼭지|배수구|발매트/.test(text)) {
+    found.add('욕실');
+  }
+  if (/침대|매트리스|베개|이불|담요|침구|화장대|옷장|협탁|드레스룸|모기장|침실/.test(text)) {
+    found.add('침실');
+  }
+  if (/소파|거실장|tv장|티비장|안락의자|리클라이너|러그|카펫|거실/.test(text)) {
+    found.add('거실');
+  }
+  if (/식탁|식탁의자|싱크대|찬장|그릇장|아일랜드|조리대|주방|밥상|교자상/.test(text)) {
+    found.add('주방');
+  }
+  if (/책상|책장|책상의자|서재|작업대|사무용|진열장/.test(text)) {
+    found.add('서재');
+  }
+  if (/신발장|현관문|현관|초인종|도어벨|도어락|우산꽂이/.test(text)) {
+    found.add('현관');
+  }
+
+  // 여러 공간에서 두루 쓰는 일반 가구·인테리어(조명·커튼·시계·선반·의자·거울·바닥/벽 등)는 공용으로 지정
+  const isGeneralShared =
+    /조명|전등|형광등|스탠드|무드등|샹들리에|커튼|블라인드|거울|벽지|장판|마루|타일|시계|액자|선반|서랍장|수납장|행거|스툴|벤치|탁자|테이블|쿠션|방석|창문|화분|캐비닛/.test(
+      title
+    ) ||
+    title === '의자' ||
+    title === '문';
+
+  if (found.size === 0 || isGeneralShared) {
+    found.add('공용');
+  }
+
+  return INTERIOR_ROOM_LIST.filter((r) => found.has(r));
+}
+
 export interface ItemMeta {
   major: string;
   minor: string;
@@ -136,6 +217,7 @@ export interface ItemMeta {
   detail: string;
   isElectronic: boolean;
   courses?: FoodCourse[];
+  rooms?: InteriorRoom[];
 }
 
 export const DEFAULT_ITEM_META: ItemMeta = {
@@ -145,12 +227,14 @@ export const DEFAULT_ITEM_META: ItemMeta = {
   detail: '',
   isElectronic: false,
   courses: [],
+  rooms: [],
 };
 
 const ITEM_HEADER_REGEX = /^<!--item:(\{[^\n]+\})-->\n?/;
 
 export function serializeItemContent(meta: ItemMeta, description: string): string {
   const courses = normalizeFoodCourses(meta.courses);
+  const rooms = normalizeInteriorRooms(meta.rooms);
   const cleanMeta: ItemMeta = {
     major: meta.major.trim() || '기타',
     minor: meta.minor.trim(),
@@ -158,6 +242,7 @@ export function serializeItemContent(meta: ItemMeta, description: string): strin
     detail: meta.detail.trim(),
     isElectronic: Boolean(meta.isElectronic),
     ...(courses.length > 0 ? { courses } : {}),
+    ...(rooms.length > 0 ? { rooms } : {}),
   };
   const header = `<!--item:${JSON.stringify(cleanMeta)}-->`;
   return description.trim() ? `${header}\n${description}` : header;
@@ -174,6 +259,7 @@ export function parseItemContent(content: string): {
   try {
     const parsed = JSON.parse(match[1]) as Partial<ItemMeta>;
     const courses = normalizeFoodCourses(parsed.courses);
+    const rooms = normalizeInteriorRooms(parsed.rooms);
     return {
       meta: {
         major:
@@ -185,6 +271,7 @@ export function parseItemContent(content: string): {
         detail: typeof parsed.detail === 'string' ? parsed.detail.trim() : '',
         isElectronic: Boolean(parsed.isElectronic),
         ...(courses.length > 0 ? { courses } : {}),
+        ...(rooms.length > 0 ? { rooms } : {}),
       },
       description: content.slice(match[0].length),
     };
@@ -199,6 +286,7 @@ export interface ItemClassificationResult {
   sub: string;
   isElectronic: boolean;
   courses: FoodCourse[];
+  rooms: InteriorRoom[];
   source: 'wiki' | 'wiktionary' | 'fallback';
   wikiTitle?: string;
 }
@@ -1143,12 +1231,19 @@ function classifyFromWikiData(
       cleanedCats,
       `${description} ${extract}`
     );
+    const rooms = inferInteriorRooms(
+      originalQuery || articleTitle,
+      bestRule.major,
+      cleanedCats,
+      `${description} ${extract}`
+    );
     return {
       major: bestRule.major,
       minor,
       sub,
       isElectronic: Boolean(bestRule.isElectronicDefault || isElectronic),
       courses,
+      rooms,
       source,
       wikiTitle: articleTitle,
     };
@@ -1162,12 +1257,19 @@ function classifyFromWikiData(
       cleanedCats,
       `${description} ${extract}`
     );
+    const rooms = inferInteriorRooms(
+      originalQuery || articleTitle,
+      cleanedCats[0],
+      cleanedCats,
+      `${description} ${extract}`
+    );
     return {
       major: cleanedCats[0],
       minor: cleanedCats[1] ?? '',
       sub: cleanedCats[2] ?? '',
       isElectronic,
       courses,
+      rooms,
       source,
       wikiTitle: articleTitle,
     };
@@ -1560,11 +1662,12 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
       sub: inferMissingSubCategory(rawTitle, '화학·의약품', '의약품'),
       isElectronic: false,
       courses: [],
+      rooms: [],
       source: 'fallback',
     };
   }
   if (/마나석|마정석|영석|정령석|광석|광물|원석|주괴|잉곳/.test(clean)) {
-    return { major: '소재·광물', minor: '광물', sub: '광석·결정', isElectronic: false, courses: [], source: 'fallback' };
+    return { major: '소재·광물', minor: '광물', sub: '광석·결정', isElectronic: false, courses: [], rooms: [], source: 'fallback' };
   }
 
   // 2) 장신구 부위별 자동 분류
@@ -1576,6 +1679,7 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
       sub: accessorySlot,
       isElectronic,
       courses: [],
+      rooms: [],
       source: 'fallback',
     };
   }
@@ -1585,12 +1689,14 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
     if (rule.regex.test(clean)) {
       const sub =
         rule.sub || inferMissingSubCategory(rawTitle, rule.major, rule.minor);
+      const rooms = inferInteriorRooms(rawTitle, rule.major, [rule.minor, sub]);
       return {
         major: rule.major,
         minor: rule.minor,
         sub,
         isElectronic: Boolean(rule.isElectronic || isElectronic),
         courses: [],
+        rooms,
         source: 'fallback',
       };
     }
@@ -1616,21 +1722,21 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
           : clean.endsWith('창')
             ? '장병기'
             : '도검';
-    return { major: '무기·방어구', minor: '근접 무기', sub, isElectronic, courses: [], source: 'fallback' };
+    return { major: '무기·방어구', minor: '근접 무기', sub, isElectronic, courses: [], rooms: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
     (clean.endsWith('총') || clean.endsWith('활') || clean.endsWith('석궁') || clean.endsWith('화살'))
   ) {
     const sub = clean.endsWith('총') ? '총기' : '활·투사체';
-    return { major: '무기·방어구', minor: '원거리 무기', sub, isElectronic, courses: [], source: 'fallback' };
+    return { major: '무기·방어구', minor: '원거리 무기', sub, isElectronic, courses: [], rooms: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
     (clean.endsWith('갑옷') || clean.endsWith('방패') || clean.endsWith('투구') || clean.endsWith('아머'))
   ) {
     const sub = clean.endsWith('방패') ? '방패' : clean.endsWith('투구') ? '투구' : '갑옷';
-    return { major: '무기·방어구', minor: '방어구', sub, isElectronic, courses: [], source: 'fallback' };
+    return { major: '무기·방어구', minor: '방어구', sub, isElectronic, courses: [], rooms: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
@@ -1662,6 +1768,7 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
       sub: inferMissingSubCategory(rawTitle, '음식·요리', '요리'),
       isElectronic: false,
       courses,
+      rooms: [],
       source: 'fallback',
     };
   }
@@ -1684,7 +1791,7 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
   ) {
     const minor = clean.endsWith('주') ? '주류' : clean.endsWith('차') ? '차류' : '비알코올 음료';
     const sub = clean.endsWith('주') ? '발효·담금주' : clean.endsWith('차') ? '전통·허브차' : '일반 음료';
-    return { major: '음료·주류', minor, sub, isElectronic: false, courses: ['드링크'], source: 'fallback' };
+    return { major: '음료·주류', minor, sub, isElectronic: false, courses: ['드링크'], rooms: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
@@ -1699,11 +1806,12 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
       sub: inferMissingSubCategory(rawTitle, '의류·패션', '의류'),
       isElectronic: false,
       courses: [],
+      rooms: [],
       source: 'fallback',
     };
   }
   if (isElectronic) {
-    return { major: '전자·정보기기', minor: '전자기기', sub: '일반 전자기기', isElectronic: true, courses: [], source: 'fallback' };
+    return { major: '전자·정보기기', minor: '전자기기', sub: '일반 전자기기', isElectronic: true, courses: [], rooms: [], source: 'fallback' };
   }
 
   return null;

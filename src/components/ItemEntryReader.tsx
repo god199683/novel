@@ -1,5 +1,5 @@
 import { Cpu, Pencil, Pin, Trash2 } from 'lucide-react';
-import { isFoodOrDrinkCategory, type ItemMeta } from '../lib/itemUtils';
+import { isFoodOrDrinkCategory, isInteriorCategory, type ItemMeta } from '../lib/itemUtils';
 import type { NovelEntry } from '../types/novel';
 
 interface ItemEntryReaderProps {
@@ -41,6 +41,12 @@ export function ItemEntryReader({
                   meta.courses.map((course) => (
                     <span key={course} className="item-course-badge">
                       {course}
+                    </span>
+                  ))}
+                {meta.rooms &&
+                  meta.rooms.map((room) => (
+                    <span key={room} className="item-room-badge">
+                      {room}
                     </span>
                   ))}
               </>
@@ -108,6 +114,17 @@ export function ItemEntryReader({
                 className={`relation-profile-value ${meta.courses && meta.courses.length > 0 ? '' : 'is-empty'}`}
               >
                 {meta.courses && meta.courses.length > 0 ? meta.courses.join(' · ') : '-'}
+              </div>
+            </div>
+          )}
+          {((meta.rooms && meta.rooms.length > 0) ||
+            isInteriorCategory(meta.major, meta.minor)) && (
+            <div className="pattern-summary-card">
+              <span className="color-info-label">공간 용도</span>
+              <div
+                className={`relation-profile-value ${meta.rooms && meta.rooms.length > 0 ? '' : 'is-empty'}`}
+              >
+                {meta.rooms && meta.rooms.length > 0 ? meta.rooms.join(' · ') : '-'}
               </div>
             </div>
           )}

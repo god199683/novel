@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ChevronUp,
   Cpu,
+  Home,
   Loader2,
   Package,
   SlidersHorizontal,
@@ -17,13 +18,17 @@ import {
   DEFAULT_ITEM_META,
   findLocalMedicalItemDescription,
   FOOD_COURSE_LIST,
+  INTERIOR_ROOM_LIST,
   isFoodOrDrinkCategory,
+  isInteriorCategory,
   isMedicalOrChemicalCategory,
   ITEM_MAJOR_LIST,
   lookupItemClassification,
   lookupMedicalItemDescription,
   normalizeFoodCourses,
+  normalizeInteriorRooms,
   type FoodCourse,
+  type InteriorRoom,
   type ItemClassificationResult,
   type ItemMeta,
 } from '../lib/itemUtils';
@@ -59,6 +64,7 @@ export function ItemEntryEditor({
   const [detail, setDetail] = useState(base.detail);
   const [isElectronic, setIsElectronic] = useState(base.isElectronic);
   const [courses, setCourses] = useState<FoodCourse[]>(() => normalizeFoodCourses(base.courses));
+  const [rooms, setRooms] = useState<InteriorRoom[]>(() => normalizeInteriorRooms(base.rooms));
   const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
   const [description, setDescription] = useState(mode === 'edit' ? initialDescription : '');
 
@@ -66,6 +72,9 @@ export function ItemEntryEditor({
   const [manualCategory, setManualCategory] = useState(mode === 'edit');
   const [manualCourses, setManualCourses] = useState(
     mode === 'edit' && normalizeFoodCourses(base.courses).length > 0
+  );
+  const [manualRooms, setManualRooms] = useState(
+    mode === 'edit' && normalizeInteriorRooms(base.rooms).length > 0
   );
   const [manualDescription, setManualDescription] = useState(
     mode === 'edit' && initialDescription.trim().length > 0
@@ -88,12 +97,15 @@ export function ItemEntryEditor({
     setDetail(next.detail);
     setIsElectronic(next.isElectronic);
     const nextCourses = normalizeFoodCourses(next.courses);
+    const nextRooms = normalizeInteriorRooms(next.rooms);
     setCourses(nextCourses);
+    setRooms(nextRooms);
     setTitle(mode === 'edit' ? initialTitle : '');
     setDescription(mode === 'edit' ? initialDescription : '');
     setShowCategoryEditor(false);
     setManualCategory(mode === 'edit');
     setManualCourses(mode === 'edit' && nextCourses.length > 0);
+    setManualRooms(mode === 'edit' && nextRooms.length > 0);
     setManualDescription(mode === 'edit' && initialDescription.trim().length > 0);
     setAutoSource(null);
     setLookingUp(false);
@@ -126,6 +138,9 @@ export function ItemEntryEditor({
     if (force || !manualCourses) {
       setCourses(normalizeFoodCourses(matched.courses));
     }
+    if (force || !manualRooms) {
+      setRooms(normalizeInteriorRooms(matched.rooms));
+    }
     setAutoSource(matched.source);
     lastClassifiedTitleRef.current = classifiedTitle;
   };
@@ -136,6 +151,7 @@ export function ItemEntryEditor({
     setSub(DEFAULT_ITEM_META.sub);
     setIsElectronic(DEFAULT_ITEM_META.isElectronic);
     if (!manualCourses) setCourses([]);
+    if (!manualRooms) setRooms([]);
     setAutoSource(null);
     lastClassifiedTitleRef.current = '';
   };
@@ -146,6 +162,15 @@ export function ItemEntryEditor({
       prev.includes(course)
         ? prev.filter((c) => c !== course)
         : normalizeFoodCourses([...prev, course])
+    );
+  };
+
+  const toggleRoom = (room: InteriorRoom) => {
+    setManualRooms(true);
+    setRooms((prev) =>
+      prev.includes(room)
+        ? prev.filter((r) => r !== room)
+        : normalizeInteriorRooms([...prev, room])
     );
   };
 
@@ -162,6 +187,7 @@ export function ItemEntryEditor({
         if (force) {
           setManualCategory(false);
           setManualCourses(false);
+          setManualRooms(false);
         }
         // 화학·의약품(약품·위험물·응급도구)이면 안전·사용법 설명도 자동 채우기
         if (
@@ -267,6 +293,7 @@ export function ItemEntryEditor({
     let finalSub = sub.trim();
     let finalElectronic = isElectronic;
     let finalCourses = normalizeFoodCourses(courses);
+    let finalRooms = normalizeInteriorRooms(rooms);
     let finalDescription = description;
 
     // 제목 입력 직후 바로 Enter 저장해도 위키백과 자동 분류 완료 후 저장
@@ -281,6 +308,9 @@ export function ItemEntryEditor({
           finalElectronic = result.isElectronic;
           if (!manualCourses) {
             finalCourses = normalizeFoodCourses(result.courses);
+          }
+          if (!manualRooms) {
+            finalRooms = normalizeInteriorRooms(result.rooms);
           }
           applyClassificationResult(result, cleanTitle);
 
@@ -310,6 +340,7 @@ export function ItemEntryEditor({
         detail: detail.trim(),
         isElectronic: finalElectronic,
         ...(finalCourses.length > 0 ? { courses: finalCourses } : {}),
+        ...(finalRooms.length > 0 ? { rooms: finalRooms } : {}),
       },
       description: finalDescription,
     });
@@ -317,6 +348,7 @@ export function ItemEntryEditor({
 
   const busy = saving || resolvingOnSubmit;
   const isFoodLike = isFoodOrDrinkCategory(major, minor) || courses.length > 0;
+  const isInteriorLike = isInteriorCategory(major, minor) || rooms.length > 0;
   const hasClassifiedPath = Boolean(autoSource || manualCategory || (mode === 'edit' && major));
   const sourceTagLabel = manualCategory
     ? '수동'
@@ -411,6 +443,11 @@ export function ItemEntryEditor({
                   {course}
                 </span>
               ))}
+              {rooms.map((room) => (
+                <span key={room} className="item-room-badge">
+                  {room}
+                </span>
+              ))}
               <span className="item-auto-class-tag">{sourceTagLabel}</span>
             </>
           ) : title.trim() ? (
@@ -458,6 +495,60 @@ export function ItemEntryEditor({
                 >
                   {active && <Check size={10} strokeWidth={2.8} />}
                   <span>{course}</span>
+                </button>
+              );
+            })}
+          </div>
+          {!isInteriorLike && (
+            <div className="field">
+              <label>
+                공간 용도{' '}
+                <span className="field-inline-hint">(가구·인테리어일 때 공용/방별 전용 선택)</span>
+              </label>
+              <div className="item-course-chips">
+                {INTERIOR_ROOM_LIST.map((room) => {
+                  const active = rooms.includes(room);
+                  return (
+                    <button
+                      key={room}
+                      type="button"
+                      aria-pressed={active}
+                      className={`item-room-chip ${active ? 'is-active' : ''}`}
+                      onClick={() => toggleRoom(room)}
+                      disabled={busy}
+                    >
+                      {active && <Check size={10} strokeWidth={2.8} />}
+                      <span>{room}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 2-2. 가구·인테리어일 때 공용 / 방별 전용 공간 용도 선택 바 */}
+      {isInteriorLike && (
+        <div className="item-room-strip" role="group" aria-label="공간 용도 선택">
+          <span className="item-room-strip-label">
+            <Home size={12} />
+            공간 용도
+          </span>
+          <div className="item-course-chips">
+            {INTERIOR_ROOM_LIST.map((room) => {
+              const active = rooms.includes(room);
+              return (
+                <button
+                  key={room}
+                  type="button"
+                  aria-pressed={active}
+                  className={`item-room-chip ${active ? 'is-active' : ''}`}
+                  onClick={() => toggleRoom(room)}
+                  disabled={busy}
+                >
+                  {active && <Check size={10} strokeWidth={2.8} />}
+                  <span>{room}</span>
                 </button>
               );
             })}
@@ -630,6 +721,32 @@ export function ItemEntryEditor({
               </div>
             </div>
           )}
+          {!isInteriorLike && (
+            <div className="field">
+              <label>
+                공간 용도{' '}
+                <span className="field-inline-hint">(가구·인테리어일 때 공용/방별 전용 선택)</span>
+              </label>
+              <div className="item-course-chips">
+                {INTERIOR_ROOM_LIST.map((room) => {
+                  const active = rooms.includes(room);
+                  return (
+                    <button
+                      key={room}
+                      type="button"
+                      aria-pressed={active}
+                      className={`item-room-chip ${active ? 'is-active' : ''}`}
+                      onClick={() => toggleRoom(room)}
+                      disabled={busy}
+                    >
+                      {active && <Check size={10} strokeWidth={2.8} />}
+                      <span>{room}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -674,6 +791,32 @@ export function ItemEntryEditor({
       {localError && (
         <div className="alert alert-error" role="alert">
           <span>{localError}</span>
+          {!isInteriorLike && (
+            <div className="field">
+              <label>
+                공간 용도{' '}
+                <span className="field-inline-hint">(가구·인테리어일 때 공용/방별 전용 선택)</span>
+              </label>
+              <div className="item-course-chips">
+                {INTERIOR_ROOM_LIST.map((room) => {
+                  const active = rooms.includes(room);
+                  return (
+                    <button
+                      key={room}
+                      type="button"
+                      aria-pressed={active}
+                      className={`item-room-chip ${active ? 'is-active' : ''}`}
+                      onClick={() => toggleRoom(room)}
+                      disabled={busy}
+                    >
+                      {active && <Check size={10} strokeWidth={2.8} />}
+                      <span>{room}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

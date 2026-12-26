@@ -111,10 +111,12 @@ import {
 import {
   FOOD_COURSE_LIST,
   groupItemEntries,
+  INTERIOR_ROOM_LIST,
   ITEM_MAJOR_LIST,
   parseItemContent,
   serializeItemContent,
   type FoodCourse,
+  type InteriorRoom,
   type ItemMeta,
 } from '../lib/itemUtils';
 import {
@@ -238,6 +240,7 @@ export function CategorySpaceView() {
   const [itemMajorFilter, setItemMajorFilter] = useState<string>('all');
   const [itemMinorFilter, setItemMinorFilter] = useState<string>('all');
   const [itemCourseFilter, setItemCourseFilter] = useState<'all' | FoodCourse>('all');
+  const [itemRoomFilter, setItemRoomFilter] = useState<'all' | InteriorRoom>('all');
   const [itemElectronicOnly, setItemElectronicOnly] = useState(false);
   const [placeViewMode, setPlaceViewMode] = useState<'map' | 'list'>('map');
   const [mapExpanded, setMapExpanded] = useState(false);
@@ -409,6 +412,7 @@ export function CategorySpaceView() {
     setItemMajorFilter('all');
     setItemMinorFilter('all');
     setItemCourseFilter('all');
+    setItemRoomFilter('all');
     setItemElectronicOnly(false);
     setPlaceTypeFilter('all');
     setMapExpanded(false);
@@ -596,6 +600,12 @@ export function CategorySpaceView() {
         ) {
           return false;
         }
+        if (
+          itemRoomFilter !== 'all' &&
+          !(parsed.meta?.rooms ?? []).includes(itemRoomFilter)
+        ) {
+          return false;
+        }
       }
 
       if (isPlaceCategory && placeTypeFilter !== 'all') {
@@ -657,6 +667,7 @@ export function CategorySpaceView() {
     itemMajorFilter,
     itemMinorFilter,
     itemCourseFilter,
+    itemRoomFilter,
     itemElectronicOnly,
     isPlaceCategory,
     placeTypeFilter,
@@ -2434,6 +2445,19 @@ export function CategorySpaceView() {
                       </option>
                     ))}
                   </select>
+                  <select
+                    className="select-input relation-filter-select"
+                    value={itemRoomFilter}
+                    onChange={(e) => setItemRoomFilter(e.target.value as 'all' | InteriorRoom)}
+                    aria-label="공간 용도 필터"
+                  >
+                    <option value="all">공간: 전체</option>
+                    {INTERIOR_ROOM_LIST.map((room) => (
+                      <option key={room} value={room}>
+                        {room}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
                     className={`relation-filter-toggle-btn ${itemElectronicOnly ? 'is-active' : ''}`}
@@ -3766,6 +3790,12 @@ export function CategorySpaceView() {
                                                       meta.courses.map((course) => (
                                                         <span key={course} className="item-course-badge">
                                                           {course}
+                                                        </span>
+                                                      ))}
+                                                    {meta?.rooms &&
+                                                      meta.rooms.map((room) => (
+                                                        <span key={room} className="item-room-badge">
+                                                          {room}
                                                         </span>
                                                       ))}
                                                     {meta?.isElectronic && (
