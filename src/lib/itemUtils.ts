@@ -172,36 +172,46 @@ export function inferInteriorRooms(
   }
 
   const title = rawTitle.trim().toLowerCase();
-  const text = `${title} ${categories.join(' ').toLowerCase()} ${extraText.slice(0, 220).toLowerCase()}`;
+  const catText = categories.join(' ').toLowerCase();
   const found = new Set<InteriorRoom>();
 
-  // 방별 전용 용도 감지
-  if (/샤워기|세면대|욕조|변기|비데|욕실장|욕실|화장실|수전|수도꼭지|배수구|발매트/.test(text)) {
-    found.add('욕실');
-  }
-  if (/침대|매트리스|베개|이불|담요|침구|화장대|옷장|협탁|드레스룸|모기장|침실/.test(text)) {
-    found.add('침실');
-  }
-  if (/소파|거실장|tv장|티비장|안락의자|리클라이너|러그|카펫|거실/.test(text)) {
-    found.add('거실');
-  }
-  if (/식탁|식탁의자|싱크대|찬장|그릇장|아일랜드|조리대|주방|밥상|교자상/.test(text)) {
-    found.add('주방');
-  }
-  if (/책상|책장|책상의자|서재|작업대|사무용|진열장/.test(text)) {
-    found.add('서재');
-  }
-  if (/신발장|현관문|현관|초인종|도어벨|도어락|우산꽂이/.test(text)) {
-    found.add('현관');
-  }
+  // 1순위: 제목 + 위키 분류로 방별 전용 용도 판별 (본문 타 방 언급 오매칭 방지: 예 '탁자' 본문의 '식탁')
+  const primary = `${title} ${catText}`;
+  const checkRooms = (text: string) => {
+    if (/샤워기|세면대|세면기|욕조|변기|비데|욕실장|욕실|화장실|수전|수도꼭지|배수구|발매트/.test(text)) {
+      found.add('욕실');
+    }
+    if (/침대|매트리스|베개|이불|담요|침구|화장대|옷장|협탁|드레스룸|모기장|침실/.test(text)) {
+      found.add('침실');
+    }
+    if (/소파|거실장|tv장|티비장|안락의자|리클라이너|러그|카펫|거실/.test(text)) {
+      found.add('거실');
+    }
+    if (/식탁|식탁의자|싱크대|찬장|그릇장|아일랜드|조리대|주방|밥상|교자상/.test(text)) {
+      found.add('주방');
+    }
+    if (/책상|책장|책상의자|서재|작업대|사무용|진열장/.test(text)) {
+      found.add('서재');
+    }
+    if (/신발장|현관문|현관|초인종|도어벨|도어락|우산꽂이/.test(text)) {
+      found.add('현관');
+    }
+  };
 
-  // 여러 공간에서 두루 쓰는 일반 가구·인테리어(조명·커튼·시계·선반·의자·거울·바닥/벽 등)는 공용으로 지정
+  checkRooms(primary);
+
+  // 여러 공간에서 두루 쓰는 일반 가구·인테리어(조명·커튼·시계·선반·의자·탁자·거울·바닥/벽 등)는 공용으로 지정
   const isGeneralShared =
     /조명|전등|형광등|스탠드|무드등|샹들리에|커튼|블라인드|거울|벽지|장판|마루|타일|시계|액자|선반|서랍장|수납장|행거|스툴|벤치|탁자|테이블|쿠션|방석|창문|화분|캐비닛/.test(
       title
     ) ||
     title === '의자' ||
     title === '문';
+
+  // 제목·분류에서 못 잡았고 공용도 아닐 때만 본문 보조 판별
+  if (found.size === 0 && !isGeneralShared && extraText) {
+    checkRooms(extraText.slice(0, 180).toLowerCase());
+  }
 
   if (found.size === 0 || isGeneralShared) {
     found.add('공용');
@@ -300,7 +310,7 @@ export function inferFoodCourses(
   categories: string[] = [],
   extraText = ''
 ): FoodCourse[] {
-  if (!isFoodOrDrinkCategory(major, categories.join(' '))) {
+  if (major === '화학·의약품' || !isFoodOrDrinkCategory(major, categories.join(' '))) {
     return [];
   }
 
@@ -758,8 +768,10 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
       '조명',
       '조명 기구',
       '욕실',
+      '화장실',
       '화장실 설비',
       '세면대',
+      '세면기',
       '욕조',
       '변기',
       '바닥재',
@@ -949,7 +961,7 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
 ];
 
 const WIKI_NOISE_CATEGORY_REGEX =
-  /동음이의어|동명이인|토막글|넘겨주기|위키백과|위키데이터|출처|정비|삭제|보호|외래어|한자어|차용어|고유어|신조어|약어|준말|어휘|세기|연도|년대|시대|역사$|문화$|기원|발명품|도입|출시|설치$|폐지$|유행$|맛의 방주|등재 음식|문화유산|브랜드|기업|제조사|상표|인물|작가|가수|배우|영화|드라마|노래|음반|만화|애니메이션|비디오 게임$|소설$|웹툰|광고|신원|인간 관계|해부학|생리학|클라우드 클라이언트|운영 체제|소프트웨어$|프로토콜|목록$|별\s*분류|위키미디어|한국어|영어|일본어|중국어|프랑스어|독일어/;
+  /동음이의어|동명이인|토막글|넘겨주기|위키백과|위키데이터|출처|정비|삭제|보호|사용된 문서|문서$|외래어|한자어|차용어|고유어|신조어|약어|준말|어휘|세기|연도|년대|시대|역사$|문화$|기원|발명품|도입|출시|설치$|폐지$|유행$|맛의 방주|등재 음식|문화유산|무형유산|전례용품|발암 물질|브랜드|기업|제조사|상표|인물|작가|가수|배우|영화|드라마|노래|음반|만화|애니메이션|비디오 게임$|소설$|웹툰|광고|신원|인간 관계|해부학|생리학|클라우드 클라이언트|운영 체제|소프트웨어$|프로토콜|목록$|별\s*분류|위키미디어|한국어|영어|일본어|중국어|프랑스어|독일어/;
 
 const WIKI_CATEGORY_LABEL_REWRITE: Record<string, string> = {
   문방구: '사무·문구용품',
@@ -1051,20 +1063,26 @@ function pickMinorAndSubFromWikiCategories(
   });
 
   const minor = scored[0]?.cat ?? '';
-  const minorNoCountry = minor.replace(/^(한국|일본|중국|미국|프랑스|이탈리아|영국|독일|아시아|유럽)의\s+/, '');
+  const minorNoCountry = minor.replace(/^[가-힣]+의\s+/, '');
   const subCandidate = scored.slice(1).find((item) => {
     const low = item.cat.toLowerCase();
     const minLow = minor.toLowerCase();
     // 대분류와 무관한 다른 영역 분류(예: 우산의 '장신구')가 소분류로 딸려오지 않도록 관련도 > 0 우선
     if (scored[0].score > 0 && item.score === 0) return false;
-    // '한국의 조미료 > 중국의 조미료', '한국의 술 > 일본의 술'처럼 국가명만 다른 동일 분류 중복 방지
-    const itemNoCountry = item.cat.replace(/^(한국|일본|중국|미국|프랑스|이탈리아|영국|독일|아시아|유럽)의\s+/, '');
+    // '한국의 조미료 > 중국의 조미료', '한국의 쌀 요리 > 태국의 쌀 요리'처럼 지역명만 다른 동일 분류 중복 방지
+    const itemNoCountry = item.cat.replace(/^[가-힣]+의\s+/, '');
     if (minorNoCountry && itemNoCountry === minorNoCountry) return false;
     return low !== minLow && !majorParts.includes(low);
   });
 
   let finalMinor = minor;
   let finalSub = subCandidate?.cat ?? '';
+
+  // 상위·하위 순서 보정 (예: '조리도구 > 주방용품' → '주방용품 > 조리도구')
+  if (major === '생활용품' && finalMinor === '조리도구' && finalSub === '주방용품') {
+    finalMinor = '주방용품';
+    finalSub = '조리도구';
+  }
 
   // 위키에 소분류 성격(예: '의자', '승용차')만 1개 있을 때는 자연스러운 중분류로 감싸 3단계 유지
   if (finalMinor && !finalSub) {
@@ -1094,7 +1112,7 @@ function inferSubFromText(text: string, major: string, minLow: string): string |
       if (/^(밥|쌀)$|덮밥|비빔밥|볶음밥|김밥|주먹밥|도시락|누룽지|쌀밥|곡물|쌀 요리|아시아 요리/.test(text)) return pick('밥·곡물');
       if (/^(국|탕|죽)$|찌개|전골|수프|스프|스튜|국물|미역국|된장국|갈비탕|삼계탕|설렁탕|매운탕|국밥/.test(text)) return pick('국·탕·수프');
       if (/국수|라면|라멘|우동|파스타|스파게티|냉면|소바|면 요리|면류/.test(text)) return pick('면류');
-      if (/^(빵|떡)$|케이크|쿠키|과자|사탕|초콜릿|아이스크림|빙수|푸딩|타르트|파이|디저트|후식|식빵|바게트|과일잼|과일청|꽃잼|꽃청/.test(text)) return pick('디저트·제과');
+      if (/^(빵|떡)$|케이크|쿠키|과자|사탕|초콜릿|아이스크림|빙수|푸딩|타르트|파이|디저트|후식|식빵|바게트|(?:잼|청)(?:$|\s)/.test(text) && !/관청|경찰청/.test(text)) return pick('디저트·제과');
       if (/김치|반찬|나물|샐러드|전채|오르되브르|절임|장아찌/.test(text)) return pick('반찬·전채');
       if (/고기|소고기|돼지고기|닭고기|스테이크|불고기|갈비|삼겹살|치킨|돈가스|돈까스/.test(text)) return pick('육류 요리');
       if (/생선|해산물|생선회|초밥|스시|오징어|참치|연어|고등어|새우|조개/.test(text)) return pick('해산물 요리');
@@ -1170,7 +1188,7 @@ function inferSubFromText(text: string, major: string, minLow: string): string |
       return null;
     case '소재·광물':
       if (/^(철|금|은)$|마나석|광석|광물|금속|강철|구리|합금|황금|백금|알루미늄/.test(text)) return pick('광물·금속');
-      if (/^옥$|대리석|화강암|석재|보석|수정|유리|도자기/.test(text)) return pick('석재·보석');
+      if (/^(옥|돌)$|암석|바위|대리석|화강암|석재|보석|수정|유리|도자기/.test(text)) return pick('석재·보석');
       if (/^(실|천)$|목재|원목|합판|가죽|원단|섬유|종이/.test(text)) return pick('천연·섬유 소재');
       if (/아스팔트|시멘트|콘크리트|벽돌|플라스틱|고무|접착제|페인트/.test(text)) return pick('합성·건축 소재');
       return null;
@@ -1292,9 +1310,10 @@ function classifyFromWikiData(
       bestRule.major === '의류·패션' &&
       (Boolean(titleAccessorySlot) ||
         /장신구|액세서리|보석류/.test(`${minor} ${sub} ${catText}`));
+    const cleanOriginal = (originalQuery || articleTitle).trim();
     const isSweetenerTitle =
       /^(물엿|조청|쌀조청|올리고당|시럽|메이플시럽|설탕|흑설탕|백설탕|꿀|벌꿀|아카시아꿀)$/.test(
-        (originalQuery || articleTitle).trim()
+        cleanOriginal
       );
     let finalMajor: string = bestRule.major;
 
@@ -1302,13 +1321,25 @@ function classifyFromWikiData(
       minor = '장신구';
       sub =
         titleAccessorySlot ??
-        inferAccessorySlot(originalQuery || articleTitle, `${catText} ${descText} ${introText}`) ??
+        inferAccessorySlot(cleanOriginal, `${catText} ${descText} ${introText}`) ??
         '물품';
     } else if (isSweetenerTitle) {
       // 위키에서 물엿→엿(곡물 요리), 조청→쌀 요리, 꿀→비목재 임산물 등으로 흩어지는 감미료·당류를 깔끔하게 통일
       finalMajor = '음식·요리';
       minor = '조미료·감미료';
       sub = '당류·시럽';
+    } else if (cleanOriginal === '물') {
+      finalMajor = '음료·주류';
+      minor = '비알코올 음료';
+      sub = '음용수';
+    } else if (/^(계란|달걀|오리알|메추리알)$/.test(cleanOriginal)) {
+      finalMajor = '음식·요리';
+      minor = '식재료';
+      sub = '알류';
+    } else if (/^(마개|병마개|욕조마개)$/.test(cleanOriginal)) {
+      finalMajor = '생활용품';
+      minor = '포장·용기';
+      sub = '포장·보관용품';
     } else {
       // 위키 분류가 문서명과 같아서 중분류가 비었을 때 자연스러운 중분류 보완
       if (!minor) {
