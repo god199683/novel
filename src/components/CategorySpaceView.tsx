@@ -446,12 +446,29 @@ export function CategorySpaceView() {
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
   }, [isKnowledgeCategory, entries]);
 
+  const availableItemMajors = useMemo(() => {
+    if (!isItemCategory) return [];
+    const set = new Set<string>();
+    entries.forEach((entry) => {
+      const parsed = parseItemContent(entry.content);
+      set.add(parsed.meta?.major || '기타');
+    });
+    if (set.size === 0) {
+      return [...ITEM_MAJOR_LIST];
+    }
+    return Array.from(set).sort((a, b) => {
+      if (a === '기타' && b !== '기타') return 1;
+      if (b === '기타' && a !== '기타') return -1;
+      return a.localeCompare(b, 'ko', { numeric: true });
+    });
+  }, [isItemCategory, entries]);
+
   const availableItemMinors = useMemo(() => {
     if (!isItemCategory) return [];
     const set = new Set<string>();
     entries.forEach((entry) => {
       const parsed = parseItemContent(entry.content);
-      if (itemMajorFilter !== 'all' && (parsed.meta?.major ?? '물품') !== itemMajorFilter) {
+      if (itemMajorFilter !== 'all' && (parsed.meta?.major || '기타') !== itemMajorFilter) {
         return;
       }
       if (parsed.meta?.minor) {
@@ -560,7 +577,7 @@ export function CategorySpaceView() {
 
       if (isItemCategory) {
         const parsed = parseItemContent(item.content);
-        if (itemMajorFilter !== 'all' && (parsed.meta?.major ?? '물품') !== itemMajorFilter) {
+        if (itemMajorFilter !== 'all' && (parsed.meta?.major || '기타') !== itemMajorFilter) {
           return false;
         }
         if (itemMinorFilter !== 'all' && (parsed.meta?.minor ?? '') !== itemMinorFilter) {
@@ -2372,7 +2389,7 @@ export function CategorySpaceView() {
                     aria-label="대분류 필터"
                   >
                     <option value="all">대분류: 전체</option>
-                    {ITEM_MAJOR_LIST.map((maj) => (
+                    {availableItemMajors.map((maj) => (
                       <option key={maj} value={maj}>
                         {maj}
                       </option>

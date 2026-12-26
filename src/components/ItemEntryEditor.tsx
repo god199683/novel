@@ -14,10 +14,8 @@ import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   DEFAULT_ITEM_META,
   findLocalMedicalItemDescription,
-  inferItemClassification,
+  isMedicalOrChemicalCategory,
   ITEM_MAJOR_LIST,
-  ITEM_MINOR_PRESETS,
-  ITEM_SUB_PRESETS,
   lookupItemClassification,
   lookupMedicalItemDescription,
   type ItemClassificationResult,
@@ -62,7 +60,7 @@ export function ItemEntryEditor({
   const [manualDescription, setManualDescription] = useState(
     mode === 'edit' && initialDescription.trim().length > 0
   );
-  const [autoSource, setAutoSource] = useState<'local' | 'wiki' | null>(null);
+  const [autoSource, setAutoSource] = useState<'wiki' | 'wiktionary' | 'fallback' | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [resolvingOnSubmit, setResolvingOnSubmit] = useState(false);
   const [fillingDesc, setFillingDesc] = useState(false);
@@ -105,14 +103,13 @@ export function ItemEntryEditor({
 
   const applyClassificationResult = (
     matched: ItemClassificationResult,
-    source: 'local' | 'wiki',
     classifiedTitle: string
   ) => {
     setMajor(matched.major);
     setMinor(matched.minor);
     setSub(matched.sub);
     setIsElectronic(matched.isElectronic);
-    setAutoSource(source);
+    setAutoSource(matched.source);
     lastClassifiedTitleRef.current = classifiedTitle;
   };
 
@@ -125,7 +122,7 @@ export function ItemEntryEditor({
     lastClassifiedTitleRef.current = '';
   };
 
-  const runAsyncAutoClassify = async (rawTitle: string, force = false) => {
+  const runWikiAutoClassify = async (rawTitle: string, force = false) => {
     const clean = rawTitle.trim();
     if (!clean) return;
     const seq = ++lookupSeqRef.current;
@@ -134,26 +131,27 @@ export function ItemEntryEditor({
       const result = await lookupItemClassification(clean);
       if (seq !== lookupSeqRef.current) return;
       if (result) {
-        applyClassificationResult(result, result.source, clean);
+        applyClassificationResult(result, clean);
         if (force) setManualCategory(false);
-        // 의학용품(약품·위험물·응급도구)이면 설명도 자동 채우기
-        if (result.minor === '의학용품' && (force || !manualDescription)) {
-          const medDesc = await lookupMedicalItemDescription(clean, result.sub);
+        // 화학·의약품(약품·위험물·응급도구)이면 안전·사용법 설명도 자동 채우기
+        if (
+          isMedicalOrChemicalCategory(result.major, result.minor) &&
+          (force || !manualDescription)
+        ) {
+          const medDesc = await lookupMedicalItemDescription(clean, result.minor || result.sub);
           if (seq === lookupSeqRef.current && medDesc) {
             setDescription(medDesc);
           }
         }
       } else {
         lastClassifiedTitleRef.current = clean;
-        if (!force) {
-          setAutoSource(null);
-        } else {
+        setAutoSource(null);
+        if (force) {
           setManualCategory(false);
           setMajor(DEFAULT_ITEM_META.major);
           setMinor('');
           setSub('');
           setIsElectronic(false);
-          setAutoSource(null);
         }
       }
     } finally {
@@ -168,7 +166,7 @@ export function ItemEntryEditor({
     if (!clean) return;
     setFillingDesc(true);
     try {
-      const medDesc = await lookupMedicalItemDescription(clean, sub);
+      const medDesc = await lookupMedicalItemDescription(clean, minor || sub);
       if (medDesc) {
         setDescription(medDesc);
         setManualDescription(false);
@@ -196,44 +194,30 @@ export function ItemEntryEditor({
       return;
     }
 
-    // 1) 로컬 사전 즉시 분류 (0ms)
-    const localHit = inferItemClassification(clean);
-    if (localHit) {
-      if (!manualCategory) {
-        applyClassificationResult(localHit, 'local', clean);
+    // 약품·위험물 로컬 설명은 즉시 표시 가능
+    if (!manualDescription) {
+      const localMedDesc = findLocalMedicalItemDescription(clean);
+      if (localMedDesc) {
+        setDescription(localMedDesc);
       }
-      // 약품·위험물·응급도구는 설명(효과·사용법·주의사항·해독법)도 즉시 자동 채우기
-      if (localHit.minor === '의학용품' && !manualDescription) {
-        const localMedDesc = findLocalMedicalItemDescription(clean);
-        if (localMedDesc) {
-          setDescription(localMedDesc);
-        } else if (clean.length >= 2) {
-          debounceRef.current = window.setTimeout(() => {
-            void runAsyncAutoClassify(clean, false);
-          }, 420);
-        }
-      }
-      return;
     }
 
-    // 2) 사전에 없는 단어는 450ms 후 위키백과·위키낱말사전 자동 분류 (+ 의학용품일 때 설명 자동 채우기)
+    // 완성형 한글 1글자("밥", "칼" 등) 이상이면 350ms 후 위키백과 기준 자동 분류
     const isSearchable =
       (clean.length >= 2 || /^[가-힣]$/.test(clean)) && !/[ㄱ-ㅎㅏ-ㅣ]/.test(clean);
     if (!manualCategory) {
       setAutoSource(null);
       if (isSearchable) {
+        setLookingUp(true);
         debounceRef.current = window.setTimeout(() => {
-          void runAsyncAutoClassify(clean, false);
-        }, 450);
+          void runWikiAutoClassify(clean, false);
+        }, 350);
       }
     }
   };
 
   const isMedicalLike =
-    minor.trim() === '의학용품' || Boolean(findLocalMedicalItemDescription(title));
-
-  const minorPresets = ITEM_MINOR_PRESETS[major] ?? [];
-  const subPresets = ITEM_SUB_PRESETS[minor] ?? [];
+    isMedicalOrChemicalCategory(major, minor) || Boolean(findLocalMedicalItemDescription(title));
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -248,13 +232,13 @@ export function ItemEntryEditor({
       debounceRef.current = null;
     }
 
-    let finalMajor = major.trim() || '물품';
+    let finalMajor = major.trim() || '기타';
     let finalMinor = minor.trim();
     let finalSub = sub.trim();
     let finalElectronic = isElectronic;
     let finalDescription = description;
 
-    // 빠르게 제목만 치고 바로 Enter 저장해도 자동 분류(대·중·소·전자기기)가 누락되지 않도록 완료 대기
+    // 제목 입력 직후 바로 Enter 저장해도 위키백과 자동 분류 완료 후 저장
     if (!manualCategory && lastClassifiedTitleRef.current !== cleanTitle) {
       setResolvingOnSubmit(true);
       try {
@@ -264,14 +248,14 @@ export function ItemEntryEditor({
           finalMinor = result.minor;
           finalSub = result.sub;
           finalElectronic = result.isElectronic;
-          applyClassificationResult(result, result.source, cleanTitle);
+          applyClassificationResult(result, cleanTitle);
 
           if (
-            result.minor === '의학용품' &&
+            isMedicalOrChemicalCategory(result.major, result.minor) &&
             !manualDescription &&
             !finalDescription.trim()
           ) {
-            const medDesc = await lookupMedicalItemDescription(cleanTitle, result.sub);
+            const medDesc = await lookupMedicalItemDescription(cleanTitle, result.minor || result.sub);
             if (medDesc) {
               finalDescription = medDesc;
               setDescription(medDesc);
@@ -297,7 +281,16 @@ export function ItemEntryEditor({
   };
 
   const busy = saving || resolvingOnSubmit;
-  const hasAutoOrExistingPath = Boolean(title.trim() || minor.trim() || sub.trim() || manualCategory);
+  const hasClassifiedPath = Boolean(autoSource || manualCategory || (mode === 'edit' && major));
+  const sourceTagLabel = manualCategory
+    ? '수동'
+    : autoSource === 'wiki'
+      ? '위키백과'
+      : autoSource === 'wiktionary'
+        ? '위키낱말사전'
+        : autoSource === 'fallback'
+          ? '자동'
+          : '기본';
 
   return (
     <form className="entry-editor" onSubmit={handleSubmit}>
@@ -314,7 +307,7 @@ export function ItemEntryEditor({
           </button>
           <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
             {resolvingOnSubmit
-              ? '자동 분류 중...'
+              ? '위키 분류 중...'
               : saving
                 ? '저장 중...'
                 : mode === 'create'
@@ -324,19 +317,19 @@ export function ItemEntryEditor({
         </div>
       </div>
 
-      {/* 1. 제목 입력 (제목만 입력하면 대·중·소분류 및 전자기기 자동 판별) */}
+      {/* 1. 제목 입력 (한국어 위키백과 기준 자동 분류) */}
       <div className="field">
         <label htmlFor="item-title">
           제목 <span className="req">*</span>
           <span className="field-inline-hint">
             {' '}
-            · 이름에 따라 대·중·소분류와 전자기기 여부가 자동 분류됩니다
+            · 제목을 입력하면 위키백과를 기준으로 대·중·소분류와 전자기기 여부를 자동 분류합니다
           </span>
         </label>
         <input
           id="item-title"
           type="text"
-          placeholder="예: 식초, 수건, 양복, 소파, 세단, 스마트폰, 염산"
+          placeholder="예: 밥, 염산, 스마트폰, 우산, 소파, 세단, 냄비, 칼"
           value={title}
           onChange={(e) => handleTitleChange(e.target.value)}
           autoFocus
@@ -344,27 +337,22 @@ export function ItemEntryEditor({
         />
       </div>
 
-      {/* 2. 자동 분류 결과 한 줄 미리보기 + 필요할 때만 펼치는 '분류 변경' 토글 */}
+      {/* 2. 위키백과 자동 분류 결과 한 줄 바 + 필요 시 '분류 변경' 토글 */}
       <div className="item-auto-class-bar">
         <div className="item-auto-class-summary">
           <Package size={14} className="knowledge-path-icon" />
           {lookingUp || resolvingOnSubmit ? (
             <span className="item-auto-class-loading">
               <Loader2 size={13} className="spin-icon" />
-              제목 분석하여 자동 분류 중...
+              위키백과에서 분류 찾는 중...
             </span>
-          ) : hasAutoOrExistingPath ? (
+          ) : hasClassifiedPath && title.trim() ? (
             <>
-              <span className="knowledge-path-major">{major.trim() || '물품'}</span>
-              {minor.trim() ? (
+              <span className="knowledge-path-major">{major.trim() || '기타'}</span>
+              {minor.trim() && (
                 <>
                   <ChevronRight size={13} className="breadcrumb-sep" />
                   <span className="knowledge-path-minor">{minor.trim()}</span>
-                </>
-              ) : (
-                <>
-                  <ChevronRight size={13} className="breadcrumb-sep" />
-                  <span className="item-auto-class-muted">미분류</span>
                 </>
               )}
               {sub.trim() && (
@@ -382,19 +370,15 @@ export function ItemEntryEditor({
                   전자기기
                 </span>
               )}
-              <span className="item-auto-class-tag">
-                {manualCategory
-                  ? '수동'
-                  : autoSource === 'wiki'
-                    ? '자동 · 백과'
-                    : autoSource === 'local'
-                      ? '자동'
-                      : '기본'}
-              </span>
+              <span className="item-auto-class-tag">{sourceTagLabel}</span>
             </>
+          ) : title.trim() ? (
+            <span className="item-auto-class-muted">
+              위키백과에서 일치 분류를 찾지 못했습니다 (저장 시 기타로 분류 · 오른쪽에서 직접 수정 가능)
+            </span>
           ) : (
             <span className="item-auto-class-muted">
-              제목을 입력하면 대분류 · 중분류 · 소분류 · 전자기기가 자동으로 표시됩니다
+              제목을 입력하면 위키백과 기준 분류가 자동으로 표시됩니다
             </span>
           )}
         </div>
@@ -412,7 +396,7 @@ export function ItemEntryEditor({
         </button>
       </div>
 
-      {/* 3. 필요할 때만 펼쳐지는 분류 수동 수정 패널 */}
+      {/* 3. 필요할 때만 펼쳐지는 분류 직접 수정 패널 */}
       {showCategoryEditor && (
         <div className="item-category-collapse-panel">
           <div className="item-category-collapse-head">
@@ -421,44 +405,18 @@ export function ItemEntryEditor({
               <button
                 type="button"
                 className="text-link-btn inline-icon-link"
-                onClick={() => void runAsyncAutoClassify(title, true)}
+                onClick={() => void runWikiAutoClassify(title, true)}
                 disabled={busy || lookingUp}
               >
                 <Sparkles size={12} />
-                제목 기준 자동 재분류
+                위키백과 기준 자동 재분류
               </button>
             )}
           </div>
 
-          <div className="relation-selector-panel">
-            <div className="relation-selector-inline-row is-single">
-              <span className="relation-selector-label">대분류</span>
-              <div className="relation-seg-row is-six" role="radiogroup" aria-label="대분류 선택">
-                {ITEM_MAJOR_LIST.map((item) => {
-                  const active = major === item;
-                  return (
-                    <button
-                      key={item}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      className={`relation-seg-btn ${active ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setManualCategory(true);
-                        setAutoSource(null);
-                        setMajor(item);
-                        if (major !== item) {
-                          setMinor('');
-                          setSub('');
-                        }
-                      }}
-                      disabled={busy}
-                    >
-                      {item}
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="field">
+            <div className="field-label-row">
+              <label htmlFor="item-major">대분류</label>
               <button
                 type="button"
                 aria-pressed={isElectronic}
@@ -474,45 +432,54 @@ export function ItemEntryEditor({
                 <span>전자기기</span>
               </button>
             </div>
-          </div>
-
-          <div className="field">
-            <label htmlFor="item-minor">중분류</label>
             <input
-              id="item-minor"
+              id="item-major"
               type="text"
-              placeholder="예: 주방용품, 드링크, 상하의, 가구, 자연물, 육"
-              value={minor}
+              placeholder="예: 음식·요리, 생활용품, 화학·의약품, 전자·정보기기 (직접 입력 가능)"
+              value={major}
               onChange={(e) => {
                 setManualCategory(true);
                 setAutoSource(null);
-                setMinor(e.target.value);
+                setMajor(e.target.value);
               }}
               disabled={busy}
             />
-            {minorPresets.length > 0 && (
-              <div className="chip-picker" aria-label="중분류 추천 선택">
-                {minorPresets.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    className={`mini-chip ${minor === preset ? 'is-selected' : ''}`}
-                    onClick={() => {
-                      setManualCategory(true);
-                      setAutoSource(null);
-                      setMinor(preset);
-                      if (minor !== preset) setSub('');
-                    }}
-                    disabled={busy}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="chip-picker" aria-label="대분류 추천 선택">
+              {ITEM_MAJOR_LIST.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={`mini-chip ${major === preset ? 'is-selected' : ''}`}
+                  onClick={() => {
+                    setManualCategory(true);
+                    setAutoSource(null);
+                    setMajor(preset);
+                  }}
+                  disabled={busy}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="color-fields-grid">
+            <div className="field">
+              <label htmlFor="item-minor">중분류</label>
+              <input
+                id="item-minor"
+                type="text"
+                placeholder="예: 아시아 요리, 무기산, 주방용품, 가구"
+                value={minor}
+                onChange={(e) => {
+                  setManualCategory(true);
+                  setAutoSource(null);
+                  setMinor(e.target.value);
+                }}
+                disabled={busy}
+              />
+            </div>
+
             <div className="field">
               <label htmlFor="item-sub">
                 소분류 <span className="field-inline-hint">(선택)</span>
@@ -520,7 +487,7 @@ export function ItemEntryEditor({
               <input
                 id="item-sub"
                 type="text"
-                placeholder="예: 식기, 주류, 차류, 소스류, 욕실, 차량"
+                placeholder="예: 조리용기, 염화물, 휴대 전화, 의자"
                 value={sub}
                 onChange={(e) => {
                   setManualCategory(true);
@@ -529,45 +496,26 @@ export function ItemEntryEditor({
                 }}
                 disabled={busy}
               />
-              {subPresets.length > 0 && (
-                <div className="chip-picker" aria-label="소분류 추천 선택">
-                  {subPresets.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className={`mini-chip ${sub === preset ? 'is-selected' : ''}`}
-                      onClick={() => {
-                        setManualCategory(true);
-                        setAutoSource(null);
-                        setSub(sub === preset ? '' : preset);
-                      }}
-                      disabled={busy}
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
+          </div>
 
-            <div className="field">
-              <label htmlFor="item-detail">
-                세부 사양 <span className="field-inline-hint">(선택)</span>
-              </label>
-              <input
-                id="item-detail"
-                type="text"
-                placeholder="예: 검은색, 목욕, 무궁화꽃, 헌터, 고급, 아이"
-                value={detail}
-                onChange={(e) => setDetail(e.target.value)}
-                disabled={busy}
-              />
-            </div>
+          <div className="field">
+            <label htmlFor="item-detail">
+              세부 사양 <span className="field-inline-hint">(선택)</span>
+            </label>
+            <input
+              id="item-detail"
+              type="text"
+              placeholder="예: 검은색, 휴대용, 고급, 수제"
+              value={detail}
+              onChange={(e) => setDetail(e.target.value)}
+              disabled={busy}
+            />
           </div>
         </div>
       )}
 
-      {/* 4. 설명 (약품·위험물·응급도구는 효과·사용법·주의사항·해독법 자동 채우기 지원) */}
+      {/* 4. 설명 (화학·의약품은 효과·사용법·주의사항·해독법 자동 채우기 지원) */}
       <div className="field entry-content-field">
         <div className="field-label-row">
           <label htmlFor="item-description">
@@ -575,7 +523,7 @@ export function ItemEntryEditor({
             {isMedicalLike && (
               <span className="field-inline-hint">
                 {' '}
-                (약품·위험물은 효과·사용법·주의사항·해독법 자동 입력)
+                (약품·화학물질은 효과·사용법·주의사항·해독법 자동 입력)
               </span>
             )}
           </label>
@@ -617,7 +565,7 @@ export function ItemEntryEditor({
         </button>
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {resolvingOnSubmit
-            ? '자동 분류·저장 중...'
+            ? '위키 분류·저장 중...'
             : saving
               ? '저장 중...'
               : mode === 'create'
