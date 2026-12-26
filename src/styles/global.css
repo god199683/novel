@@ -2912,6 +2912,105 @@ select {
   color: #ffffff;
 }
 
+.item-auto-class-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: #f2f8ff;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.item-auto-class-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.item-auto-class-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.item-auto-class-muted {
+  color: var(--text-soft);
+  font-size: 0.82rem;
+}
+
+.item-auto-class-detail {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.item-auto-class-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(56, 130, 214, 0.12);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.item-category-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.item-category-toggle-btn:hover,
+.item-category-toggle-btn.is-open {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #f5faff;
+}
+
+.item-category-collapse-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: #fafdff;
+  border: 1px dashed var(--border-strong);
+}
+
+.item-category-collapse-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.item-category-collapse-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
 .relation-filter-toggle-btn {
   height: 30px;
   padding: 0 10px;
