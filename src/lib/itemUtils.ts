@@ -886,10 +886,136 @@ function pickMinorAndSubFromWikiCategories(
     return low !== minLow && !majorParts.includes(low);
   });
 
+  let finalMinor = minor;
+  let finalSub = subCandidate?.cat ?? '';
+
+  // 위키에 소분류 성격(예: '의자', '승용차')만 1개 있을 때는 자연스러운 중분류로 감싸 3단계 유지
+  if (finalMinor && !finalSub) {
+    if (major === '가구·인테리어' && /^(의자|테이블|책상|식탁|침대|침구|수납|소파)$/.test(finalMinor)) {
+      finalSub = finalMinor;
+      finalMinor = '가구';
+    } else if (major === '의류·패션' && /^(상의|하의|외투|정장|제복|속옷|한복|양복)$/.test(finalMinor)) {
+      finalSub = finalMinor;
+      finalMinor = '의류';
+    } else if (major === '생활용품' && /^(식기|조리도구|그릇|컵)$/.test(finalMinor)) {
+      finalSub = finalMinor;
+      finalMinor = '주방용품';
+    }
+  }
+
   return {
-    minor,
-    sub: subCandidate?.cat ?? '',
+    minor: finalMinor,
+    sub: finalSub,
   };
+}
+
+/**
+ * 위키백과 분류가 1~2단계만 있을 때 제목·설명에서 자연스러운 3단계 소분류를 보완합니다.
+ */
+function inferMissingSubCategory(
+  rawTitle: string,
+  major: string,
+  minor: string,
+  extraText = ''
+): string {
+  const combined = `${rawTitle} ${minor} ${extraText.slice(0, 220)}`.toLowerCase();
+  const minLow = minor.toLowerCase();
+
+  const pick = (candidate: string) => (candidate.toLowerCase() === minLow ? '' : candidate);
+
+  switch (major) {
+    case '음식·요리':
+      if (/밥|쌀|곡물|덮밥|비빔밥|볶음밥|김밥|주먹밥|도시락|누룽지/.test(combined)) return pick('밥·곡물');
+      if (/국|탕|찌개|전골|수프|스프|스튜|죽/.test(combined)) return pick('국·탕·수프');
+      if (/면|국수|라면|라멘|우동|파스타|스파게티|냉면|소바/.test(combined)) return pick('면류');
+      if (/빵|케이크|쿠키|과자|떡|사탕|초콜릿|아이스크림|빙수|푸딩|타르트|파이|디저트|후식|잼|청/.test(combined)) return pick('디저트·제과');
+      if (/김치|반찬|나물|샐러드|전채|오르되브르|절임|장아찌/.test(combined)) return pick('반찬·전채');
+      if (/고기|소고기|돼지고기|닭고기|스테이크|불고기|갈비|삼겹살|치킨|돈가스|돈까스/.test(combined)) return pick('육류 요리');
+      if (/생선|해산물|회|초밥|스시|오징어|참치|연어|고등어|새우|조개/.test(combined)) return pick('해산물 요리');
+      if (/소스|양념|조미료|식초|간장|고추장|된장|기름|오일|소금|설탕|향신료/.test(combined)) return pick('양념·조미료');
+      return pick('일반 요리');
+    case '음료·주류':
+      if (/맥주|와인|포도주|소주|막걸리|청주|위스키|보드카|칵테일|발효주|증류주|담금주|주류|술/.test(combined)) return pick('주류');
+      if (/녹차|홍차|보리차|허브차|꽃차|잎차|차류|전통차/.test(combined)) return pick('차류');
+      if (/커피|아메리카노|라떼|에스프레소|카푸치노/.test(combined)) return pick('커피');
+      if (/주스|에이드|스무디|콜라|사이다|탄산|우유|두유|생수|음료/.test(combined)) return pick('비알코올 음료');
+      return pick('일반 음료');
+    case '생활용품':
+      if (/밥공기|그릇|접시|수저|숟가락|젓가락|포크|컵|잔|물병|텀블러|보온병|식기/.test(combined)) return pick('식기');
+      if (/냄비|프라이팬|후라이팬|웍|솥|도마|국자|주걱|채반|조리|주방/.test(combined)) return pick('조리도구');
+      if (/샴푸|린스|트리트먼트|헤어|머리빗|빗/.test(combined)) return pick('헤어용품');
+      if (/샤워|목욕|바디|비누|수건|타월|치약|칫솔|세안|클렌징|면도|화장/.test(combined)) return pick('목욕·세면');
+      if (/세제|빨래|세탁|청소|빗자루|걸레|휴지통|쓰레기통/.test(combined)) return pick('세탁·청소');
+      if (/우산|양산|우비|레인코트|방수/.test(combined)) return pick('우천·방수용품');
+      if (/볼펜|연필|샤프|만년필|형광펜|필기|지우개/.test(combined)) return pick('필기구');
+      if (/명함|번호표|노트|공책|수첩|종이|카드|문방구|사무/.test(combined)) return pick('종이·인쇄물');
+      if (/박스|상자|쇼핑백|봉투|포대|지퍼백|마개|뚜껑|포장|용기|가방/.test(combined)) return pick('포장·보관용품');
+      return pick('일상 잡화');
+    case '의류·패션':
+      if (/속옷|내의|내복|팬티|잠옷|파자마|양말/.test(combined)) return pick('속옷·잠옷');
+      if (/양복|정장|슈트|수트|제복|교복|유니폼/.test(combined)) return pick('정장·제복');
+      if (/코트|패딩|재킷|자켓|점퍼|외투|가디건|망토/.test(combined)) return pick('외투·아우터');
+      if (/바지|청바지|반바지|치마|스커트/.test(combined)) return pick('하의');
+      if (/셔츠|티셔츠|블라우스|니트|스웨터|후드|맨투맨/.test(combined)) return pick('상의');
+      if (/원피스|드레스|한복|로브/.test(combined)) return pick('한벌옷');
+      if (/신발|운동화|구두|부츠|장화|슬리퍼|샌들/.test(combined)) return pick('신발류');
+      if (/모자|캡|비니|안경|선글라스/.test(combined)) return pick('모자·아이웨어');
+      return pick('일반 의류');
+    case '가구·인테리어':
+      if (/의자|소파|스툴|벤치/.test(combined)) return pick('의자류');
+      if (/식탁|책상|탁자|테이블|화장대|협탁/.test(combined)) return pick('테이블류');
+      if (/옷장|책장|서랍장|신발장|욕실장|수납장|진열장|선반|캐비닛/.test(combined)) return pick('수납가구');
+      if (/침대|매트리스|베개|이불|담요|쿠션|침구/.test(combined)) return pick('침구류');
+      if (/샤워기|세면대|욕조|변기|수전|욕실/.test(combined)) return pick('욕실 설비');
+      if (/조명|전등|형광등|스탠드|무드등|랜턴/.test(combined)) return pick('조명 기구');
+      if (/바닥|마루|장판|타일|벽지|커튼|카펫|거울|문|창문/.test(combined)) return pick('내장·장식재');
+      return pick('실내 가구');
+    case '전자·정보기기':
+      if (/스마트폰|휴대폰|핸드폰|전화기/.test(combined)) return pick('통신·휴대기기');
+      if (/컴퓨터|노트북|태블릿|모니터|키보드|마우스|프린터/.test(combined)) return pick('컴퓨터·주변기기');
+      if (/이어폰|헤드폰|스피커|마이크|tv|텔레비전|카메라/.test(combined)) return pick('음향·영상');
+      if (/에어컨|선풍기|히터|난로|가습기|제습기|공기청정기/.test(combined)) return pick('냉난방·공조');
+      if (/냉장고|전자레인지|오븐|밥솥|에어프라이어|믹서기|커피머신|토스터|정수기/.test(combined)) return pick('주방가전');
+      if (/세탁기|건조기|청소기|다리미|드라이기|고데기/.test(combined)) return pick('생활가전');
+      return pick('일반 전자기기');
+    case '화학·의약품':
+      if (/염산|황산|질산|불산|강산|강염기|독극물|독약|맹독|포르말린|암모니아|가성소다|위험/.test(combined)) return pick('위험물·화학약품');
+      if (/포션|회복약|영약|물약|비약|엘릭서/.test(combined)) return pick('물약·비약');
+      if (/연고|파스|소독|안약|외용/.test(combined)) return pick('외용약');
+      if (/붕대|거즈|반창고|주사기|구급|의료 기기/.test(combined)) return pick('응급·의료도구');
+      return pick('내복·일반약품');
+    case '무기·방어구':
+      if (/총|소총|권총|활|석궁|화살|미사일|폭탄|핵|화포/.test(combined)) return pick('원거리·화기');
+      if (/갑옷|갑주|방패|투구|방탄|아머/.test(combined)) return pick('방어구');
+      if (/검|칼|도검|단검|창|도끼|망치|지팡이|완드/.test(combined)) return pick('근접 무기');
+      return pick('전투 장비');
+    case '도구·기계':
+      if (/칼|나이프|가위|톱|낫|도끼|절삭/.test(combined)) return pick('절삭 도구');
+      if (/드라이버|스패너|렌치|펜치|망치|드릴|공구/.test(combined)) return pick('작업 공구');
+      if (/온도계|저울|자|시계|나침반|망원경|현미경|측정/.test(combined)) return pick('측정·광학 기기');
+      return pick('일반 도구');
+    case '교통·탈것':
+      if (/세단|suv|승용차|경차|스포츠카|택시|버스|트럭|자동차/.test(combined)) return pick('승용·상용차');
+      if (/자전거|오토바이|스쿠터|킥보드|이륜/.test(combined)) return pick('이륜차');
+      if (/기차|열차|지하철|전철|트램/.test(combined)) return pick('철도 차량');
+      if (/마차|수레|손수레|가마/.test(combined)) return pick('인력·마차');
+      if (/선박|배|보트|요트|잠수함/.test(combined)) return pick('선박·수상');
+      if (/비행기|항공기|헬기|헬리콥터|비행선|우주선/.test(combined)) return pick('항공·우주');
+      return pick('이동 수단');
+    case '소재·광물':
+      if (/마나석|광석|광물|금속|철|강철|구리|금|은|합금/.test(combined)) return pick('광물·금속');
+      if (/대리석|화강암|석재|보석|수정|옥|유리|도자기/.test(combined)) return pick('석재·보석');
+      if (/목재|원목|합판|가죽|원단|섬유|실|천|종이/.test(combined)) return pick('천연·섬유 소재');
+      if (/아스팔트|시멘트|콘크리트|벽돌|플라스틱|고무|접착제|페인트/.test(combined)) return pick('합성·건축 소재');
+      return pick('일반 소재');
+    case '오락·문화':
+      if (/장난감|완구|인형|피규어|로봇|레고|퍼즐|보드게임/.test(combined)) return pick('완구·게임');
+      if (/피아노|기타|바이올린|드럼|플루트|악기/.test(combined)) return pick('악기');
+      if (/책|서적|소설|만화|잡지|신문|출판/.test(combined)) return pick('도서·출판물');
+      return pick('취미·문화용품');
+    default:
+      return '';
+  }
 }
 
 function classifyFromWikiData(
@@ -961,6 +1087,13 @@ function classifyFromWikiData(
         titleAccessorySlot ??
         inferAccessorySlot(originalQuery || articleTitle, `${catText} ${descText} ${introText}`) ??
         '물품';
+    } else if (!sub) {
+      sub = inferMissingSubCategory(
+        originalQuery || articleTitle,
+        bestRule.major,
+        minor,
+        `${catText} ${descText} ${introText}`
+      );
     }
 
     const courses = inferFoodCourses(
@@ -1197,23 +1330,232 @@ async function fetchWiktionaryItemPage(title: string): Promise<string | null> {
   }
 }
 
+interface EverydayFallbackRule {
+  major: ItemMajor;
+  minor: string;
+  sub?: string;
+  isElectronic?: boolean;
+  regex: RegExp;
+}
+
 /**
- * 위키백과·위키낱말사전에 문서가 없는 창작·판타지·신조어(예: "마력검", "회복포션", "장미꽃잼") 전용 폴백 분류
- * 위키백과 12대 분류 체계와 동일한 구조를 유지합니다.
+ * 한국어 위키백과·위키낱말사전에 단독 문서가 없는 일상 복합어(예: "밥공기", "샤워볼", "욕실장", "식탁의자", "번호표")
+ * 및 창작·판타지 물품용 폴백 분류 (위키백과 12대 분류 체계와 동일한 구조)
  */
+const EVERYDAY_FALLBACK_RULES: EverydayFallbackRule[] = [
+  // 전자·정보기기
+  {
+    major: '전자·정보기기',
+    minor: '가전제품',
+    isElectronic: true,
+    regex:
+      /냉장고|세탁기|건조기|에어컨|선풍기|가습기|제습기|공기청정기|청소기|전자레인지|오븐|에어프라이어|밥솥|전기포트|커피포트|커피머신|토스터|믹서기|블렌더|드라이기|헤어드라이어|고데기|다리미|비데|식기세척기|정수기|인덕션|전기장판|온수매트|히터|난로|초인종|도어락/,
+  },
+  {
+    major: '전자·정보기기',
+    minor: '정보기기',
+    isElectronic: true,
+    regex:
+      /핸드폰|휴대폰|스마트폰|태블릿|노트북|컴퓨터|모니터|키보드|마우스|프린터|스캐너|공유기|충전기|보조배터리|멀티탭|콘센트|어댑터|케이블|usb|드론|로봇|스마트워치|네비게이션|블랙박스/,
+  },
+  {
+    major: '전자·정보기기',
+    minor: '음향·영상 기기',
+    isElectronic: true,
+    regex: /이어폰|에어팟|헤드폰|헤드셋|스피커|마이크|텔레비전|tv|프로젝터|카메라|캠코더|라디오|앰프/,
+  },
+
+  // 생활용품 (주방·위생·포장·사무)
+  {
+    major: '생활용품',
+    minor: '주방용품',
+    sub: '식기',
+    regex:
+      /밥공기|국그릇|그릇|공기$|대접|사발|접시|보울|수저|숟가락|젓가락|포크|스푼|나이프|머그컵|종이컵|물컵|컵$|유리잔|술잔|잔$|물병|텀블러|보온병|도시락통|반찬통|밀폐용기|쟁반|빨대/,
+  },
+  {
+    major: '생활용품',
+    minor: '주방용품',
+    sub: '조리도구',
+    regex:
+      /냄비|프라이팬|후라이팬|웍$|가마솥|솥$|찜기|주전자|도마|국자|주걱|뒤집개|거품기|채반|강판|계량컵|식칼|과도|빵칼|칼갈이|냄비받침|행주|수세미|고무장갑|앞치마|키친타월|호일|쿠킹호일|랩$/,
+  },
+  {
+    major: '생활용품',
+    minor: '위생용품',
+    sub: '목욕·세면',
+    regex:
+      /샤워볼|샤워타월|때타월|때밀이|바디워시|바디로션|바디클렌저|샴푸|린스|트리트먼트|컨디셔너|비누|클렌징|세안제|치약|칫솔|치실|가글|구강청결제|면도기|수건|타월|목욕가운|화장솜|면봉|물티슈|휴지|화장지|티슈|손소독제|향수|화장품|스킨|로션|크림|선크림|립밤|손거울|빗$|머리빗|헤어브러시/,
+  },
+  {
+    major: '생활용품',
+    minor: '위생용품',
+    sub: '세탁·청소',
+    regex:
+      /세제|섬유유연제|표백제|세탁망|빨래집게|빨래건조대|건조대|옷걸이|빗자루|대걸레|밀대|걸레|쓰레받기|휴지통|쓰레기통|방향제|탈취제|제습제/,
+  },
+  {
+    major: '생활용품',
+    minor: '포장·용기',
+    regex:
+      /박스$|상자$|쇼핑백|에코백|비닐봉지|비닐봉투|종이봉투|봉투$|지퍼백|포대$|마대$|보자기|포장지|뽁뽁이|에어캡|테이프$|병마개|욕조마개|마개$|뚜껑$|바구니$|파우치|캐리어|백팩|배낭|가방$/,
+  },
+  {
+    major: '생활용품',
+    minor: '사무·문구용품',
+    regex:
+      /번호표|명함|입장권|티켓|영수증|도장|인주|볼펜|연필|샤프|지우개|형광펜|사인펜|매직|마커|만년필|가위|커터칼|스테이플러|클립|집게$|줄자|삼각자|노트$|공책|수첩|다이어리|메모지|포스트잇|파일$|바인더|달력|카드$|봉투/,
+  },
+  {
+    major: '생활용품',
+    minor: '우산·양산',
+    regex: /우산|양산|우비|레인코트|방수포|방수팩|방수커버/,
+  },
+
+  // 가구·인테리어
+  {
+    major: '가구·인테리어',
+    minor: '가구',
+    sub: '의자',
+    regex: /의자|소파|스툴|벤치|안락의자|좌식의자|책상의자|식탁의자|캠핑의자/,
+  },
+  {
+    major: '가구·인테리어',
+    minor: '가구',
+    sub: '테이블',
+    regex: /식탁|책상|탁자|테이블|화장대|협탁|작업대|좌탁|밥상|교자상/,
+  },
+  {
+    major: '가구·인테리어',
+    minor: '가구',
+    sub: '수납',
+    regex: /옷장|책장|서랍장|신발장|욕실장|수납장|진열장|장식장|선반|행거|캐비닛|금고|찬장|그릇장/,
+  },
+  {
+    major: '가구·인테리어',
+    minor: '가구',
+    sub: '침구',
+    regex: /침대|매트리스|베개|이불|담요|쿠션|방석|요$|침낭|모기장/,
+  },
+  {
+    major: '가구·인테리어',
+    minor: '욕실용품',
+    regex: /샤워기|세면대|욕조|변기|수도꼭지|수전|배수구|발매트/,
+  },
+  {
+    major: '가구·인테리어',
+    minor: '조명',
+    regex: /조명|전등|형광등|스탠드|무드등|가로등|샹들리에|전구|랜턴|손전등|촛대/,
+  },
+  {
+    major: '가구·인테리어',
+    minor: '인테리어',
+    regex: /거울|커튼|블라인드|카펫|러그|매트$|벽지|장판|마루|타일|현관문|방문|창문|시계$|액자|화분/,
+  },
+
+  // 의류·패션
+  {
+    major: '의류·패션',
+    minor: '속옷·잠옷',
+    regex: /속옷|내의|내복|팬티|런닝|브래지어|브라|잠옷|파자마|양말|스타킹|레깅스/,
+  },
+  {
+    major: '의류·패션',
+    minor: '신발',
+    regex: /신발|운동화|구두|부츠|장화|슬리퍼|샌들|로퍼|워커|등산화|실내화|짚신|고무신/,
+  },
+  {
+    major: '의류·패션',
+    minor: '의류',
+    regex:
+      /티셔츠|셔츠|블라우스|니트|스웨터|후드|맨투맨|가디건|재킷|자켓|코트|패딩|점퍼|조끼|바지|청바지|반바지|치마|스커트|원피스|양복|정장|제복|교복|유니폼|한복|수영복|운동복|작업복|군복|망토|로브|드레스|모자|비니|안경|선글라스|장갑|목도리|머플러|스카프|넥타이|벨트|허리띠/,
+  },
+
+  // 도구·기계
+  {
+    major: '도구·기계',
+    minor: '공구',
+    regex: /드라이버|스패너|렌치|펜치|니퍼|플라이어|드릴|톱$|망치|장도리|삽$|낫$|괭이|호미|곡괭이|도끼|끌$|대패|줄$|사포|못$|나사|볼트|너트|열쇠|자물쇠|나침반|돋보기|망원경|현미경|저울|온도계|체온계/,
+  },
+
+  // 오락·문화
+  {
+    major: '오락·문화',
+    minor: '장난감·완구',
+    regex: /장난감|완구|인형|피규어|레고|블록|퍼즐|보드게임|주사위|윷|팽이|연$|공$|축구공|농구공|야구공/,
+  },
+  {
+    major: '오락·문화',
+    minor: '서적·악기',
+    regex: /책$|서적|소설책|만화책|교과서|사전$|잡지|신문|피아노|기타$|바이올린|플루트|드럼|하모니카|리코더|장구|북$/,
+  },
+
+  // 교통·탈것
+  {
+    major: '교통·탈것',
+    minor: '차량',
+    regex: /자동차|세단|suv|트럭|버스|택시|기차|열차|지하철|자전거|오토바이|스쿠터|킥보드|마차|수레|손수레|유모차|휠체어|선박|보트|요트|비행기|헬기|헬리콥터|비행선/,
+  },
+
+  // 소재·광물
+  {
+    major: '소재·광물',
+    minor: '건축·공예 소재',
+    regex: /대리석|화강암|아스팔트|시멘트|콘크리트|벽돌|유리|목재|합판|원목|가죽|원단|천$|실$|밧줄|끈$|철사|철판|강철|구리|알루미늄|플라스틱|고무|접착제|본드|페인트|물감|잉크|양초|초$|향$/,
+  },
+];
+
 function inferOfflineFallbackClassification(rawTitle: string): ItemClassificationResult | null {
   const clean = rawTitle.trim().toLowerCase();
   if (!clean) return null;
 
   const isElectronic = ELECTRONIC_HINT_PREFIXES.some((p) => clean.includes(p));
 
-  // 판타지·신조어 접미사 규칙
-  if (/포션|회복약|영약|물약|치료약|해독제|비약|엘릭서|독약|맹독|극약/.test(clean)) {
-    return { major: '화학·의약품', minor: '의약품', sub: '물약·비약', isElectronic: false, courses: [], source: 'fallback' };
+  // 1) 판타지·약품·광물 특수 규칙
+  if (/포션|회복약|영약|물약|치료약|해독제|비약|엘릭서|독약|맹독|극약|소독약|진통제|항생제|감기약|소화제|안약|연고|파스|붕대|거즈|반창고|주사기|구급상자|구급함/.test(clean)) {
+    return {
+      major: '화학·의약품',
+      minor: '의약품',
+      sub: inferMissingSubCategory(rawTitle, '화학·의약품', '의약품'),
+      isElectronic: false,
+      courses: [],
+      source: 'fallback',
+    };
   }
   if (/마나석|마정석|영석|정령석|광석|광물|원석|주괴|잉곳/.test(clean)) {
-    return { major: '소재·광물', minor: '광물', sub: '', isElectronic: false, courses: [], source: 'fallback' };
+    return { major: '소재·광물', minor: '광물', sub: '광석·결정', isElectronic: false, courses: [], source: 'fallback' };
   }
+
+  // 2) 장신구 부위별 자동 분류
+  const accessorySlot = inferAccessorySlot(rawTitle);
+  if (accessorySlot) {
+    return {
+      major: '의류·패션',
+      minor: '장신구',
+      sub: accessorySlot,
+      isElectronic,
+      courses: [],
+      source: 'fallback',
+    };
+  }
+
+  // 3) 일상 복합어·생활용품·가구·가전·의류·공구·완구 폴백 (항상 3단계 대·중·소분류 채움)
+  for (const rule of EVERYDAY_FALLBACK_RULES) {
+    if (rule.regex.test(clean)) {
+      const sub =
+        rule.sub || inferMissingSubCategory(rawTitle, rule.major, rule.minor);
+      return {
+        major: rule.major,
+        minor: rule.minor,
+        sub,
+        isElectronic: Boolean(rule.isElectronic || isElectronic),
+        courses: [],
+        source: 'fallback',
+      };
+    }
+  }
+
+  // 4) 무기·방어구·음식·음료·의류 접미사 규칙
   if (
     clean.length >= 2 &&
     (clean.endsWith('검') ||
@@ -1225,19 +1567,29 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
       clean.endsWith('완드') ||
       clean.endsWith('망치'))
   ) {
-    return { major: '무기·방어구', minor: '근접 무기', sub: '', isElectronic, courses: [], source: 'fallback' };
+    const sub =
+      clean.endsWith('지팡이') || clean.endsWith('완드')
+        ? '마법 무기'
+        : clean.endsWith('도끼') || clean.endsWith('망치')
+          ? '둔기·도끼'
+          : clean.endsWith('창')
+            ? '장병기'
+            : '도검';
+    return { major: '무기·방어구', minor: '근접 무기', sub, isElectronic, courses: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
     (clean.endsWith('총') || clean.endsWith('활') || clean.endsWith('석궁') || clean.endsWith('화살'))
   ) {
-    return { major: '무기·방어구', minor: '원거리 무기', sub: '', isElectronic, courses: [], source: 'fallback' };
+    const sub = clean.endsWith('총') ? '총기' : '활·투사체';
+    return { major: '무기·방어구', minor: '원거리 무기', sub, isElectronic, courses: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
     (clean.endsWith('갑옷') || clean.endsWith('방패') || clean.endsWith('투구') || clean.endsWith('아머'))
   ) {
-    return { major: '무기·방어구', minor: '방어구', sub: '', isElectronic, courses: [], source: 'fallback' };
+    const sub = clean.endsWith('방패') ? '방패' : clean.endsWith('투구') ? '투구' : '갑옷';
+    return { major: '무기·방어구', minor: '방어구', sub, isElectronic, courses: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
@@ -1263,7 +1615,14 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
     !clean.endsWith('경찰청')
   ) {
     const courses = inferFoodCourses(rawTitle, '음식·요리');
-    return { major: '음식·요리', minor: '요리', sub: '', isElectronic: false, courses, source: 'fallback' };
+    return {
+      major: '음식·요리',
+      minor: '요리',
+      sub: inferMissingSubCategory(rawTitle, '음식·요리', '요리'),
+      isElectronic: false,
+      courses,
+      source: 'fallback',
+    };
   }
   if (
     clean.length >= 2 &&
@@ -1282,19 +1641,9 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
     !clean.endsWith('진주') &&
     !clean.endsWith('영주')
   ) {
-    const minor = clean.endsWith('주') ? '주류' : clean.endsWith('차') ? '차' : '음료';
-    return { major: '음료·주류', minor, sub: '', isElectronic: false, courses: ['드링크'], source: 'fallback' };
-  }
-  const accessorySlot = inferAccessorySlot(rawTitle);
-  if (accessorySlot) {
-    return {
-      major: '의류·패션',
-      minor: '장신구',
-      sub: accessorySlot,
-      isElectronic,
-      courses: [],
-      source: 'fallback',
-    };
+    const minor = clean.endsWith('주') ? '주류' : clean.endsWith('차') ? '차류' : '비알코올 음료';
+    const sub = clean.endsWith('주') ? '발효·담금주' : clean.endsWith('차') ? '전통·허브차' : '일반 음료';
+    return { major: '음료·주류', minor, sub, isElectronic: false, courses: ['드링크'], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
@@ -1303,10 +1652,17 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
     !clean.endsWith('행복') &&
     !clean.endsWith('축복')
   ) {
-    return { major: '의류·패션', minor: '의류', sub: '', isElectronic: false, courses: [], source: 'fallback' };
+    return {
+      major: '의류·패션',
+      minor: '의류',
+      sub: inferMissingSubCategory(rawTitle, '의류·패션', '의류'),
+      isElectronic: false,
+      courses: [],
+      source: 'fallback',
+    };
   }
   if (isElectronic) {
-    return { major: '전자·정보기기', minor: '전자기기', sub: '', isElectronic: true, courses: [], source: 'fallback' };
+    return { major: '전자·정보기기', minor: '전자기기', sub: '일반 전자기기', isElectronic: true, courses: [], source: 'fallback' };
   }
 
   return null;
