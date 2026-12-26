@@ -57,6 +57,7 @@ export function ItemEntryEditor({
 
   const medLookupSeqRef = useRef(0);
   const debounceRef = useRef<number | null>(null);
+  const cat1InputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const next = initialMeta ?? DEFAULT_ITEM_META;
@@ -74,6 +75,9 @@ export function ItemEntryEditor({
       debounceRef.current = null;
     }
     medLookupSeqRef.current += 1;
+    window.requestAnimationFrame(() => {
+      cat1InputRef.current?.focus();
+    });
   }, [mode, initialMeta, initialTitle, initialDescription]);
 
   useEffect(() => {
@@ -191,12 +195,14 @@ export function ItemEntryEditor({
         <div className="field">
           <label htmlFor="item-cat-1">분류 1</label>
           <input
+            ref={cat1InputRef}
             id="item-cat-1"
             type="text"
             list="item-cat1-suggestions"
             placeholder="예: 물품, 음식, 의류"
             value={major}
             onChange={(e) => setMajor(e.target.value)}
+            autoFocus
             disabled={saving}
           />
           {suggestions && suggestions.cat1.length > 0 && (
@@ -280,7 +286,6 @@ export function ItemEntryEditor({
           placeholder="물품 이름을 입력하세요 (염산·연고·진통제 등 약품은 설명 자동 채우기)"
           value={title}
           onChange={(e) => handleTitleChange(e.target.value)}
-          autoFocus
           disabled={saving}
         />
       </div>
