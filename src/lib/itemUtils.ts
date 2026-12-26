@@ -35,6 +35,83 @@ export const FOOD_COURSE_LIST = [
 
 export type FoodCourse = (typeof FOOD_COURSE_LIST)[number];
 
+/**
+ * 장신구·액세서리 착용 부위/형태 세부 분류
+ */
+export const ACCESSORY_SLOT_LIST = [
+  '머리',
+  '귀',
+  '목',
+  '팔',
+  '손',
+  '다리',
+  '물품',
+] as const;
+
+export type AccessorySlot = (typeof ACCESSORY_SLOT_LIST)[number];
+
+const ACCESSORY_SLOT_RULES: { slot: AccessorySlot; regex: RegExp }[] = [
+  {
+    slot: '머리',
+    regex:
+      /머리핀|머리끈|머리띠|헤어핀|헤어밴드|헤어클립|집게핀|곱창밴드|슈슈|티아라|왕관|화관|면류관|비녀|뒤꽂이|첩지|족두리|댕기|서클릿|코로넷|헤드피스|머리\s*장식|머리\s*장신구/,
+  },
+  {
+    slot: '귀',
+    regex: /귀걸이|이어링|이어커프|귀찌|귀고리|피어싱|귀\s*장식/,
+  },
+  {
+    slot: '목',
+    regex: /목걸이|초커|펜던트|넥클리스|로켓\s*목걸이|묵주|염주|목\s*장식|목\s*장신구/,
+  },
+  {
+    slot: '팔',
+    regex: /팔찌|뱅글|손목시계|암밴드|암릿|팔\s*장식|팔\s*장신구|손목\s*장식|손목밴드|완장/,
+  },
+  {
+    slot: '손',
+    regex: /반지|가락지|너클링|커플링|웨딩링|손가락\s*장식|손\s*장식/,
+  },
+  {
+    slot: '다리',
+    regex: /발찌|앵클릿|가터링|발목\s*장식|다리\s*장식|다리\s*장신구/,
+  },
+  {
+    slot: '물품',
+    regex:
+      /키링|열쇠고리|가방고리|백참|스트랩|브로치|배지|뱃지|코르사주|코사지|넥타이핀|타이핀|커프스버튼|커프스링크|회중시계|노리개|부적|호신부|핸드폰\s*고리|휴대폰\s*고리/,
+  },
+];
+
+export function inferAccessorySlot(
+  rawTitle: string,
+  extraText = ''
+): AccessorySlot | null {
+  const title = rawTitle.trim().toLowerCase();
+  if (!title) return null;
+
+  // 1) 제목 직접 매칭 최우선
+  for (const { slot, regex } of ACCESSORY_SLOT_RULES) {
+    if (regex.test(title)) return slot;
+  }
+
+  // 2) 위키 설명·분류 보조 매칭
+  const extra = extraText.toLowerCase();
+  if (extra) {
+    for (const { slot, regex } of ACCESSORY_SLOT_RULES) {
+      if (regex.test(extra)) return slot;
+    }
+    if (/머리에\s*(쓰|꽂|두르|착용|다는)|머리카락/.test(extra)) return '머리';
+    if (/귀에\s*(거|끼|착용|다는)|귓불/.test(extra)) return '귀';
+    if (/목에\s*(거|두르|차|착용)/.test(extra)) return '목';
+    if (/팔목|손목에\s*(차|끼|두르|착용)|팔에\s*(차|끼|착용)/.test(extra)) return '팔';
+    if (/손가락에\s*(끼|착용)/.test(extra)) return '손';
+    if (/발목에\s*(차|끼|두르|착용)|다리에\s*(차|끼|착용)/.test(extra)) return '다리';
+  }
+
+  return null;
+}
+
 export function normalizeFoodCourses(input?: string[] | null): FoodCourse[] {
   if (!Array.isArray(input) || input.length === 0) return [];
   const validSet = new Set<FoodCourse>();
@@ -866,11 +943,26 @@ function classifyFromWikiData(
 
   // 1) 대표 위키 대분류 매칭 성공 → 대분류는 위키 대영역, 중·소분류는 실제 위키백과 분류명 사용!
   if (bestRule && bestScore > 0) {
-    const { minor, sub } = pickMinorAndSubFromWikiCategories(
+    let { minor, sub } = pickMinorAndSubFromWikiCategories(
       cleanedCats,
       bestRule.major,
       bestRule.keywords
     );
+
+    // 장신구·액세서리는 착용 부위/형태(머리·귀·목·팔·손·다리·물품)로 소분류 자동 지정
+    const titleAccessorySlot = inferAccessorySlot(originalQuery || articleTitle);
+    const isAccessoryCategory =
+      bestRule.major === '의류·패션' &&
+      (Boolean(titleAccessorySlot) ||
+        /장신구|액세서리|보석류/.test(`${minor} ${sub} ${catText}`));
+    if (isAccessoryCategory) {
+      minor = '장신구';
+      sub =
+        titleAccessorySlot ??
+        inferAccessorySlot(originalQuery || articleTitle, `${catText} ${descText} ${introText}`) ??
+        '물품';
+    }
+
     const courses = inferFoodCourses(
       originalQuery || articleTitle,
       bestRule.major,
@@ -1192,6 +1284,17 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
   ) {
     const minor = clean.endsWith('주') ? '주류' : clean.endsWith('차') ? '차' : '음료';
     return { major: '음료·주류', minor, sub: '', isElectronic: false, courses: ['드링크'], source: 'fallback' };
+  }
+  const accessorySlot = inferAccessorySlot(rawTitle);
+  if (accessorySlot) {
+    return {
+      major: '의류·패션',
+      minor: '장신구',
+      sub: accessorySlot,
+      isElectronic,
+      courses: [],
+      source: 'fallback',
+    };
   }
   if (
     clean.length >= 2 &&

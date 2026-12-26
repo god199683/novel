@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
+  ACCESSORY_SLOT_LIST,
   DEFAULT_ITEM_META,
   findLocalMedicalItemDescription,
   FOOD_COURSE_LIST,
@@ -555,7 +556,11 @@ export function ItemEntryEditor({
               <input
                 id="item-sub"
                 type="text"
-                placeholder="예: 조리용기, 염화물, 휴대 전화, 의자"
+                placeholder={
+                  minor.trim() === '장신구' || minor.trim() === '액세서리'
+                    ? '예: 머리, 귀, 목, 팔, 손, 다리, 물품'
+                    : '예: 조리도구, 염화물, 휴대전화, 의자'
+                }
                 value={sub}
                 onChange={(e) => {
                   setManualCategory(true);
@@ -564,6 +569,25 @@ export function ItemEntryEditor({
                 }}
                 disabled={busy}
               />
+              {(minor.trim() === '장신구' || minor.trim() === '액세서리') && (
+                <div className="chip-picker" aria-label="장신구 세부 분류 선택">
+                  {ACCESSORY_SLOT_LIST.map((slot) => (
+                    <button
+                      key={slot}
+                      type="button"
+                      className={`mini-chip ${sub === slot ? 'is-selected' : ''}`}
+                      onClick={() => {
+                        setManualCategory(true);
+                        setAutoSource(null);
+                        setSub(slot);
+                      }}
+                      disabled={busy}
+                    >
+                      {slot}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
