@@ -1249,18 +1249,22 @@ export function inferLocalCreatureProfile(rawTitle: string): CreatureAutoFillRes
   const preset = findLocalCreaturePreset(rawTitle);
   if (!preset) return null;
 
-  const realDesc = preset.real
-    ? formatCreatureDescription(preset.kind, 'real', preset.real)
-    : null;
-  const fantasyDesc = preset.fantasy
-    ? formatCreatureDescription(preset.kind, 'fantasy', preset.fantasy)
-    : null;
+  const hasReal = Boolean(preset.real);
+  const hasFantasy = Boolean(preset.fantasy);
+  const realDesc =
+    preset.kind === 'plant' && preset.real
+      ? formatCreatureDescription(preset.kind, 'real', preset.real)
+      : null;
+  const fantasyDesc =
+    preset.kind === 'plant' && preset.fantasy
+      ? formatCreatureDescription(preset.kind, 'fantasy', preset.fantasy)
+      : null;
 
   return {
     kind: preset.kind,
     habitats: inferCreatureHabitats(rawTitle),
-    defaultRealm: realDesc ? 'real' : 'fantasy',
-    hasBothRealms: Boolean(realDesc && fantasyDesc),
+    defaultRealm: hasReal ? 'real' : 'fantasy',
+    hasBothRealms: hasReal && hasFantasy,
     realDescription: realDesc,
     fantasyDescription: fantasyDesc,
     source: 'local',
@@ -1328,7 +1332,8 @@ function buildDynamicDescriptionsFromWiki(
       defaultRealm: 'fantasy',
       hasBothRealms: false,
       realDescription: null,
-      fantasyDescription: formatCreatureDescription(kind, 'fantasy', fantasyFields),
+      fantasyDescription:
+        kind === 'plant' ? formatCreatureDescription(kind, 'fantasy', fantasyFields) : null,
       source: 'wiki',
     };
   }
@@ -1406,8 +1411,10 @@ function buildDynamicDescriptionsFromWiki(
     habitats: inferCreatureHabitats(title, `${categories.join(' ')} ${extract}`),
     defaultRealm: 'real',
     hasBothRealms: true,
-    realDescription: formatCreatureDescription(kind, 'real', realFields),
-    fantasyDescription: formatCreatureDescription(kind, 'fantasy', fantasyFields),
+    realDescription:
+      kind === 'plant' ? formatCreatureDescription(kind, 'real', realFields) : null,
+    fantasyDescription:
+      kind === 'plant' ? formatCreatureDescription(kind, 'fantasy', fantasyFields) : null,
     source: 'wiki',
   };
 }

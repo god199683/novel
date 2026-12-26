@@ -109,6 +109,7 @@ export function CreatureEntryEditor({
   }, []);
 
   const applyProfileResult = (result: CreatureAutoFillResult, force = false) => {
+    const effectiveKind: CreatureKind = force || !manualKind ? result.kind : kind;
     if (force || !manualKind) {
       setKind(result.kind);
     }
@@ -126,11 +127,16 @@ export function CreatureEntryEditor({
       }
     }
 
-    if (result.realDescription && (force || !manualRealDesc)) {
-      setRealDescription(result.realDescription);
-    }
-    if (result.fantasyDescription && (force || !manualFantasyDesc)) {
-      setFantasyDescription(result.fantasyDescription);
+    if (effectiveKind === 'plant') {
+      if (result.realDescription && (force || !manualRealDesc)) {
+        setRealDescription(result.realDescription);
+      }
+      if (result.fantasyDescription && (force || !manualFantasyDesc)) {
+        setFantasyDescription(result.fantasyDescription);
+      }
+    } else {
+      if (!manualRealDesc) setRealDescription('');
+      if (!manualFantasyDesc) setFantasyDescription('');
     }
 
     const realmText = result.hasBothRealms
@@ -138,7 +144,7 @@ export function CreatureEntryEditor({
       : CREATURE_REALM_LABELS[result.defaultRealm];
     const srcText = result.source === 'wiki' ? ' · 백과' : '';
     setAutoStatus(
-      `${CREATURE_KIND_LABELS[result.kind]} · ${formatCreatureHabitatLabel(result.habitats)} · ${realmText}${srcText}`
+      `${CREATURE_KIND_LABELS[effectiveKind]} · ${formatCreatureHabitatLabel(result.habitats)} · ${realmText}${srcText}`
     );
   };
 
@@ -308,6 +314,10 @@ export function CreatureEntryEditor({
                     onClick={() => {
                       setManualKind(true);
                       setKind(item);
+                      if (item === 'animal') {
+                        if (!manualRealDesc) setRealDescription('');
+                        if (!manualFantasyDesc) setFantasyDescription('');
+                      }
                     }}
                     disabled={saving}
                   >
@@ -400,7 +410,10 @@ export function CreatureEntryEditor({
                 · <Loader2 size={11} className="spin-icon" /> 백과로 자동 채우는 중...
               </span>
             ) : autoStatus ? (
-              <span className="field-inline-hint"> · 자동 채움 ({autoStatus})</span>
+              <span className="field-inline-hint">
+                {' '}
+                · {kind === 'animal' ? '자동 분류' : '자동 채움'} ({autoStatus})
+              </span>
             ) : null}
           </label>
           {title.trim().length >= 1 && (
@@ -411,7 +424,7 @@ export function CreatureEntryEditor({
               disabled={saving || lookingUp}
             >
               <Sparkles size={12} />
-              부산물·사육법 자동 채우기
+              {kind === 'animal' ? '분류 자동 채우기' : '부산물·재배법 자동 채우기'}
             </button>
           )}
         </div>
@@ -420,7 +433,7 @@ export function CreatureEntryEditor({
           type="text"
           placeholder={
             kind === 'animal'
-              ? '예: 소, 늑대, 오징어, 꿀벌, 드래곤, 그리핀 (입력 시 자동 채우기)'
+              ? '예: 소, 늑대, 오징어, 꿀벌, 드래곤, 그리핀 (구분·영역·세계 자동 분류)'
               : '예: 무궁화, 고추, 벼, 장미, 세계수, 만드라고라 (입력 시 자동 채우기)'
           }
           value={title}
@@ -441,7 +454,11 @@ export function CreatureEntryEditor({
             <textarea
               id="creature-desc-real"
               rows={7}
-              placeholder="현실 기준 특징, 섭취·가공 부산물, 사육·재배 방법 (Enter 저장 · Shift+Enter 줄바꿈)"
+              placeholder={
+                kind === 'animal'
+                  ? '현실 기준 동물 설명을 직접 입력하세요. (Enter 저장 · Shift+Enter 줄바꿈)'
+                  : '현실 기준 특징, 섭취·가공 부산물, 재배 방법 (Enter 저장 · Shift+Enter 줄바꿈)'
+              }
               value={realDescription}
               onChange={(e) => {
                 setRealDescription(e.target.value);
@@ -460,7 +477,11 @@ export function CreatureEntryEditor({
             <textarea
               id="creature-desc-fantasy"
               rows={7}
-              placeholder="판타지 기준 마력 특징, 섭취·가공 부산물, 사육·재배 방법 (Enter 저장 · Shift+Enter 줄바꿈)"
+              placeholder={
+                kind === 'animal'
+                  ? '판타지 기준 동물 설명을 직접 입력하세요. (Enter 저장 · Shift+Enter 줄바꿈)'
+                  : '판타지 기준 마력 특징, 섭취·가공 부산물, 재배 방법 (Enter 저장 · Shift+Enter 줄바꿈)'
+              }
               value={fantasyDescription}
               onChange={(e) => {
                 setFantasyDescription(e.target.value);
@@ -476,14 +497,19 @@ export function CreatureEntryEditor({
           <label htmlFor="creature-desc">
             설명{' '}
             <span className="field-inline-hint">
-              ({CREATURE_REALM_LABELS[realm]} · 섭취/가공 부산물 및{' '}
-              {kind === 'animal' ? '사육법' : '재배법'})
+              {kind === 'animal'
+                ? `(${CREATURE_REALM_LABELS[realm]} · 직접 입력)`
+                : `(${CREATURE_REALM_LABELS[realm]} · 섭취/가공 부산물 및 재배법)`}
             </span>
           </label>
           <textarea
             id="creature-desc"
             rows={10}
-            placeholder="이름을 입력하면 특징, 섭취·가공 부산물, 사육·재배 방법이 자동으로 채워집니다. (Enter 저장 · Shift+Enter 줄바꿈)"
+            placeholder={
+              kind === 'animal'
+                ? '동물 설명을 직접 입력하세요. (Enter 저장 · Shift+Enter 줄바꿈)'
+                : '이름을 입력하면 특징, 섭취·가공 부산물, 재배 방법이 자동으로 채워집니다. (Enter 저장 · Shift+Enter 줄바꿈)'
+            }
             value={activeSingleDescription}
             onChange={(e) => handleSingleDescChange(e.target.value)}
             onKeyDown={handleTextareaEnterToSubmit}
