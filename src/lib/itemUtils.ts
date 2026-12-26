@@ -593,6 +593,8 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
       '세제',
       '샴푸',
       '수건',
+      '우산',
+      '양산',
       '우산과 양산',
       '우산·양산',
       '방수',
@@ -737,6 +739,8 @@ function cleanWikiCategories(
 ): string[] {
   const normArticle = normalizeWikiCategoryLabel(articleTitle).toLowerCase();
   const normQuery = normalizeWikiCategoryLabel(originalQuery).toLowerCase();
+  // "우산과 양산"처럼 문서 제목 자체가 여러 사물을 묶은 상위 분류명일 때는 분류에서 제외하지 않음
+  const isCompoundArticleTitle = /(과 |와 | 및 |·)/.test(articleTitle);
 
   const seen = new Set<string>();
   const cleaned: string[] = [];
@@ -746,7 +750,8 @@ function cleanWikiCategories(
     const label = normalizeWikiCategoryLabel(raw);
     if (!label || label.length < 2) continue;
     const lower = label.toLowerCase();
-    if (lower === normArticle || lower === normQuery) continue;
+    if (lower === normQuery) continue;
+    if (!isCompoundArticleTitle && lower === normArticle) continue;
     if (seen.has(lower)) continue;
     seen.add(lower);
     cleaned.push(label);
@@ -799,6 +804,8 @@ function pickMinorAndSubFromWikiCategories(
   const subCandidate = scored.slice(1).find((item) => {
     const low = item.cat.toLowerCase();
     const minLow = minor.toLowerCase();
+    // 대분류와 무관한 다른 영역 분류(예: 우산의 '장신구')가 소분류로 딸려오지 않도록 관련도 > 0 우선
+    if (scored[0].score > 0 && item.score === 0) return false;
     return low !== minLow && !majorParts.includes(low);
   });
 
