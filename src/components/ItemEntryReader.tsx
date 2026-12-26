@@ -1,5 +1,5 @@
 import { Cpu, Pencil, Pin, Trash2 } from 'lucide-react';
-import type { ItemMeta } from '../lib/itemUtils';
+import { isFoodOrDrinkCategory, type ItemMeta } from '../lib/itemUtils';
 import type { NovelEntry } from '../types/novel';
 
 interface ItemEntryReaderProps {
@@ -37,6 +37,12 @@ export function ItemEntryReader({
                     전자기기
                   </span>
                 )}
+                {meta.courses &&
+                  meta.courses.map((course) => (
+                    <span key={course} className="item-course-badge">
+                      {course}
+                    </span>
+                  ))}
               </>
             )}
           </div>
@@ -94,6 +100,17 @@ export function ItemEntryReader({
               {meta.detail || '-'}
             </div>
           </div>
+          {((meta.courses && meta.courses.length > 0) ||
+            isFoodOrDrinkCategory(meta.major, meta.minor)) && (
+            <div className="pattern-summary-card">
+              <span className="color-info-label">요리 분류</span>
+              <div
+                className={`relation-profile-value ${meta.courses && meta.courses.length > 0 ? '' : 'is-empty'}`}
+              >
+                {meta.courses && meta.courses.length > 0 ? meta.courses.join(' · ') : '-'}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -20,12 +20,45 @@ export const ITEM_MAJOR_LIST = [
 
 export type ItemMajor = (typeof ITEM_MAJOR_LIST)[number];
 
+/**
+ * 요리·음식 전용 코스/종류 분류 (중복 선택 가능)
+ */
+export const FOOD_COURSE_LIST = [
+  '오르되브르',
+  '메인',
+  '수프',
+  '고기요리',
+  '생선요리',
+  '디저트',
+  '드링크',
+] as const;
+
+export type FoodCourse = (typeof FOOD_COURSE_LIST)[number];
+
+export function normalizeFoodCourses(input?: string[] | null): FoodCourse[] {
+  if (!Array.isArray(input) || input.length === 0) return [];
+  const validSet = new Set<FoodCourse>();
+  for (const raw of input) {
+    if ((FOOD_COURSE_LIST as readonly string[]).includes(raw)) {
+      validSet.add(raw as FoodCourse);
+    }
+  }
+  return FOOD_COURSE_LIST.filter((c) => validSet.has(c));
+}
+
+export function isFoodOrDrinkCategory(major: string, minor = ''): boolean {
+  const m = major.trim();
+  if (m === '음식·요리' || m === '음료·주류' || m === '음식') return true;
+  return /요리|음식|음료|주류|디저트|식재료|조미료/.test(`${m} ${minor}`);
+}
+
 export interface ItemMeta {
   major: string;
   minor: string;
   sub: string;
   detail: string;
   isElectronic: boolean;
+  courses?: FoodCourse[];
 }
 
 export const DEFAULT_ITEM_META: ItemMeta = {
@@ -34,17 +67,20 @@ export const DEFAULT_ITEM_META: ItemMeta = {
   sub: '',
   detail: '',
   isElectronic: false,
+  courses: [],
 };
 
 const ITEM_HEADER_REGEX = /^<!--item:(\{[^\n]+\})-->\n?/;
 
 export function serializeItemContent(meta: ItemMeta, description: string): string {
+  const courses = normalizeFoodCourses(meta.courses);
   const cleanMeta: ItemMeta = {
     major: meta.major.trim() || '기타',
     minor: meta.minor.trim(),
     sub: meta.sub.trim(),
     detail: meta.detail.trim(),
     isElectronic: Boolean(meta.isElectronic),
+    ...(courses.length > 0 ? { courses } : {}),
   };
   const header = `<!--item:${JSON.stringify(cleanMeta)}-->`;
   return description.trim() ? `${header}\n${description}` : header;
@@ -60,6 +96,7 @@ export function parseItemContent(content: string): {
   }
   try {
     const parsed = JSON.parse(match[1]) as Partial<ItemMeta>;
+    const courses = normalizeFoodCourses(parsed.courses);
     return {
       meta: {
         major:
@@ -70,6 +107,7 @@ export function parseItemContent(content: string): {
         sub: typeof parsed.sub === 'string' ? parsed.sub.trim() : '',
         detail: typeof parsed.detail === 'string' ? parsed.detail.trim() : '',
         isElectronic: Boolean(parsed.isElectronic),
+        ...(courses.length > 0 ? { courses } : {}),
       },
       description: content.slice(match[0].length),
     };
@@ -83,8 +121,129 @@ export interface ItemClassificationResult {
   minor: string;
   sub: string;
   isElectronic: boolean;
+  courses: FoodCourse[];
   source: 'wiki' | 'wiktionary' | 'fallback';
   wikiTitle?: string;
+}
+
+/**
+ * 요리·음식·음료에 대해 해당하는 코스/종류 분류(오르되브르, 메인, 수프, 고기요리, 생선요리, 디저트, 드링크)를 자동 판별합니다.
+ */
+export function inferFoodCourses(
+  rawTitle: string,
+  major: string,
+  categories: string[] = [],
+  extraText = ''
+): FoodCourse[] {
+  if (!isFoodOrDrinkCategory(major, categories.join(' '))) {
+    return [];
+  }
+
+  const title = rawTitle.trim().toLowerCase();
+  const catText = categories.join(' ').toLowerCase();
+  const text = `${title} ${catText} ${extraText.slice(0, 320).toLowerCase()}`;
+  const found = new Set<FoodCourse>();
+
+  // 1) 드링크
+  const isDrinkTitle =
+    /(주스|에이드|스무디|라떼|커피|아메리카노|카푸치노|에스프레소|콜라|사이다|탄산|우유|두유|식혜|수정과|생수|와인|맥주|소주|막걸리|청주|위스키|보드카|칵테일|하이볼|음료|녹차|홍차|보리차|허브차|꽃차|잎차|밀크티|담금주|발효주|증류주|과실주)$/.test(
+      title
+    ) ||
+    title === '물' ||
+    title === '차' ||
+    title === '술' ||
+    (title.length >= 2 &&
+      title.endsWith('차') &&
+      !/자동차|마차|기차|전차|열차|화물차|승합차/.test(title)) ||
+    (title.length >= 2 && title.endsWith('주') && !/우주|진주|영주|연주/.test(title));
+
+  if (
+    major === '음료·주류' ||
+    isDrinkTitle ||
+    /음료|주류|알코올 음료|발효주|증류주|혼성주|포도주|칵테일|차 \(음료\)|차류|커피/.test(catText)
+  ) {
+    found.add('드링크');
+  }
+
+  // 2) 디저트
+  if (
+    /디저트|후식|제과|제빵|과자|케이크|쿠키|비스킷|크래커|마카롱|초콜릿|브라우니|머핀|도넛|타르트|파이|와플|팬케이크|크레페|티라미수|푸딩|슈크림|사탕|캔디|젤리|아이스크림|빙수|젤라토|샤베트|소르베|카스텔라|식빵|바게트|크루아상|베이글|단팥빵|소보로빵|떡|송편|인절미|백설기|찹쌀떡|경단|호떡|붕어빵|약과|한과|양갱|강정|츄러스|잼|마멀레이드|조청|물엿|시럽|꿀|과일청|꽃청|레몬청|유자청/.test(
+      text
+    ) ||
+    title === '빵' ||
+    title === '떡' ||
+    (title.length >= 2 && /(빵|떡|잼|청)$/.test(title) && !/관청|경찰청/.test(title))
+  ) {
+    found.add('디저트');
+  }
+
+  // 3) 오르되브르 (전채·에피타이저·샐러드·반찬·핑거푸드)
+  if (
+    /오르되브르|전채|에피타이저|애피타이저|샐러드|카르파초|카나페|타파스|브루스케타|부르스케타|핑거푸드|전식|김치|깍두기|반찬|나물|무침|장아찌|절임|피클|생채|겉절이|냉채|편육|육회|카프레제/.test(
+      text
+    )
+  ) {
+    found.add('오르되브르');
+  }
+
+  // 4) 수프 (수프·스튜·국·탕·찌개·전골·죽)
+  if (
+    /수프|스프|스튜|포타주|콩소메|차우더|비스크|국물 요리|찌개|전골|미소국|국밥|해장국|설렁탕|곰탕|갈비탕|삼계탕|육개장|매운탕|알탕|어묵탕|감자탕|미역국|콩나물국|된장국|떡국|만둣국|샤브샤브|훠궈|부대찌개|된장찌개|김치찌개|순두부찌개|소고기죽|전복죽|호박죽|팥죽|닭죽/.test(
+      text
+    ) ||
+    title === '국' ||
+    title === '탕' ||
+    title === '죽' ||
+    (title.length >= 2 &&
+      /(국|탕|찌개|죽|수프|스프)$/.test(title) &&
+      !/왕국|제국|약국|우체국|한국|중국|미국|영국|프랑스국/.test(title))
+  ) {
+    found.add('수프');
+  }
+
+  // 5) 고기요리
+  if (
+    /고기 요리|육류 요리|육류|소고기|쇠고기|돼지고기|닭고기|오리고기|양고기|말고기|스테이크|불고기|갈비|삼겹살|목살|항정살|제육|돈가스|돈까스|치킨|통닭|닭갈비|찜닭|족발|보쌈|수육|바비큐|바베큐|로스트비프|함박|햄버거|육회|삼계탕|갈비탕|설렁탕|곰탕|육개장|순대|소시지|베이컨|장조림|탕수육|깐풍기|유린기|양꼬치|꼬치구이|닭강정|닭볶음탕/.test(
+      text
+    ) &&
+    !/연어\s*스테이크|참치\s*스테이크|생선\s*스테이크/.test(title)
+  ) {
+    found.add('고기요리');
+  }
+
+  // 6) 생선요리 (생선·해산물 요리)
+  if (
+    /생선 요리|해산물 요리|어류 요리|생선회|초밥|스시|사시미|고등어|참치|다랑어|연어|광어|우럭|갈치|장어|명태|동태|코다리|대구|꽁치|조기|굴비|전어|도미|방어|가자미|오징어|문어|낙지|주꾸미|새우|꽃게|대게|랍스터|전복|조개|홍합|바지락|해물|매운탕|알탕|생선구이|생선조림|생선가스|아귀찜|해물찜|해물파전|피시 앤드 칩스|어묵/.test(
+      text
+    ) ||
+    title === '회' ||
+    (title.length >= 2 && /(회|초밥|구이)$/.test(title) && /생선|연어|고등어|갈치|장어|참치|광어|우럭|방어|전어|도미|오징어/.test(title))
+  ) {
+    found.add('생선요리');
+  }
+
+  // 7) 메인 (주식·주요리)
+  const isMainExplicit =
+    /메인|주요리|주식|아시아 요리|쌀 요리|면 요리|국수|라면|라멘|우동|칼국수|냉면|쌀국수|소바|파스타|스파게티|리조또|피자|햄버거|버거|샌드위치|브리또|부리또|타코|카레|짜장면|짬뽕|오므라이스|떡볶이|만두|교자|덮밥|비빔밥|볶음밥|김밥|초밥|스시|주먹밥|도시락|스테이크|불고기|갈비|삼겹살|돈가스|돈까스|치킨|제육|보쌈|족발|수육|탕수육|갈비탕|삼계탕|국밥|전골|샤브샤브|생선구이|생선조림|아귀찜/.test(
+      text
+    ) ||
+    title === '밥' ||
+    (title.length >= 2 && /밥$/.test(title));
+
+  if (isMainExplicit) {
+    found.add('메인');
+  } else if (
+    major === '음식·요리' &&
+    !found.has('드링크') &&
+    !found.has('디저트') &&
+    !found.has('오르되브르') &&
+    !found.has('수프') &&
+    (found.has('고기요리') || found.has('생선요리') || /요리/.test(catText))
+  ) {
+    found.add('메인');
+  }
+
+  return FOOD_COURSE_LIST.filter((c) => found.has(c));
 }
 
 export function isMedicalOrChemicalCategory(major: string, minor: string): boolean {
@@ -674,11 +833,18 @@ function classifyFromWikiData(
       bestRule.major,
       bestRule.keywords
     );
+    const courses = inferFoodCourses(
+      originalQuery || articleTitle,
+      bestRule.major,
+      cleanedCats,
+      `${description} ${extract}`
+    );
     return {
       major: bestRule.major,
       minor,
       sub,
       isElectronic: Boolean(bestRule.isElectronicDefault || isElectronic),
+      courses,
       source,
       wikiTitle: articleTitle,
     };
@@ -686,11 +852,18 @@ function classifyFromWikiData(
 
   // 2) 대영역 규칙에 안 걸려도 위키백과 문서에 유효한 분류가 있으면 위키 분류 자체를 그대로 사용!
   if (cleanedCats.length > 0) {
+    const courses = inferFoodCourses(
+      originalQuery || articleTitle,
+      cleanedCats[0],
+      cleanedCats,
+      `${description} ${extract}`
+    );
     return {
       major: cleanedCats[0],
       minor: cleanedCats[1] ?? '',
       sub: cleanedCats[2] ?? '',
       isElectronic,
+      courses,
       source,
       wikiTitle: articleTitle,
     };
@@ -906,10 +1079,10 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
 
   // 판타지·신조어 접미사 규칙
   if (/포션|회복약|영약|물약|치료약|해독제|비약|엘릭서|독약|맹독|극약/.test(clean)) {
-    return { major: '화학·의약품', minor: '의약품', sub: '물약·비약', isElectronic: false, source: 'fallback' };
+    return { major: '화학·의약품', minor: '의약품', sub: '물약·비약', isElectronic: false, courses: [], source: 'fallback' };
   }
   if (/마나석|마정석|영석|정령석|광석|광물|원석|주괴|잉곳/.test(clean)) {
-    return { major: '소재·광물', minor: '광물', sub: '', isElectronic: false, source: 'fallback' };
+    return { major: '소재·광물', minor: '광물', sub: '', isElectronic: false, courses: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
@@ -922,19 +1095,19 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
       clean.endsWith('완드') ||
       clean.endsWith('망치'))
   ) {
-    return { major: '무기·방어구', minor: '근접 무기', sub: '', isElectronic, source: 'fallback' };
+    return { major: '무기·방어구', minor: '근접 무기', sub: '', isElectronic, courses: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
     (clean.endsWith('총') || clean.endsWith('활') || clean.endsWith('석궁') || clean.endsWith('화살'))
   ) {
-    return { major: '무기·방어구', minor: '원거리 무기', sub: '', isElectronic, source: 'fallback' };
+    return { major: '무기·방어구', minor: '원거리 무기', sub: '', isElectronic, courses: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
     (clean.endsWith('갑옷') || clean.endsWith('방패') || clean.endsWith('투구') || clean.endsWith('아머'))
   ) {
-    return { major: '무기·방어구', minor: '방어구', sub: '', isElectronic, source: 'fallback' };
+    return { major: '무기·방어구', minor: '방어구', sub: '', isElectronic, courses: [], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
@@ -959,7 +1132,8 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
     !clean.endsWith('관청') &&
     !clean.endsWith('경찰청')
   ) {
-    return { major: '음식·요리', minor: '요리', sub: '', isElectronic: false, source: 'fallback' };
+    const courses = inferFoodCourses(rawTitle, '음식·요리');
+    return { major: '음식·요리', minor: '요리', sub: '', isElectronic: false, courses, source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
@@ -979,7 +1153,7 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
     !clean.endsWith('영주')
   ) {
     const minor = clean.endsWith('주') ? '주류' : clean.endsWith('차') ? '차' : '음료';
-    return { major: '음료·주류', minor, sub: '', isElectronic: false, source: 'fallback' };
+    return { major: '음료·주류', minor, sub: '', isElectronic: false, courses: ['드링크'], source: 'fallback' };
   }
   if (
     clean.length >= 2 &&
@@ -988,10 +1162,10 @@ function inferOfflineFallbackClassification(rawTitle: string): ItemClassificatio
     !clean.endsWith('행복') &&
     !clean.endsWith('축복')
   ) {
-    return { major: '의류·패션', minor: '의류', sub: '', isElectronic: false, source: 'fallback' };
+    return { major: '의류·패션', minor: '의류', sub: '', isElectronic: false, courses: [], source: 'fallback' };
   }
   if (isElectronic) {
-    return { major: '전자·정보기기', minor: '전자기기', sub: '', isElectronic: true, source: 'fallback' };
+    return { major: '전자·정보기기', minor: '전자기기', sub: '', isElectronic: true, courses: [], source: 'fallback' };
   }
 
   return null;

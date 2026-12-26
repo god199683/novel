@@ -9,15 +9,20 @@ import {
   Package,
   SlidersHorizontal,
   Sparkles,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
 import {
   DEFAULT_ITEM_META,
   findLocalMedicalItemDescription,
+  FOOD_COURSE_LIST,
+  isFoodOrDrinkCategory,
   isMedicalOrChemicalCategory,
   ITEM_MAJOR_LIST,
   lookupItemClassification,
   lookupMedicalItemDescription,
+  normalizeFoodCourses,
+  type FoodCourse,
   type ItemClassificationResult,
   type ItemMeta,
 } from '../lib/itemUtils';
@@ -52,11 +57,15 @@ export function ItemEntryEditor({
   const [sub, setSub] = useState(base.sub);
   const [detail, setDetail] = useState(base.detail);
   const [isElectronic, setIsElectronic] = useState(base.isElectronic);
+  const [courses, setCourses] = useState<FoodCourse[]>(() => normalizeFoodCourses(base.courses));
   const [title, setTitle] = useState(mode === 'edit' ? initialTitle : '');
   const [description, setDescription] = useState(mode === 'edit' ? initialDescription : '');
 
   const [showCategoryEditor, setShowCategoryEditor] = useState(false);
   const [manualCategory, setManualCategory] = useState(mode === 'edit');
+  const [manualCourses, setManualCourses] = useState(
+    mode === 'edit' && normalizeFoodCourses(base.courses).length > 0
+  );
   const [manualDescription, setManualDescription] = useState(
     mode === 'edit' && initialDescription.trim().length > 0
   );
@@ -77,10 +86,13 @@ export function ItemEntryEditor({
     setSub(next.sub);
     setDetail(next.detail);
     setIsElectronic(next.isElectronic);
+    const nextCourses = normalizeFoodCourses(next.courses);
+    setCourses(nextCourses);
     setTitle(mode === 'edit' ? initialTitle : '');
     setDescription(mode === 'edit' ? initialDescription : '');
     setShowCategoryEditor(false);
     setManualCategory(mode === 'edit');
+    setManualCourses(mode === 'edit' && nextCourses.length > 0);
     setManualDescription(mode === 'edit' && initialDescription.trim().length > 0);
     setAutoSource(null);
     setLookingUp(false);
@@ -103,12 +115,16 @@ export function ItemEntryEditor({
 
   const applyClassificationResult = (
     matched: ItemClassificationResult,
-    classifiedTitle: string
+    classifiedTitle: string,
+    force = false
   ) => {
     setMajor(matched.major);
     setMinor(matched.minor);
     setSub(matched.sub);
     setIsElectronic(matched.isElectronic);
+    if (force || !manualCourses) {
+      setCourses(normalizeFoodCourses(matched.courses));
+    }
     setAutoSource(matched.source);
     lastClassifiedTitleRef.current = classifiedTitle;
   };
@@ -118,8 +134,18 @@ export function ItemEntryEditor({
     setMinor(DEFAULT_ITEM_META.minor);
     setSub(DEFAULT_ITEM_META.sub);
     setIsElectronic(DEFAULT_ITEM_META.isElectronic);
+    if (!manualCourses) setCourses([]);
     setAutoSource(null);
     lastClassifiedTitleRef.current = '';
+  };
+
+  const toggleCourse = (course: FoodCourse) => {
+    setManualCourses(true);
+    setCourses((prev) =>
+      prev.includes(course)
+        ? prev.filter((c) => c !== course)
+        : normalizeFoodCourses([...prev, course])
+    );
   };
 
   const runWikiAutoClassify = async (rawTitle: string, force = false) => {
@@ -131,8 +157,11 @@ export function ItemEntryEditor({
       const result = await lookupItemClassification(clean);
       if (seq !== lookupSeqRef.current) return;
       if (result) {
-        applyClassificationResult(result, clean);
-        if (force) setManualCategory(false);
+        applyClassificationResult(result, clean, force);
+        if (force) {
+          setManualCategory(false);
+          setManualCourses(false);
+        }
         // 화학·의약품(약품·위험물·응급도구)이면 안전·사용법 설명도 자동 채우기
         if (
           isMedicalOrChemicalCategory(result.major, result.minor) &&
@@ -236,6 +265,7 @@ export function ItemEntryEditor({
     let finalMinor = minor.trim();
     let finalSub = sub.trim();
     let finalElectronic = isElectronic;
+    let finalCourses = normalizeFoodCourses(courses);
     let finalDescription = description;
 
     // 제목 입력 직후 바로 Enter 저장해도 위키백과 자동 분류 완료 후 저장
@@ -248,6 +278,9 @@ export function ItemEntryEditor({
           finalMinor = result.minor;
           finalSub = result.sub;
           finalElectronic = result.isElectronic;
+          if (!manualCourses) {
+            finalCourses = normalizeFoodCourses(result.courses);
+          }
           applyClassificationResult(result, cleanTitle);
 
           if (
@@ -275,12 +308,14 @@ export function ItemEntryEditor({
         sub: finalSub,
         detail: detail.trim(),
         isElectronic: finalElectronic,
+        ...(finalCourses.length > 0 ? { courses: finalCourses } : {}),
       },
       description: finalDescription,
     });
   };
 
   const busy = saving || resolvingOnSubmit;
+  const isFoodLike = isFoodOrDrinkCategory(major, minor) || courses.length > 0;
   const hasClassifiedPath = Boolean(autoSource || manualCategory || (mode === 'edit' && major));
   const sourceTagLabel = manualCategory
     ? '수동'
@@ -370,6 +405,11 @@ export function ItemEntryEditor({
                   전자기기
                 </span>
               )}
+              {courses.map((course) => (
+                <span key={course} className="item-course-badge">
+                  {course}
+                </span>
+              ))}
               <span className="item-auto-class-tag">{sourceTagLabel}</span>
             </>
           ) : title.trim() ? (
@@ -395,6 +435,34 @@ export function ItemEntryEditor({
           {showCategoryEditor ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         </button>
       </div>
+
+      {/* 2-1. 요리·음식·음료일 때 자동 선택 및 중복 선택 가능한 7종 요리 분류 바 */}
+      {isFoodLike && (
+        <div className="item-course-strip" role="group" aria-label="요리 분류 선택">
+          <span className="item-course-strip-label">
+            <UtensilsCrossed size={12} />
+            요리 분류
+          </span>
+          <div className="item-course-chips">
+            {FOOD_COURSE_LIST.map((course) => {
+              const active = courses.includes(course);
+              return (
+                <button
+                  key={course}
+                  type="button"
+                  aria-pressed={active}
+                  className={`item-course-chip ${active ? 'is-active' : ''}`}
+                  onClick={() => toggleCourse(course)}
+                  disabled={busy}
+                >
+                  {active && <Check size={10} strokeWidth={2.8} />}
+                  <span>{course}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 3. 필요할 때만 펼쳐지는 분류 직접 수정 패널 */}
       {showCategoryEditor && (
@@ -512,6 +580,32 @@ export function ItemEntryEditor({
               disabled={busy}
             />
           </div>
+
+          {!isFoodLike && (
+            <div className="field">
+              <label>
+                요리 분류 <span className="field-inline-hint">(요리·음료일 때 해당 항목 중복 선택)</span>
+              </label>
+              <div className="item-course-chips">
+                {FOOD_COURSE_LIST.map((course) => {
+                  const active = courses.includes(course);
+                  return (
+                    <button
+                      key={course}
+                      type="button"
+                      aria-pressed={active}
+                      className={`item-course-chip ${active ? 'is-active' : ''}`}
+                      onClick={() => toggleCourse(course)}
+                      disabled={busy}
+                    >
+                      {active && <Check size={10} strokeWidth={2.8} />}
+                      <span>{course}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

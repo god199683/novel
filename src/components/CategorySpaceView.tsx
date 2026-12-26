@@ -109,10 +109,12 @@ import {
   type CreatureRealm,
 } from '../lib/creatureUtils';
 import {
+  FOOD_COURSE_LIST,
   groupItemEntries,
   ITEM_MAJOR_LIST,
   parseItemContent,
   serializeItemContent,
+  type FoodCourse,
   type ItemMeta,
 } from '../lib/itemUtils';
 import {
@@ -235,6 +237,7 @@ export function CategorySpaceView() {
     useState<CreatureHabitatFilter>('all');
   const [itemMajorFilter, setItemMajorFilter] = useState<string>('all');
   const [itemMinorFilter, setItemMinorFilter] = useState<string>('all');
+  const [itemCourseFilter, setItemCourseFilter] = useState<'all' | FoodCourse>('all');
   const [itemElectronicOnly, setItemElectronicOnly] = useState(false);
   const [placeViewMode, setPlaceViewMode] = useState<'map' | 'list'>('map');
   const [mapExpanded, setMapExpanded] = useState(false);
@@ -405,6 +408,7 @@ export function CategorySpaceView() {
     setCreatureHabitatFilter('all');
     setItemMajorFilter('all');
     setItemMinorFilter('all');
+    setItemCourseFilter('all');
     setItemElectronicOnly(false);
     setPlaceTypeFilter('all');
     setMapExpanded(false);
@@ -586,6 +590,12 @@ export function CategorySpaceView() {
         if (itemElectronicOnly && !parsed.meta?.isElectronic) {
           return false;
         }
+        if (
+          itemCourseFilter !== 'all' &&
+          !(parsed.meta?.courses ?? []).includes(itemCourseFilter)
+        ) {
+          return false;
+        }
       }
 
       if (isPlaceCategory && placeTypeFilter !== 'all') {
@@ -646,6 +656,7 @@ export function CategorySpaceView() {
     isItemCategory,
     itemMajorFilter,
     itemMinorFilter,
+    itemCourseFilter,
     itemElectronicOnly,
     isPlaceCategory,
     placeTypeFilter,
@@ -2410,6 +2421,19 @@ export function CategorySpaceView() {
                       ))}
                     </select>
                   )}
+                  <select
+                    className="select-input relation-filter-select"
+                    value={itemCourseFilter}
+                    onChange={(e) => setItemCourseFilter(e.target.value as 'all' | FoodCourse)}
+                    aria-label="요리 분류 필터"
+                  >
+                    <option value="all">요리: 전체</option>
+                    {FOOD_COURSE_LIST.map((course) => (
+                      <option key={course} value={course}>
+                        {course}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
                     className={`relation-filter-toggle-btn ${itemElectronicOnly ? 'is-active' : ''}`}
@@ -3737,11 +3761,19 @@ export function CategorySpaceView() {
                                                       </span>
                                                     )}
                                                   </div>
-                                                  {meta?.isElectronic && (
-                                                    <span className="ability-trigger-badge is-active">
-                                                      전자
-                                                    </span>
-                                                  )}
+                                                  <div className="item-list-badges">
+                                                    {meta?.courses &&
+                                                      meta.courses.map((course) => (
+                                                        <span key={course} className="item-course-badge">
+                                                          {course}
+                                                        </span>
+                                                      ))}
+                                                    {meta?.isElectronic && (
+                                                      <span className="ability-trigger-badge is-active">
+                                                        전자
+                                                      </span>
+                                                    )}
+                                                  </div>
                                                 </div>
                                               </div>
                                             );
