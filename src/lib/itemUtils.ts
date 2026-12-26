@@ -888,6 +888,15 @@ const ITEM_CLASSIFICATION_RULES: ItemRule[] = [
   },
   {
     keywords: [
+      '밥',
+      '쌀밥',
+      '흰밥',
+      '현미밥',
+      '잡곡밥',
+      '보리밥',
+      '콩밥',
+      '누룽지',
+      '도시락',
       '브리또',
       '부리또',
       '타코',
@@ -950,10 +959,92 @@ const ITEM_CLASSIFICATION_RULES: ItemRule[] = [
       '교자',
       '계란말이',
       '오믈렛',
+      '김치',
+      '배추김치',
+      '깍두기',
+      '총각김치',
+      '반찬',
+      '나물',
+      '장조림',
+      '불고기덮밥',
+      '알밥',
+      '전골',
+      '샤브샤브',
+      '훠궈',
+      '구이',
+      '조림',
+      '볶음',
+      '찜',
     ],
     major: '음식',
     minor: '메인/고기·생선',
     sub: '',
+  },
+  {
+    keywords: ['국', '탕', '찌개'],
+    major: '음식',
+    minor: '메인/수프',
+    sub: '국/탕',
+  },
+  {
+    keywords: ['차'],
+    major: '음식',
+    minor: '드링크',
+    sub: '차류',
+  },
+  {
+    keywords: ['약', '알약', '가루약', '한약', '보약'],
+    major: '물품',
+    minor: '의학용품',
+    sub: '약품',
+  },
+  {
+    keywords: ['옷', '외투', '겉옷', '상의', '하의'],
+    major: '의류',
+    minor: '상하의',
+    sub: '',
+  },
+  {
+    keywords: ['신'],
+    major: '의류',
+    minor: '액세서리',
+    sub: '물품',
+  },
+  {
+    keywords: ['잔', '병', '물병', '텀블러', '보온병', '주전자'],
+    major: '물품',
+    minor: '주방용품',
+    sub: '식기',
+  },
+  {
+    keywords: ['솥', '가마솥', '팬', '웍', '강판'],
+    major: '물품',
+    minor: '주방용품',
+    sub: '조리도구',
+  },
+  {
+    keywords: ['완드'],
+    major: '물품',
+    minor: '전투용품',
+    sub: '근접 무기',
+  },
+  {
+    keywords: ['철', '금', '은', '구리', '청동', '돌', '나무', '옥', '수정', '보석', '석유'],
+    major: '제작재료',
+    minor: '자연물',
+    sub: '건축/공예/산업/토목',
+  },
+  {
+    keywords: ['실', '천', '솜', '털', '가죽', '끈', '줄', '못', '나사', '볼트', '너트', '책', '노트', '향', '초', '양초'],
+    major: '제작재료',
+    minor: '제작품/합성',
+    sub: '공예/문구/산업/인쇄',
+  },
+  {
+    keywords: ['톱', '삽', '낫', '괭이', '호미', '드라이버', '스패너', '렌치', '펜치', '니퍼', '드릴'],
+    major: '제작재료',
+    minor: '제작품/합성',
+    sub: '건축/토목',
   },
   {
     keywords: ['고추기름', '라유', '참기름', '들기름', '식용유', '올리브유', '올리브오일', '카놀라유', '포도씨유', '해바라기유', '버터', '마가린', '라드'],
@@ -1688,7 +1779,22 @@ export function inferItemClassification(rawTitle: string): ItemClassificationRes
     }
   }
 
-  // 4) 접미사 패턴 규칙 (신조어·창작 물품명 자동 분류: 예 "장미꽃잼", "별빛청", "은빛잎차", "마력검")
+  // 4) 접미사 패턴 규칙 (신조어·창작 물품명 자동 분류: 예 "장미꽃잼", "별빛청", "은빛잎차", "마력검", "계란밥")
+  if (clean.endsWith('밥') && clean.length >= 2) {
+    return { major: '음식', minor: '메인/고기·생선', sub: '', isElectronic: false };
+  }
+  if ((clean.endsWith('빵') || clean.endsWith('떡') || clean.endsWith('케이크') || clean.endsWith('쿠키') || clean.endsWith('파이')) && clean.length >= 2) {
+    return { major: '음식', minor: '디저트', sub: '제과', isElectronic: false };
+  }
+  if ((clean.endsWith('구이') || clean.endsWith('볶음') || clean.endsWith('조림') || clean.endsWith('무침') || clean.endsWith('나물') || clean.endsWith('김치') || clean.endsWith('전골') || clean.endsWith('덮밥')) && clean.length >= 2) {
+    return { major: '음식', minor: '메인/고기·생선', sub: '', isElectronic: false };
+  }
+  if ((clean.endsWith('주스') || clean.endsWith('에이드') || clean.endsWith('라떼') || clean.endsWith('스무디') || clean.endsWith('우유')) && clean.length >= 2) {
+    return { major: '음식', minor: '드링크', sub: '음료', isElectronic: false };
+  }
+  if ((clean.endsWith('소스') || clean.endsWith('가루') || clean.endsWith('식초') || clean.endsWith('간장')) && clean.length >= 2) {
+    return { major: '음식', minor: '재료', sub: '소스류', isElectronic: false };
+  }
   if (clean.endsWith('잼') && clean.length >= 2) {
     return { major: '음식', minor: '디저트/재료', sub: '잼', isElectronic: false };
   }
@@ -2327,7 +2433,9 @@ export async function lookupItemClassification(
   const local = inferItemClassification(clean);
   if (local) return { ...local, source: 'local' };
 
-  if (clean.length < 2) return null;
+  // 완성형 한글 1글자(예: "닻", "쇠") 이상이면 백과 조회 허용 (미완성 자모 "ㅂ", "ㅏ" 제외)
+  const isSearchable = (clean.length >= 2 || /^[가-힣]$/.test(clean)) && !/[ㄱ-ㅎㅏ-ㅣ]/.test(clean);
+  if (!isSearchable) return null;
 
   // 2) 세션 캐시 확인
   const cacheKey = clean.toLowerCase();

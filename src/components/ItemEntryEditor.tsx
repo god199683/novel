@@ -217,9 +217,11 @@ export function ItemEntryEditor({
     }
 
     // 2) 사전에 없는 단어는 450ms 후 위키백과·위키낱말사전 자동 분류 (+ 의학용품일 때 설명 자동 채우기)
+    const isSearchable =
+      (clean.length >= 2 || /^[가-힣]$/.test(clean)) && !/[ㄱ-ㅎㅏ-ㅣ]/.test(clean);
     if (!manualCategory) {
       setAutoSource(null);
-      if (clean.length >= 2) {
+      if (isSearchable) {
         debounceRef.current = window.setTimeout(() => {
           void runAsyncAutoClassify(clean, false);
         }, 450);
