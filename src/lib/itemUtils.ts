@@ -949,7 +949,7 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
 ];
 
 const WIKI_NOISE_CATEGORY_REGEX =
-  /동음이의어|동명이인|토막글|넘겨주기|위키백과|위키데이터|출처|정비|삭제|보호|외래어|한자어|차용어|고유어|신조어|약어|준말|어휘|세기|연도|년대|시대|역사$|문화$|기원|발명품|도입|출시|설치$|폐지$|유행$|브랜드|기업|제조사|상표|인물|작가|가수|배우|영화|드라마|노래|음반|만화|애니메이션|비디오 게임$|소설$|웹툰|광고|신원|인간 관계|해부학|생리학|클라우드 클라이언트|운영 체제|소프트웨어$|프로토콜|목록$|별\s*분류|위키미디어|한국어|영어|일본어|중국어|프랑스어|독일어/;
+  /동음이의어|동명이인|토막글|넘겨주기|위키백과|위키데이터|출처|정비|삭제|보호|외래어|한자어|차용어|고유어|신조어|약어|준말|어휘|세기|연도|년대|시대|역사$|문화$|기원|발명품|도입|출시|설치$|폐지$|유행$|맛의 방주|등재 음식|문화유산|브랜드|기업|제조사|상표|인물|작가|가수|배우|영화|드라마|노래|음반|만화|애니메이션|비디오 게임$|소설$|웹툰|광고|신원|인간 관계|해부학|생리학|클라우드 클라이언트|운영 체제|소프트웨어$|프로토콜|목록$|별\s*분류|위키미디어|한국어|영어|일본어|중국어|프랑스어|독일어/;
 
 const WIKI_CATEGORY_LABEL_REWRITE: Record<string, string> = {
   문방구: '사무·문구용품',
@@ -1051,11 +1051,15 @@ function pickMinorAndSubFromWikiCategories(
   });
 
   const minor = scored[0]?.cat ?? '';
+  const minorNoCountry = minor.replace(/^(한국|일본|중국|미국|프랑스|이탈리아|영국|독일|아시아|유럽)의\s+/, '');
   const subCandidate = scored.slice(1).find((item) => {
     const low = item.cat.toLowerCase();
     const minLow = minor.toLowerCase();
     // 대분류와 무관한 다른 영역 분류(예: 우산의 '장신구')가 소분류로 딸려오지 않도록 관련도 > 0 우선
     if (scored[0].score > 0 && item.score === 0) return false;
+    // '한국의 조미료 > 중국의 조미료', '한국의 술 > 일본의 술'처럼 국가명만 다른 동일 분류 중복 방지
+    const itemNoCountry = item.cat.replace(/^(한국|일본|중국|미국|프랑스|이탈리아|영국|독일|아시아|유럽)의\s+/, '');
+    if (minorNoCountry && itemNoCountry === minorNoCountry) return false;
     return low !== minLow && !majorParts.includes(low);
   });
 
@@ -1288,12 +1292,23 @@ function classifyFromWikiData(
       bestRule.major === '의류·패션' &&
       (Boolean(titleAccessorySlot) ||
         /장신구|액세서리|보석류/.test(`${minor} ${sub} ${catText}`));
+    const isSweetenerTitle =
+      /^(물엿|조청|쌀조청|올리고당|시럽|메이플시럽|설탕|흑설탕|백설탕|꿀|벌꿀|아카시아꿀)$/.test(
+        (originalQuery || articleTitle).trim()
+      );
+    let finalMajor: string = bestRule.major;
+
     if (isAccessoryCategory) {
       minor = '장신구';
       sub =
         titleAccessorySlot ??
         inferAccessorySlot(originalQuery || articleTitle, `${catText} ${descText} ${introText}`) ??
         '물품';
+    } else if (isSweetenerTitle) {
+      // 위키에서 물엿→엿(곡물 요리), 조청→쌀 요리, 꿀→비목재 임산물 등으로 흩어지는 감미료·당류를 깔끔하게 통일
+      finalMajor = '음식·요리';
+      minor = '조미료·감미료';
+      sub = '당류·시럽';
     } else {
       // 위키 분류가 문서명과 같아서 중분류가 비었을 때 자연스러운 중분류 보완
       if (!minor) {
@@ -1322,18 +1337,18 @@ function classifyFromWikiData(
 
     const courses = inferFoodCourses(
       originalQuery || articleTitle,
-      bestRule.major,
+      finalMajor,
       cleanedCats,
       `${description} ${extract}`
     );
     const rooms = inferInteriorRooms(
       originalQuery || articleTitle,
-      bestRule.major,
+      finalMajor,
       cleanedCats,
       `${description} ${extract}`
     );
     return {
-      major: bestRule.major,
+      major: finalMajor,
       minor,
       sub,
       isElectronic: Boolean(bestRule.isElectronicDefault || isElectronic),
