@@ -336,6 +336,9 @@ const WIKI_ITEM_CACHE = new Map<string, ItemClassificationResult | null>();
 
 const ELECTRONIC_HINT_PREFIXES = ['전자', '전기', '스마트', '전동', '디지털', '무선', '자동'];
 
+const ELECTRONIC_TITLE_REGEX =
+  /로봇|에어컨|냉장고|세탁기|건조기|청소기|선풍기|가습기|제습기|공기청정기|전자레인지|오븐|에어프라이어|밥솥|전기포트|커피포트|커피머신|토스터|믹서기|블렌더|드라이기|고데기|다리미|비데|정수기|인덕션|히터|난로|전화기|전화$|핸드폰|휴대폰|스마트폰|태블릿|노트북|컴퓨터|모니터|키보드|마우스|프린터|스캐너|공유기|이어폰|에어팟|헤드폰|헤드셋|스피커|마이크|카메라|캠코더|라디오|텔레비전|^tv$|프로젝터|조명|전등|형광등|스탠드|무드등|초인종|도어벨|도어락|충전기|보조배터리|멀티탭|콘센트|드론|스마트워치|게임기/;
+
 const ELECTRONIC_WIKI_HINTS = [
   '전자기기',
   '전자 기기',
@@ -344,15 +347,23 @@ const ELECTRONIC_WIKI_HINTS = [
   '가전제품',
   '가전 제품',
   '전기 제품',
+  '전기 신호',
+  '전기신호',
   '정보 기기',
   '정보기기',
   '통신 기기',
+  '이동통신',
+  '무선망',
+  '무선주파수',
   '휴대 전화',
   '휴대전화',
+  '전화기',
   '스마트폰',
   '컴퓨터',
   '음향 기기',
   '영상 기기',
+  '로봇공학',
+  '프로그래밍',
   '전동',
   '배터리로 작동',
   '전기를 이용',
@@ -360,6 +371,7 @@ const ELECTRONIC_WIKI_HINTS = [
   '디지털 기기',
   '반도체',
   '게임기',
+  '도어벨',
 ];
 
 interface WikiDomainRule {
@@ -387,6 +399,12 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
       '가전 제품',
       '휴대 전화',
       '휴대전화',
+      '핸드폰',
+      '휴대폰',
+      '전화기',
+      '이동통신',
+      '무선망',
+      '화상 통화',
       '스마트폰',
       '컴퓨터',
       '통신 기기',
@@ -398,6 +416,10 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
       '비디오 게임 콘솔',
       '오디오',
       '전자 공학',
+      '로봇공학',
+      '로봇',
+      '도어벨',
+      '초인종',
       '배터리',
       '충전기',
       '가전',
@@ -451,10 +473,11 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
       '냉병기',
       '근접 무기',
       '원거리 무기',
-      '화기',
       '총기',
       '소총',
       '권총',
+      '기관총',
+      '산탄총',
       '화포',
       '대포',
       '활',
@@ -1036,6 +1059,7 @@ function classifyFromWikiData(
 
   const isElectronic =
     ELECTRONIC_HINT_PREFIXES.some((p) => originalQuery.toLowerCase().includes(p)) ||
+    ELECTRONIC_TITLE_REGEX.test(originalQuery.trim().toLowerCase()) ||
     ELECTRONIC_WIKI_HINTS.some((kw) => combined.includes(kw));
 
   let bestRule: WikiDomainRule | null = null;
@@ -1087,13 +1111,30 @@ function classifyFromWikiData(
         titleAccessorySlot ??
         inferAccessorySlot(originalQuery || articleTitle, `${catText} ${descText} ${introText}`) ??
         '물품';
-    } else if (!sub) {
-      sub = inferMissingSubCategory(
-        originalQuery || articleTitle,
-        bestRule.major,
-        minor,
-        `${catText} ${descText} ${introText}`
-      );
+    } else {
+      // 위키 분류가 문서명과 같아서 중분류가 비었을 때 자연스러운 중분류 보완
+      if (!minor) {
+        if (bestRule.major === '전자·정보기기') {
+          if (/전화|핸드폰|휴대폰|스마트폰|통신/.test(combined)) minor = '통신기기';
+          else if (/로봇/.test(combined)) minor = '로봇·자동화';
+          else if (/초인종|도어벨|도어락|가전|냉장고|세탁기|에어컨/.test(combined)) minor = '생활가전';
+          else minor = '전자기기';
+        } else if (bestRule.major === '가구·인테리어') {
+          if (/조명|전등|형광등|스탠드|무드등/.test(combined)) minor = '조명';
+          else if (/욕실|샤워|세면|욕조|변기/.test(combined)) minor = '욕실용품';
+          else minor = '가구';
+        } else {
+          minor = normalizeWikiCategoryLabel(articleTitle) || bestRule.major.split('·')[0];
+        }
+      }
+      if (!sub) {
+        sub = inferMissingSubCategory(
+          originalQuery || articleTitle,
+          bestRule.major,
+          minor,
+          `${catText} ${descText} ${introText}`
+        );
+      }
     }
 
     const courses = inferFoodCourses(
