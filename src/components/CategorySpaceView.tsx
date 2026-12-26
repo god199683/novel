@@ -1036,26 +1036,48 @@ export function CategorySpaceView() {
     setEditorMode('create');
   }, [isPlaceCategory, allPlaceNodes]);
 
-  // 전역 단축키: Alt + N 으로 어느 자료 공간에서나 즉시 새 항목 추가 (한글 입력 상태에서도 동작)
-  useEffect(() => {
-    const handleShortcut = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.code !== 'KeyN' && e.key.toLowerCase() !== 'n') return;
-      if (needsSchemaSetup || saving || deleting || bulkDeleting) return;
-      e.preventDefault();
-      startCreate();
-    };
-    window.addEventListener('keydown', handleShortcut);
-    return () => window.removeEventListener('keydown', handleShortcut);
-  }, [startCreate, needsSchemaSetup, saving, deleting, bulkDeleting]);
-
-  const startEdit = (entry: NovelEntry) => {
+  const startEdit = useCallback((entry: NovelEntry) => {
     setSelectedId(entry.id);
     setDraftTitle(entry.title);
     setDraftContent(entry.content);
     setError(null);
     setEditorMode('edit');
-  };
+  }, []);
+
+  // 전역 단축키: Alt + N (새 항목 추가), Alt + E (현재 항목 편집) — 한글 입력 상태에서도 동작
+  useEffect(() => {
+    const handleShortcut = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      if (needsSchemaSetup || saving || deleting || bulkDeleting) return;
+
+      if (e.code === 'KeyN' || e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        startCreate();
+        return;
+      }
+
+      if (e.code === 'KeyE' || e.key.toLowerCase() === 'e') {
+        if (editorMode !== 'view') return;
+        const targetEntry = selectedEntry ?? (isPlaceCategory ? selectedMapCreature?.entry : null);
+        if (!targetEntry) return;
+        e.preventDefault();
+        startEdit(targetEntry);
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [
+    startCreate,
+    startEdit,
+    editorMode,
+    selectedEntry,
+    isPlaceCategory,
+    selectedMapCreature,
+    needsSchemaSetup,
+    saving,
+    deleting,
+    bulkDeleting,
+  ]);
 
   const handleSelectEntry = (entry: NovelEntry) => {
     setSelectedId(entry.id);
@@ -4339,9 +4361,11 @@ export function CategorySpaceView() {
                         type="button"
                         className="btn btn-ghost btn-sm"
                         onClick={() => startEdit(selectedEntry)}
+                        title="편집 (Alt+E)"
                       >
                         <Pencil size={14} />
                         편집
+                        <kbd className="btn-kbd-hint">Alt+E</kbd>
                       </button>
                       <button
                         type="button"

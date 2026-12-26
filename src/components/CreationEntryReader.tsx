@@ -57,9 +57,15 @@ export function CreationEntryReader({
             <Pin size={14} />
             {entry.is_pinned ? '고정됨' : '상단 고정'}
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onEdit(entry)}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => onEdit(entry)}
+            title="편집 (Alt+E)"
+          >
             <Pencil size={14} />
             편집
+            <kbd className="btn-kbd-hint">Alt+E</kbd>
           </button>
           <button
             type="button"

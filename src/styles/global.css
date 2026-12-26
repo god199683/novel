@@ -6061,6 +6061,12 @@ select {
   letter-spacing: 0.02em;
 }
 
+.btn-ghost .btn-kbd-hint {
+  background: rgba(56, 130, 214, 0.09);
+  border-color: rgba(56, 130, 214, 0.22);
+  color: var(--accent);
+}
+
 .manastone-grade-badge {
   display: inline-flex;
   align-items: center;
