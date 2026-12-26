@@ -800,6 +800,10 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
       '종이·인쇄물',
       '포장',
       '포장재',
+      '상자',
+      '박스',
+      '마개',
+      '뚜껑',
       '용기',
       '생활용품',
       '일용품',
@@ -1032,25 +1036,25 @@ function inferSubFromText(text: string, major: string, minLow: string): string |
 
   switch (major) {
     case '음식·요리':
-      if (/밥|쌀|곡물|덮밥|비빔밥|볶음밥|김밥|주먹밥|도시락|누룽지/.test(text)) return pick('밥·곡물');
-      if (/국|탕|찌개|전골|수프|스프|스튜|죽/.test(text)) return pick('국·탕·수프');
-      if (/면|국수|라면|라멘|우동|파스타|스파게티|냉면|소바/.test(text)) return pick('면류');
-      if (/빵|케이크|쿠키|과자|떡|사탕|초콜릿|아이스크림|빙수|푸딩|타르트|파이|디저트|후식|잼|청/.test(text)) return pick('디저트·제과');
+      if (/^(밥|쌀)$|덮밥|비빔밥|볶음밥|김밥|주먹밥|도시락|누룽지|쌀밥|곡물|쌀 요리|아시아 요리/.test(text)) return pick('밥·곡물');
+      if (/^(국|탕|죽)$|찌개|전골|수프|스프|스튜|국물|미역국|된장국|갈비탕|삼계탕|설렁탕|매운탕|국밥/.test(text)) return pick('국·탕·수프');
+      if (/국수|라면|라멘|우동|파스타|스파게티|냉면|소바|면 요리|면류/.test(text)) return pick('면류');
+      if (/^(빵|떡)$|케이크|쿠키|과자|사탕|초콜릿|아이스크림|빙수|푸딩|타르트|파이|디저트|후식|식빵|바게트|과일잼|과일청|꽃잼|꽃청/.test(text)) return pick('디저트·제과');
       if (/김치|반찬|나물|샐러드|전채|오르되브르|절임|장아찌/.test(text)) return pick('반찬·전채');
       if (/고기|소고기|돼지고기|닭고기|스테이크|불고기|갈비|삼겹살|치킨|돈가스|돈까스/.test(text)) return pick('육류 요리');
-      if (/생선|해산물|회|초밥|스시|오징어|참치|연어|고등어|새우|조개/.test(text)) return pick('해산물 요리');
+      if (/생선|해산물|생선회|초밥|스시|오징어|참치|연어|고등어|새우|조개/.test(text)) return pick('해산물 요리');
       if (/소스|양념|조미료|식초|간장|고추장|된장|기름|오일|소금|설탕|향신료/.test(text)) return pick('양념·조미료');
       return null;
     case '음료·주류':
-      if (/맥주|와인|포도주|소주|막걸리|청주|위스키|보드카|칵테일|발효주|증류주|담금주|주류|술/.test(text)) return pick('주류');
-      if (/녹차|홍차|보리차|허브차|꽃차|잎차|차류|전통차/.test(text)) return pick('차류');
+      if (/^술$|맥주|와인|포도주|소주|막걸리|청주|위스키|보드카|칵테일|발효주|증류주|담금주|주류|알코올/.test(text)) return pick('주류');
+      if (/^차$|녹차|홍차|보리차|허브차|꽃차|잎차|차류|전통차/.test(text)) return pick('차류');
       if (/커피|아메리카노|라떼|에스프레소|카푸치노/.test(text)) return pick('커피');
-      if (/주스|에이드|스무디|콜라|사이다|탄산|우유|두유|생수|음료/.test(text)) return pick('비알코올 음료');
+      if (/^물$|주스|에이드|스무디|콜라|사이다|탄산|우유|두유|생수|음료/.test(text)) return pick('비알코올 음료');
       return null;
     case '생활용품':
-      if (/밥공기|그릇|접시|수저|숟가락|젓가락|포크|컵|잔|물병|텀블러|보온병|식기/.test(text)) return pick('식기');
-      if (/냄비|프라이팬|후라이팬|웍|솥|도마|국자|주걱|채반|조리|주방/.test(text)) return pick('조리도구');
-      if (/샴푸|린스|트리트먼트|헤어|머리빗|빗$/.test(text)) return pick('헤어용품');
+      if (/^(컵|잔)$|밥공기|그릇|접시|수저|숟가락|젓가락|포크|머그컵|종이컵|물병|텀블러|보온병|식기/.test(text)) return pick('식기');
+      if (/^(웍|솥)$|냄비|프라이팬|후라이팬|가마솥|도마|국자|주걱|채반|조리|주방/.test(text)) return pick('조리도구');
+      if (/^빗$|샴푸|린스|트리트먼트|헤어|머리빗|모발/.test(text)) return pick('헤어용품');
       if (/샤워|목욕|바디|비누|수건|타월|치약|칫솔|세안|클렌징|면도|화장|위생/.test(text)) return pick('목욕·세면');
       if (/세제|빨래|세탁|청소|빗자루|걸레|휴지통|쓰레기통/.test(text)) return pick('세탁·청소');
       if (/우산|양산|우비|레인코트|방수/.test(text)) return pick('우천·방수용품');
@@ -1075,12 +1079,12 @@ function inferSubFromText(text: string, major: string, minLow: string): string |
       if (/침대|매트리스|베개|이불|담요|쿠션|침구/.test(text)) return pick('침구류');
       if (/샤워기|세면대|욕조|변기|수전|욕실/.test(text)) return pick('욕실 설비');
       if (/조명|전등|형광등|스탠드|무드등|랜턴/.test(text)) return pick('조명 기구');
-      if (/바닥|마루|장판|타일|벽지|커튼|카펫|거울|문|창문/.test(text)) return pick('내장·장식재');
+      if (/^문$|바닥|마루|장판|타일|벽지|커튼|카펫|거울|현관문|창문/.test(text)) return pick('내장·장식재');
       return null;
     case '전자·정보기기':
-      if (/스마트폰|휴대폰|핸드폰|전화기/.test(text)) return pick('통신·휴대기기');
+      if (/스마트폰|휴대폰|핸드폰|전화기|통신/.test(text)) return pick('통신·휴대기기');
       if (/컴퓨터|노트북|태블릿|모니터|키보드|마우스|프린터/.test(text)) return pick('컴퓨터·주변기기');
-      if (/이어폰|헤드폰|스피커|마이크|tv|텔레비전|카메라/.test(text)) return pick('음향·영상');
+      if (/이어폰|헤드폰|스피커|마이크|tv|텔레비전|카메라|음향|영상/.test(text)) return pick('음향·영상');
       if (/에어컨|선풍기|히터|난로|가습기|제습기|공기청정기/.test(text)) return pick('냉난방·공조');
       if (/냉장고|전자레인지|오븐|밥솥|에어프라이어|믹서기|커피머신|토스터|정수기/.test(text)) return pick('주방가전');
       if (/세탁기|건조기|청소기|다리미|드라이기|고데기/.test(text)) return pick('생활가전');
@@ -1092,33 +1096,33 @@ function inferSubFromText(text: string, major: string, minLow: string): string |
       if (/붕대|거즈|반창고|주사기|구급|의료 기기/.test(text)) return pick('응급·의료도구');
       return null;
     case '무기·방어구':
-      if (/총|소총|권총|활|석궁|화살|미사일|폭탄|핵|화포/.test(text)) return pick('원거리·화기');
+      if (/^(총|활)$|소총|권총|석궁|화살|미사일|폭탄|핵무기|화포|총기/.test(text)) return pick('원거리·화기');
       if (/갑옷|갑주|방패|투구|방탄|아머/.test(text)) return pick('방어구');
-      if (/검|칼|도검|단검|창|도끼|망치|지팡이|완드/.test(text)) return pick('근접 무기');
+      if (/^(검|칼|창)$|도검|단검|도끼|망치|지팡이|완드/.test(text)) return pick('근접 무기');
       return null;
     case '도구·기계':
-      if (/칼|나이프|가위|톱|낫|도끼|절삭/.test(text)) return pick('절삭 도구');
+      if (/^(칼|톱|낫)$|나이프|가위|도끼|절삭/.test(text)) return pick('절삭 도구');
       if (/드라이버|스패너|렌치|펜치|망치|드릴|공구/.test(text)) return pick('작업 공구');
-      if (/온도계|저울|자|시계|나침반|망원경|현미경|측정/.test(text)) return pick('측정·광학 기기');
+      if (/온도계|저울|줄자|삼각자|시계|나침반|망원경|현미경|측정/.test(text)) return pick('측정·광학 기기');
       return null;
     case '교통·탈것':
       if (/세단|suv|승용차|경차|스포츠카|택시|버스|트럭|자동차/.test(text)) return pick('승용·상용차');
       if (/자전거|오토바이|스쿠터|킥보드|이륜/.test(text)) return pick('이륜차');
       if (/기차|열차|지하철|전철|트램/.test(text)) return pick('철도 차량');
       if (/마차|수레|손수레|가마/.test(text)) return pick('인력·마차');
-      if (/선박|배|보트|요트|잠수함/.test(text)) return pick('선박·수상');
+      if (/^배$|선박|보트|요트|잠수함/.test(text)) return pick('선박·수상');
       if (/비행기|항공기|헬기|헬리콥터|비행선|우주선/.test(text)) return pick('항공·우주');
       return null;
     case '소재·광물':
-      if (/마나석|광석|광물|금속|철|강철|구리|금|은|합금/.test(text)) return pick('광물·금속');
-      if (/대리석|화강암|석재|보석|수정|옥|유리|도자기/.test(text)) return pick('석재·보석');
-      if (/목재|원목|합판|가죽|원단|섬유|실|천|종이/.test(text)) return pick('천연·섬유 소재');
+      if (/^(철|금|은)$|마나석|광석|광물|금속|강철|구리|합금|황금|백금|알루미늄/.test(text)) return pick('광물·금속');
+      if (/^옥$|대리석|화강암|석재|보석|수정|유리|도자기/.test(text)) return pick('석재·보석');
+      if (/^(실|천)$|목재|원목|합판|가죽|원단|섬유|종이/.test(text)) return pick('천연·섬유 소재');
       if (/아스팔트|시멘트|콘크리트|벽돌|플라스틱|고무|접착제|페인트/.test(text)) return pick('합성·건축 소재');
       return null;
     case '오락·문화':
       if (/장난감|완구|인형|피규어|로봇|레고|퍼즐|보드게임/.test(text)) return pick('완구·게임');
       if (/피아노|기타|바이올린|드럼|플루트|악기/.test(text)) return pick('악기');
-      if (/책|서적|소설|만화|잡지|신문|출판/.test(text)) return pick('도서·출판물');
+      if (/^책$|서적|소설|만화|잡지|신문|출판/.test(text)) return pick('도서·출판물');
       return null;
     default:
       return null;
@@ -1191,6 +1195,7 @@ function classifyFromWikiData(
 
   for (const rule of WIKI_DOMAIN_RULES) {
     let score = 0;
+    const isMaterialDomain = rule.major === '소재·광물';
     for (const kw of rule.keywords) {
       const lkw = kw.toLowerCase();
       // 1글자 키워드('창', '활', '배', '차', '국', '술', '검' 등)는 '창자', '활동', '한국', '기술' 같은 오매칭 방지를 위해 분류 정확 일치만 허용
@@ -1206,8 +1211,10 @@ function classifyFromWikiData(
         if (lcat === lkw) score += 6;
         else if (lcat.includes(lkw)) score += 4;
       }
+      if (articleTitle.toLowerCase().includes(lkw)) score += 4;
       if (descText.includes(lkw)) score += 3;
-      if (introText.includes(lkw)) score += 2;
+      // 소재·광물은 "상자는 나무·금속·플라스틱으로 만든 용기" 같은 본문 재질 설명에 오매칭되지 않도록 본문 점수 제외
+      if (!isMaterialDomain && introText.includes(lkw)) score += 2;
     }
     if (score > bestScore) {
       bestScore = score;
