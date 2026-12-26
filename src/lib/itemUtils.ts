@@ -268,8 +268,10 @@ const ELECTRONIC_WIKI_HINTS = [
   '가전 제품',
   '전기 제품',
   '정보 기기',
+  '정보기기',
   '통신 기기',
   '휴대 전화',
+  '휴대전화',
   '스마트폰',
   '컴퓨터',
   '음향 기기',
@@ -299,6 +301,7 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
     isElectronicDefault: true,
     keywords: [
       '정보 기기',
+      '정보기기',
       '전자기기',
       '전자 기기',
       '전자 제품',
@@ -306,6 +309,7 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
       '가전제품',
       '가전 제품',
       '휴대 전화',
+      '휴대전화',
       '스마트폰',
       '컴퓨터',
       '통신 기기',
@@ -590,16 +594,21 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
       '샴푸',
       '수건',
       '우산과 양산',
+      '우산·양산',
       '방수',
       '문방구',
+      '사무·문구용품',
       '필기구',
       '종이 제품',
+      '종이·인쇄물',
       '포장',
       '포장재',
       '용기',
       '생활용품',
       '일용품',
       '가정용품',
+      '생활잡화',
+      '식기·커트러리',
       '청소 도구',
     ],
   },
@@ -610,6 +619,8 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
       '수공구',
       '전동 공구',
       '날붙이',
+      '절삭 도구',
+      '절삭 공구',
       '도구',
       '농기구',
       '기계',
@@ -691,12 +702,32 @@ const WIKI_DOMAIN_RULES: WikiDomainRule[] = [
 const WIKI_NOISE_CATEGORY_REGEX =
   /동음이의어|동명이인|토막글|넘겨주기|위키백과|위키데이터|출처|정비|삭제|보호|외래어|한자어|차용어|고유어|신조어|약어|준말|어휘|세기|연도|년대|시대|역사$|문화$|기원|발명품|도입|출시|브랜드|기업|제조사|상표|인물|작가|가수|배우|영화|드라마|노래|음반|만화|애니메이션|비디오 게임$|소설$|웹툰|광고|신원|인간 관계|해부학|생리학|클라우드 클라이언트|운영 체제|소프트웨어$|프로토콜|목록$|별\s*분류|위키미디어|한국어|영어|일본어|중국어|프랑스어|독일어/;
 
+const WIKI_CATEGORY_LABEL_REWRITE: Record<string, string> = {
+  문방구: '사무·문구용품',
+  '종이 제품': '종이·인쇄물',
+  '우산과 양산': '우산·양산',
+  조리용기: '조리도구',
+  '조리 용구': '조리도구',
+  '조리 기구': '조리도구',
+  칼붙이: '식기·커트러리',
+  일용품: '생활잡화',
+  가정용품: '생활잡화',
+  '화장실 설비': '욕실용품',
+  '정보 기기': '정보기기',
+  '휴대 전화': '휴대전화',
+  '전자 기기': '전자기기',
+  '전자 제품': '전자제품',
+  '가전 제품': '가전제품',
+  날붙이: '절삭 도구',
+};
+
 function normalizeWikiCategoryLabel(raw: string): string {
-  return raw
+  const cleaned = raw
     .replace(/^분류:/, '')
     .replace(/\s*\([^)]*\)\s*/g, '')
     .replace(/\s*분류$/, '')
     .trim();
+  return WIKI_CATEGORY_LABEL_REWRITE[cleaned] ?? cleaned;
 }
 
 function cleanWikiCategories(
