@@ -109,14 +109,9 @@ import {
   type CreatureRealm,
 } from '../lib/creatureUtils';
 import {
-  FOOD_COURSE_LIST,
   groupItemEntries,
-  INTERIOR_ROOM_LIST,
-  ITEM_MAJOR_LIST,
   parseItemContent,
   serializeItemContent,
-  type FoodCourse,
-  type InteriorRoom,
   type ItemMeta,
 } from '../lib/itemUtils';
 import {
@@ -167,7 +162,7 @@ import { CreationEntryEditor } from './CreationEntryEditor';
 import { CreationEntryReader } from './CreationEntryReader';
 import { CreatureEntryEditor, type CreatureSavePayload } from './CreatureEntryEditor';
 import { CreatureEntryReader } from './CreatureEntryReader';
-import { ItemEntryEditor } from './ItemEntryEditor';
+import { ItemEntryEditor, type ItemCategorySuggestions } from './ItemEntryEditor';
 import { ItemEntryReader } from './ItemEntryReader';
 import { PlaceEntryEditor } from './PlaceEntryEditor';
 import { PlaceEntryReader } from './PlaceEntryReader';
@@ -239,9 +234,6 @@ export function CategorySpaceView() {
     useState<CreatureHabitatFilter>('all');
   const [itemMajorFilter, setItemMajorFilter] = useState<string>('all');
   const [itemMinorFilter, setItemMinorFilter] = useState<string>('all');
-  const [itemCourseFilter, setItemCourseFilter] = useState<'all' | FoodCourse>('all');
-  const [itemRoomFilter, setItemRoomFilter] = useState<'all' | InteriorRoom>('all');
-  const [itemElectronicOnly, setItemElectronicOnly] = useState(false);
   const [placeViewMode, setPlaceViewMode] = useState<'map' | 'list'>('map');
   const [mapExpanded, setMapExpanded] = useState(false);
   const [placeTypeFilter, setPlaceTypeFilter] = useState<PlaceTypeFilter>('all');
@@ -411,9 +403,6 @@ export function CategorySpaceView() {
     setCreatureHabitatFilter('all');
     setItemMajorFilter('all');
     setItemMinorFilter('all');
-    setItemCourseFilter('all');
-    setItemRoomFilter('all');
-    setItemElectronicOnly(false);
     setPlaceTypeFilter('all');
     setMapExpanded(false);
     setPlaceDraftSeed(null);
@@ -454,19 +443,39 @@ export function CategorySpaceView() {
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'ko'));
   }, [isKnowledgeCategory, entries]);
 
+  const itemCategorySuggestions = useMemo<ItemCategorySuggestions>(() => {
+    if (!isItemCategory) return { cat1: [], cat2: [], cat3: [], cat4: [] };
+    const s1 = new Set<string>();
+    const s2 = new Set<string>();
+    const s3 = new Set<string>();
+    const s4 = new Set<string>();
+    entries.forEach((entry) => {
+      const parsed = parseItemContent(entry.content);
+      if (parsed.meta?.major) s1.add(parsed.meta.major);
+      if (parsed.meta?.minor) s2.add(parsed.meta.minor);
+      if (parsed.meta?.sub) s3.add(parsed.meta.sub);
+      if (parsed.meta?.detail) s4.add(parsed.meta.detail);
+    });
+    const sortKo = (set: Set<string>) =>
+      Array.from(set).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+    return {
+      cat1: sortKo(s1),
+      cat2: sortKo(s2),
+      cat3: sortKo(s3),
+      cat4: sortKo(s4),
+    };
+  }, [isItemCategory, entries]);
+
   const availableItemMajors = useMemo(() => {
     if (!isItemCategory) return [];
     const set = new Set<string>();
     entries.forEach((entry) => {
       const parsed = parseItemContent(entry.content);
-      set.add(parsed.meta?.major || '기타');
+      set.add(parsed.meta?.major || '미분류');
     });
-    if (set.size === 0) {
-      return [...ITEM_MAJOR_LIST];
-    }
     return Array.from(set).sort((a, b) => {
-      if (a === '기타' && b !== '기타') return 1;
-      if (b === '기타' && a !== '기타') return -1;
+      if ((a === '미분류' || a === '기타') && b !== '미분류' && b !== '기타') return 1;
+      if ((b === '미분류' || b === '기타') && a !== '미분류' && a !== '기타') return -1;
       return a.localeCompare(b, 'ko', { numeric: true });
     });
   }, [isItemCategory, entries]);
@@ -476,7 +485,7 @@ export function CategorySpaceView() {
     const set = new Set<string>();
     entries.forEach((entry) => {
       const parsed = parseItemContent(entry.content);
-      if (itemMajorFilter !== 'all' && (parsed.meta?.major || '기타') !== itemMajorFilter) {
+      if (itemMajorFilter !== 'all' && (parsed.meta?.major || '미분류') !== itemMajorFilter) {
         return;
       }
       if (parsed.meta?.minor) {
@@ -585,25 +594,10 @@ export function CategorySpaceView() {
 
       if (isItemCategory) {
         const parsed = parseItemContent(item.content);
-        if (itemMajorFilter !== 'all' && (parsed.meta?.major || '기타') !== itemMajorFilter) {
+        if (itemMajorFilter !== 'all' && (parsed.meta?.major || '미분류') !== itemMajorFilter) {
           return false;
         }
         if (itemMinorFilter !== 'all' && (parsed.meta?.minor ?? '') !== itemMinorFilter) {
-          return false;
-        }
-        if (itemElectronicOnly && !parsed.meta?.isElectronic) {
-          return false;
-        }
-        if (
-          itemCourseFilter !== 'all' &&
-          !(parsed.meta?.courses ?? []).includes(itemCourseFilter)
-        ) {
-          return false;
-        }
-        if (
-          itemRoomFilter !== 'all' &&
-          !(parsed.meta?.rooms ?? []).includes(itemRoomFilter)
-        ) {
           return false;
         }
       }
@@ -666,9 +660,6 @@ export function CategorySpaceView() {
     isItemCategory,
     itemMajorFilter,
     itemMinorFilter,
-    itemCourseFilter,
-    itemRoomFilter,
-    itemElectronicOnly,
     isPlaceCategory,
     placeTypeFilter,
   ]);
@@ -2399,7 +2390,7 @@ export function CategorySpaceView() {
                 </div>
               )}
 
-              {isItemCategory && (
+              {isItemCategory && availableItemMajors.length > 0 && (
                 <div className="relation-filter-compact">
                   <select
                     className="select-input relation-filter-select"
@@ -2408,9 +2399,9 @@ export function CategorySpaceView() {
                       setItemMajorFilter(e.target.value);
                       setItemMinorFilter('all');
                     }}
-                    aria-label="대분류 필터"
+                    aria-label="분류 1 필터"
                   >
-                    <option value="all">대분류: 전체</option>
+                    <option value="all">분류 1: 전체</option>
                     {availableItemMajors.map((maj) => (
                       <option key={maj} value={maj}>
                         {maj}
@@ -2422,9 +2413,9 @@ export function CategorySpaceView() {
                       className="select-input relation-filter-select"
                       value={itemMinorFilter}
                       onChange={(e) => setItemMinorFilter(e.target.value)}
-                      aria-label="중분류 필터"
+                      aria-label="분류 2 필터"
                     >
-                      <option value="all">중분류: 전체</option>
+                      <option value="all">분류 2: 전체</option>
                       {availableItemMinors.map((m) => (
                         <option key={m} value={m}>
                           {m}
@@ -2432,39 +2423,6 @@ export function CategorySpaceView() {
                       ))}
                     </select>
                   )}
-                  <select
-                    className="select-input relation-filter-select"
-                    value={itemCourseFilter}
-                    onChange={(e) => setItemCourseFilter(e.target.value as 'all' | FoodCourse)}
-                    aria-label="요리 분류 필터"
-                  >
-                    <option value="all">요리: 전체</option>
-                    {FOOD_COURSE_LIST.map((course) => (
-                      <option key={course} value={course}>
-                        {course}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="select-input relation-filter-select"
-                    value={itemRoomFilter}
-                    onChange={(e) => setItemRoomFilter(e.target.value as 'all' | InteriorRoom)}
-                    aria-label="공간 용도 필터"
-                  >
-                    <option value="all">공간: 전체</option>
-                    {INTERIOR_ROOM_LIST.map((room) => (
-                      <option key={room} value={room}>
-                        {room}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className={`relation-filter-toggle-btn ${itemElectronicOnly ? 'is-active' : ''}`}
-                    onClick={() => setItemElectronicOnly((prev) => !prev)}
-                  >
-                    전자기기
-                  </button>
                 </div>
               )}
 
@@ -3785,25 +3743,11 @@ export function CategorySpaceView() {
                                                       </span>
                                                     )}
                                                   </div>
-                                                  <div className="item-list-badges">
-                                                    {meta?.courses &&
-                                                      meta.courses.map((course) => (
-                                                        <span key={course} className="item-course-badge">
-                                                          {course}
-                                                        </span>
-                                                      ))}
-                                                    {meta?.rooms &&
-                                                      meta.rooms.map((room) => (
-                                                        <span key={room} className="item-room-badge">
-                                                          {room}
-                                                        </span>
-                                                      ))}
-                                                    {meta?.isElectronic && (
-                                                      <span className="ability-trigger-badge is-active">
-                                                        전자
-                                                      </span>
-                                                    )}
-                                                  </div>
+                                                  {meta?.detail && (
+                                                    <span className="pattern-class-badge">
+                                                      {meta.detail}
+                                                    </span>
+                                                  )}
                                                 </div>
                                               </div>
                                             );
@@ -4132,6 +4076,7 @@ export function CategorySpaceView() {
                   initialDescription={
                     editorMode === 'edit' ? selectedItemParsed?.description ?? '' : ''
                   }
+                  suggestions={itemCategorySuggestions}
                   saving={saving}
                   onCancel={() => {
                     setEditorMode('view');

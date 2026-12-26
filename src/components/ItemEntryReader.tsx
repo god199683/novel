@@ -1,5 +1,5 @@
-import { Cpu, Pencil, Pin, Trash2 } from 'lucide-react';
-import { isFoodOrDrinkCategory, isInteriorCategory, type ItemMeta } from '../lib/itemUtils';
+import { Pencil, Pin, Trash2 } from 'lucide-react';
+import type { ItemMeta } from '../lib/itemUtils';
 import type { NovelEntry } from '../types/novel';
 
 interface ItemEntryReaderProps {
@@ -28,34 +28,14 @@ export function ItemEntryReader({
           <div className="pattern-badges-row">
             {meta && (
               <>
-                <span className="ability-origin-badge is-unique">{meta.major}</span>
+                {meta.major && <span className="ability-origin-badge is-unique">{meta.major}</span>}
                 {meta.minor && <span className="relation-bond-badge">{meta.minor}</span>}
                 {meta.sub && <span className="pattern-class-badge">{meta.sub}</span>}
-                {meta.isElectronic && (
-                  <span className="ability-trigger-badge is-active item-electronic-badge">
-                    <Cpu size={11} />
-                    전자기기
-                  </span>
-                )}
-                {meta.courses &&
-                  meta.courses.map((course) => (
-                    <span key={course} className="item-course-badge">
-                      {course}
-                    </span>
-                  ))}
-                {meta.rooms &&
-                  meta.rooms.map((room) => (
-                    <span key={room} className="item-room-badge">
-                      {room}
-                    </span>
-                  ))}
+                {meta.detail && <span className="pattern-class-badge">{meta.detail}</span>}
               </>
             )}
           </div>
-          <h2 className="entry-reader-title">
-            {entry.title}
-            {meta?.detail && <span className="relation-honorific-sub"> ({meta.detail})</span>}
-          </h2>
+          <h2 className="entry-reader-title">{entry.title}</h2>
           <span className="entry-reader-meta">마지막 수정: {formattedDate}</span>
         </div>
         <div className="entry-reader-actions">
@@ -85,49 +65,29 @@ export function ItemEntryReader({
       {meta && (
         <div className="relation-profile-grid">
           <div className="pattern-summary-card">
-            <span className="color-info-label">대분류</span>
-            <div className="relation-profile-value">{meta.major}</div>
+            <span className="color-info-label">분류 1</span>
+            <div className={`relation-profile-value ${meta.major ? '' : 'is-empty'}`}>
+              {meta.major || '-'}
+            </div>
           </div>
           <div className="pattern-summary-card">
-            <span className="color-info-label">중분류</span>
+            <span className="color-info-label">분류 2</span>
             <div className={`relation-profile-value ${meta.minor ? '' : 'is-empty'}`}>
               {meta.minor || '-'}
             </div>
           </div>
           <div className="pattern-summary-card">
-            <span className="color-info-label">소분류</span>
+            <span className="color-info-label">분류 3</span>
             <div className={`relation-profile-value ${meta.sub ? '' : 'is-empty'}`}>
               {meta.sub || '-'}
             </div>
           </div>
           <div className="pattern-summary-card">
-            <span className="color-info-label">세부 사양</span>
+            <span className="color-info-label">분류 4</span>
             <div className={`relation-profile-value ${meta.detail ? '' : 'is-empty'}`}>
               {meta.detail || '-'}
             </div>
           </div>
-          {((meta.courses && meta.courses.length > 0) ||
-            isFoodOrDrinkCategory(meta.major, meta.minor)) && (
-            <div className="pattern-summary-card">
-              <span className="color-info-label">요리 분류</span>
-              <div
-                className={`relation-profile-value ${meta.courses && meta.courses.length > 0 ? '' : 'is-empty'}`}
-              >
-                {meta.courses && meta.courses.length > 0 ? meta.courses.join(' · ') : '-'}
-              </div>
-            </div>
-          )}
-          {((meta.rooms && meta.rooms.length > 0) ||
-            isInteriorCategory(meta.major, meta.minor)) && (
-            <div className="pattern-summary-card">
-              <span className="color-info-label">공간 용도</span>
-              <div
-                className={`relation-profile-value ${meta.rooms && meta.rooms.length > 0 ? '' : 'is-empty'}`}
-              >
-                {meta.rooms && meta.rooms.length > 0 ? meta.rooms.join(' · ') : '-'}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
