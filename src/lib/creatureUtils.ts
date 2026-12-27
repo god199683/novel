@@ -421,25 +421,6 @@ export function inferCreatureHabitats(rawTitle: string, extraText = ''): Creatur
   return ['land'];
 }
 
-function formatCreatureDescription(
-  kind: CreatureKind,
-  realm: CreatureRealm,
-  fields: CreatureProfileFields
-): string {
-  const careLabel = kind === 'animal' ? '사육·관리 방법' : '재배·관리 방법';
-  const tag = `${CREATURE_REALM_LABELS[realm]} · ${CREATURE_KIND_LABELS[kind]}`;
-  const lines = [`• 구분·특징 (${tag}): ${fields.summary}`];
-  if (fields.parts) {
-    lines.push(`• 기본 세부 부위: ${fields.parts}`);
-  }
-  lines.push(
-    `• 섭취 가능 부산물: ${fields.edible}`,
-    `• 가공 가능 부산물: ${fields.craftable}`,
-    `• ${careLabel}: ${fields.care}`
-  );
-  return lines.join('\n');
-}
-
 const CREATURE_PRESETS: CreaturePresetEntry[] = [
   // ─── 현실 + 판타지 공존 동물 ──────────────────────────────────────────────
   {
@@ -656,6 +637,24 @@ const CREATURE_PRESETS: CreaturePresetEntry[] = [
       edible: '신성 개체는 사냥 금기. 자연 탈락한 마력 녹용만 최고급 회복·수명 연장 영약 재료로 귀하게 쓰인다.',
       craftable: '자연 탈락 성록 뿔(치유 지팡이·성유물·정화 부적), 발자국 이끼(약초 배양 촉매)',
       care: '세계수나 성역 숲 인근에서 방목하며 영수와 약초 잎을 먹인다. 오염된 마기가 없는 평온한 환경이 필수다.',
+    },
+  },
+  {
+    keywords: ['뱀', '독사', '살모사', '구렁이', '코브라', '비단뱀', '아나콘다', '이무기', '바실리스크'],
+    kind: 'animal',
+    real: {
+      summary: '다리가 없고 유연한 몸과 비늘을 지닌 파충류. 육지·숲·물가 등 다양한 환경에 서식한다.',
+      parts: '두부(독니·독선), 비늘·허물(사태), 가죽(뱀피), 근육, 척추·갈비뼈, 내장',
+      edible: '일부 식용 종 외 야생 뱀은 보호종·기생충 위험으로 일반 섭취를 권장하지 않는다.',
+      craftable: '뱀가죽(공예·지갑·벨트 — 보호종 제외), 독액(항독소 혈청·의약 연구 원료), 허물',
+      care: '탈출 방지 잠금장치가 있는 전용 테라리움에 온습도 구배·은신처·물그릇을 갖추고 종에 맞는 먹이를 급여한다.',
+    },
+    fantasy: {
+      summary: '독·화염·냉기 또는 영력을 품고 거대하게 성장하는 마수·영물 뱀(이무기·바실리스크·서펀트).',
+      parts: '마력 비늘·허물, 독니·독선, 사안(마안), 강화 뱀피, 속성 마핵',
+      edible: '독선을 완벽히 제거한 특수 부위만 해독·저항 비약 재료로 제한적으로 쓰인다.',
+      craftable: '마력 뱀가죽(유연한 경갑·독 저항 망토), 독니(독 단검·화살촉), 맹독·해독제 원료, 마나석',
+      care: '마력 보온석과 은신처가 있는 결계 사육장이 필요하며, 유년기부터 마력 교감으로 길들인다.',
     },
   },
   {
@@ -1251,41 +1250,16 @@ export function inferLocalCreatureProfile(rawTitle: string): CreatureAutoFillRes
 
   const hasReal = Boolean(preset.real);
   const hasFantasy = Boolean(preset.fantasy);
-  const realDesc =
-    preset.kind === 'plant' && preset.real
-      ? formatCreatureDescription(preset.kind, 'real', preset.real)
-      : null;
-  const fantasyDesc =
-    preset.kind === 'plant' && preset.fantasy
-      ? formatCreatureDescription(preset.kind, 'fantasy', preset.fantasy)
-      : null;
 
   return {
     kind: preset.kind,
     habitats: inferCreatureHabitats(rawTitle),
     defaultRealm: hasReal ? 'real' : 'fantasy',
     hasBothRealms: hasReal && hasFantasy,
-    realDescription: realDesc,
-    fantasyDescription: fantasyDesc,
+    realDescription: null,
+    fantasyDescription: null,
     source: 'local',
   };
-}
-
-function trimConcise(text: string, maxLen = 150): string {
-  const cleaned = text
-    .replace(/\([^)]*\)/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!cleaned) return '';
-  const sentences = cleaned.match(/[^.!?]+[.!?]+/g);
-  if (sentences && sentences.length > 0) {
-    let out = sentences[0].trim();
-    if (sentences.length > 1 && out.length + sentences[1].trim().length + 1 <= maxLen) {
-      out = `${out} ${sentences[1].trim()}`;
-    }
-    if (out.length <= maxLen) return out;
-  }
-  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1).trim()}…` : cleaned;
 }
 
 function buildDynamicDescriptionsFromWiki(
@@ -1306,115 +1280,25 @@ function buildDynamicDescriptionsFromWiki(
       combined
     );
 
-  const summary = trimConcise(extract);
-
   if (isPureFantasy) {
-    const fantasyFields: CreatureProfileFields =
-      kind === 'animal'
-        ? {
-            summary,
-            parts: '두부(뿔·송곳니·부리), 외피(비늘·모피·깃털), 날개·지느러미, 사지·발톱·힘줄, 내장·혈액, 속성 마핵(마나석)',
-            edible: '일반적인 식용 대상이 아니거나, 특수 정제를 거친 부위만 고위 보양·각성 재료로 제한적으로 활용된다.',
-            craftable: '고유 비늘·털·뿔·깃털·마핵(마나석) 등은 마법 장비, 아티팩트, 포션 촉매로 가공된다.',
-            care: '야생·신성 개체는 일반 사육이 어려우며, 유년기 계약이나 전용 성역·마력 먹이 공급 및 결계 관리가 필요하다.',
-          }
-        : {
-            summary,
-            parts: '마력 꽃잎·꽃받침, 잎, 줄기·수피, 열매·씨앗, 뿌리, 마력 수액·이슬',
-            edible: '정제된 열매·잎·수액은 마력 회복·치유·버프용 비약이나 특수 차 재료로 활용된다. (미정제 독성 주의)',
-            craftable: '줄기·목재·꽃잎·뿌리는 포션 주원료, 마법 촉매, 지팡이·부적·마법 염료로 가공된다.',
-            care: '마력이 흐르는 전용 토양·화단에서 영수나 마력수를 주며 속성 환경에 맞춰 재배한다.',
-          };
-
     return {
       kind,
       habitats: inferCreatureHabitats(title, `${categories.join(' ')} ${extract}`),
       defaultRealm: 'fantasy',
       hasBothRealms: false,
       realDescription: null,
-      fantasyDescription:
-        kind === 'plant' ? formatCreatureDescription(kind, 'fantasy', fantasyFields) : null,
+      fantasyDescription: null,
       source: 'wiki',
     };
   }
-
-  // 현실 생명체 → 현실 버전 + 판타지 마력 아종 버전 둘 다 자동 구성 (생물군별 기본 세부 부위 포함!)
-  const isCephalopod = /두족류|오징어|문어|낙지|주꾸미/.test(combined);
-  const isCrustacean = /갑각류|새우|게|랍스터|가재/.test(combined);
-  const isAquatic = /어류|바다|해양|물고기|민물|수생|갑각류|연체동물|고래|조개|새우|게/.test(combined);
-  const isBird = /조류|새|맹금|오리|닭|비둘기|기러기/.test(combined);
-  const isEdibleHint = /식용|요리|채소|과일|곡물|가축|양식|어획|재배|식재료|열매|허브|약초/.test(combined);
-
-  const inferredRealParts =
-    kind === 'animal'
-      ? isCephalopod
-        ? '몸통살(외투막), 다리(완족·촉완), 지느러미(귀), 껍질(표피), 입(부리·근육), 연골, 먹물주머니, 내장, 알·이리'
-        : isCrustacean
-          ? '몸통살(꼬리살), 집게발·다리살, 내장(장), 알, 껍질(갑각 · 키틴·육수)'
-          : isAquatic
-            ? '등살(필렛), 뱃살, 가마살, 지느러미살, 머리(어두)·볼살, 꼬리살, 껍질, 알(어란)·이리, 뼈·비늘'
-            : isBird
-              ? '가슴살, 안심, 다리(북채·넓적다리), 날개(윙·봉), 목살, 발, 근위·염통·간, 껍질, 깃털·알'
-              : '안심, 등심, 목심, 앞다리, 뒷다리(우둔·사태), 갈비, 뱃살, 특수부위(내장·뼈·꼬리), 가죽·털·뿔'
-      : '꽃잎·꽃받침, 어린잎·성숙잎, 줄기·가지, 수피(껍질), 열매(과육·과피), 씨앗(종자), 뿌리(근피), 수액';
-
-  const realFields: CreatureProfileFields =
-    kind === 'animal'
-      ? {
-          summary,
-          parts: inferredRealParts,
-          edible: isEdibleHint
-            ? `${title}의 가식 부위(육류·어육·알·유제품 등 해당 종의 일반 식재료로 활용)`
-            : '일반적으로 식용하지 않는 야생·관상·반려 개체 (보호종 여부 확인 필요)',
-          craftable: isAquatic
-            ? '비늘·껍질·어유·콜라겐 등 수산 가공 원료 및 공예 소재'
-            : isBird
-              ? '자연 탈락 깃털(충전재·장식·공예), 분뇨 퇴비'
-              : '가죽·털·뿔·뼈·기름 등 천연 가공 소재 (법적 보호종은 채취 금지)',
-          care: isAquatic
-            ? '적정 수온·염도(담수/해수)·여과와 산소 공급이 유지되는 수조·양식장에서 전용 사료를 급여해 관리한다.'
-            : '서식 습성에 맞는 청결한 사육 공간, 균형 잡힌 먹이와 깨끗한 물, 정기 위생·건강 관리를 제공한다.',
-        }
-      : {
-          summary,
-          parts: inferredRealParts,
-          edible: isEdibleHint
-            ? `${title}의 식용 부위(열매·잎·뿌리·씨앗·꽃잎 등 요리·차·잼·청 재료)`
-            : '주로 관상·조경·약용 목적이며 식용 전 독성 여부를 반드시 확인해야 한다.',
-          craftable: '목재·섬유·천연 염료·향료(에센셜 오일)·약재·퇴비 등 다양한 천연 가공 원료',
-          care: isAquatic
-            ? '햇빛이 드는 청정 연못·수조에 심어 수질과 수심을 일정하게 유지한다.'
-            : '일조량과 배수가 알맞은 토양에 심고 겉흙 상태에 맞춰 물주기와 병해충·가지치기를 관리한다.',
-        };
-
-  const fantasyFields: CreatureProfileFields =
-    kind === 'animal'
-      ? {
-          summary: `${title}이(가) 짙은 마력 환경에 적응해 각성한 판타지 마력 아종. 고유 속성 마력과 강화된 신체 능력을 지닌다.`,
-          parts: `마력 ${inferredRealParts}, 속성 마핵(마나석)`,
-          edible: isEdibleHint
-            ? `마력이 응축된 ${title}의 식용 부위(체력·마력 회복 및 속성 저항 요리 재료)`
-            : '일반 식용보다는 길들이기·사역마 계약 대상이며 특수 정제 시에만 비약 재료로 쓰인다.',
-          craftable: `마력 ${isBird ? '깃털' : isAquatic ? '비늘·진액' : '가죽·털·뿔'}, 속성 마나석(마핵), 마법 장비·포션 촉매`,
-          care: '일반 먹이에 소량의 마나초·마력 사료와 영수를 곁들여 급여하며, 마력 영역 울타리와 신뢰 기반 조련이 필요하다.',
-        }
-      : {
-          summary: `${title}이(가) 영수와 마력 토양을 머금고 진화한 판타지 마법 식물. 은은한 마력 광채와 강화된 약효를 띤다.`,
-          parts: `마력 ${inferredRealParts}`,
-          edible: `마력 ${title}의 열매·잎·꽃·뿌리(마력 보충 차·청·잼 및 회복·버프 요리 재료)`,
-          craftable: '포션·해독제 핵심 약재, 마법 염료·향료, 지팡이·아티팩트 제작 촉매',
-          care: '마력이 깃든 비옥한 화단·농지에서 영수를 희석해 관수하고, 마력 농도가 가장 높은 시기에 수확한다.',
-        };
 
   return {
     kind,
     habitats: inferCreatureHabitats(title, `${categories.join(' ')} ${extract}`),
     defaultRealm: 'real',
     hasBothRealms: true,
-    realDescription:
-      kind === 'plant' ? formatCreatureDescription(kind, 'real', realFields) : null,
-    fantasyDescription:
-      kind === 'plant' ? formatCreatureDescription(kind, 'fantasy', fantasyFields) : null,
+    realDescription: null,
+    fantasyDescription: null,
     source: 'wiki',
   };
 }
@@ -1432,7 +1316,10 @@ export async function lookupCreatureProfile(
   const local = inferLocalCreatureProfile(clean);
   if (local) return local;
 
-  if (clean.length < 2) return null;
+  // 완성형 한글 1글자("뱀", "쥐", "닭" 등) 이상이면 위키 조회 허용 (미완성 자모 제외)
+  const isSearchable =
+    (clean.length >= 2 || /^[가-힣]$/.test(clean)) && !/[ㄱ-ㅎㅏ-ㅣ]/.test(clean);
+  if (!isSearchable) return null;
 
   const cacheKey = clean.toLowerCase();
   if (WIKI_CREATURE_CACHE.has(cacheKey)) {
@@ -1442,11 +1329,9 @@ export async function lookupCreatureProfile(
   try {
     const wikiUrl =
       `https://ko.wikipedia.org/w/api.php?action=query&prop=extracts|categories` +
-      `&exintro=1&explaintext=1&exchars=420&cllimit=25&redirects=1` +
+      `&exintro=1&explaintext=1&exchars=420&clshow=!hidden&cllimit=25&redirects=1` +
       `&titles=${encodeURIComponent(clean)}&format=json&origin=*`;
-    const res = await fetch(wikiUrl, {
-      headers: { 'Api-User-Agent': 'NovelArchiveApp/1.0' },
-    });
+    const res = await fetch(wikiUrl);
     if (res.ok) {
       const data = (await res.json()) as {
         query?: {
@@ -1464,13 +1349,15 @@ export async function lookupCreatureProfile(
       const first = data.query?.pages ? Object.values(data.query.pages)[0] : null;
       if (first && !('missing' in first) && first.extract) {
         const categories = (first.categories ?? []).map((c) => c.title.replace(/^분류:/, ''));
-        const built = buildDynamicDescriptionsFromWiki(
-          first.title ?? clean,
-          first.extract,
-          categories
-        );
-        WIKI_CREATURE_CACHE.set(cacheKey, built);
-        return built;
+        if (!categories.some((c) => /동음이의어|동명이인/.test(c))) {
+          const built = buildDynamicDescriptionsFromWiki(
+            first.title ?? clean,
+            first.extract,
+            categories
+          );
+          WIKI_CREATURE_CACHE.set(cacheKey, built);
+          return built;
+        }
       }
     }
   } catch {
@@ -1481,9 +1368,7 @@ export async function lookupCreatureProfile(
     const wiktUrl =
       `https://ko.wiktionary.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exchars=320` +
       `&titles=${encodeURIComponent(clean)}&format=json&origin=*`;
-    const res = await fetch(wiktUrl, {
-      headers: { 'Api-User-Agent': 'NovelArchiveApp/1.0' },
-    });
+    const res = await fetch(wiktUrl);
     if (res.ok) {
       const data = (await res.json()) as {
         query?: { pages?: Record<string, { missing?: string; extract?: string }> };
@@ -1499,6 +1384,5 @@ export async function lookupCreatureProfile(
     // ignore
   }
 
-  WIKI_CREATURE_CACHE.set(cacheKey, null);
   return null;
 }
