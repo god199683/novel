@@ -928,7 +928,8 @@ export function CategorySpaceView() {
       connections: n.meta.connections,
       entry: n.entry,
     }));
-    const creaturePart: SystemMapNode[] = allCreatureMapNodes.map((c) => ({
+
+    const creatureRaw: SystemMapNode[] = allCreatureMapNodes.map((c) => ({
       id: c.entry.id,
       source: 'creature',
       title: c.entry.title,
@@ -940,6 +941,27 @@ export function CategorySpaceView() {
       connections: [],
       entry: c.entry,
     }));
+
+    // 생명체(동물·식물)는 별도 선택 없이도 맵에 항상 자동 배치
+    const needsAutoCreaturePos = creatureRaw.some((c) => !c.hasPlaced);
+    const autoPosMap = needsAutoCreaturePos
+      ? computeFarmAutoLayout([
+          ...placePart.filter((p) => p.hasPlaced),
+          ...creatureRaw,
+        ])
+      : null;
+
+    const creaturePart: SystemMapNode[] = creatureRaw.map((c) => {
+      if (c.hasPlaced) return c;
+      const autoPos = autoPosMap?.get(c.id);
+      return {
+        ...c,
+        x: autoPos?.x ?? c.x,
+        y: autoPos?.y ?? c.y,
+        hasPlaced: true,
+      };
+    });
+
     return [...placePart, ...creaturePart];
   }, [isPlaceCategory, allPlaceNodes, allCreatureMapNodes]);
 
@@ -1596,10 +1618,15 @@ export function CategorySpaceView() {
     }));
   };
 
-  const handleAutoLayoutPlaces = async (selectedIds: string[]) => {
+  const handleAutoLayoutPlaces = async (selectedPlaceIds: string[]) => {
     if (!id || allSystemMapNodes.length === 0) return;
-    const selectedSet = new Set(selectedIds);
-    const chosenNodes = allSystemMapNodes.filter((n) => selectedSet.has(n.id));
+    const selectedSet = new Set(selectedPlaceIds);
+    // 공간은 선택한 항목만, 생명체(동물·식물)는 선택 없이 전부 자동 배치
+    const chosenNodes = allSystemMapNodes.filter(
+      (n) => n.source === 'creature' || selectedSet.has(n.id)
+    );
+    const chosenPlaceCount = chosenNodes.filter((n) => n.source === 'place').length;
+    const chosenCreatureCount = chosenNodes.filter((n) => n.source === 'creature').length;
     const layoutMap = computeFarmAutoLayout(chosenNodes);
     const updates: { entry: NovelEntry; nextContent: string; optimistic: NovelEntry }[] = [];
 
@@ -1626,12 +1653,9 @@ export function CategorySpaceView() {
         nextContent = serializePlaceContent(nextMeta, placeNode.description);
       } else {
         const creatureNode = allCreatureMapNodes.find((c) => c.entry.id === node.id);
-        if (!creatureNode) continue;
-        if (!shouldPlace && !creatureNode.meta.hasPlaced) continue;
+        if (!creatureNode || !nextPos) continue;
         nextContent = serializeCreatureContent(
-          shouldPlace
-            ? { ...creatureNode.meta, x: nextPos!.x, y: nextPos!.y, hasPlaced: true }
-            : { kind: creatureNode.meta.kind, hasPlaced: false },
+          { ...creatureNode.meta, x: nextPos.x, y: nextPos.y, hasPlaced: true },
           creatureNode.description
         );
       }
@@ -1648,8 +1672,8 @@ export function CategorySpaceView() {
     if (updates.length === 0) {
       showToast(
         chosenNodes.length === 0
-          ? '선택된 항목이 없어 배치된 항목을 비웠습니다.'
-          : '선택한 항목이 이미 깔끔하게 배치되어 있습니다.'
+          ? '선택된 공간이 없어 공간 배치를 비웠습니다.'
+          : '이미 깔끔하게 배치되어 있습니다.'
       );
       return;
     }
@@ -1666,9 +1690,11 @@ export function CategorySpaceView() {
       setAllSpaceEntries((prev) => prev.map((e) => savedMap.get(e.id) ?? e));
       for (const s of saved) upsertCachedEntry(userId, id, s);
       showToast(
-        chosenNodes.length > 0
-          ? `선택한 ${chosenNodes.length}개 항목을 영수·세계수 주위로 자동 배치했습니다.`
-          : '맵의 배치 항목을 모두 내렸습니다.'
+        chosenCreatureCount > 0
+          ? `공간 ${chosenPlaceCount}개와 생명체 ${chosenCreatureCount}종을 영수·세계수 주위로 자동 배치했습니다.`
+          : chosenPlaceCount > 0
+            ? `선택한 공간 ${chosenPlaceCount}개를 영수·세계수 주위로 자동 배치했습니다.`
+            : '맵의 공간 배치를 모두 내렸습니다.'
       );
     } catch {
       const origMap = new Map(updates.map((u) => [u.entry.id, u.entry]));

@@ -707,20 +707,23 @@ export function PlaceSystemMap({
   // 건물·공간 내부 들어가기 상태
   const [interiorNodeId, setInteriorNodeId] = useState<string | null>(null);
 
-  // 선택적 자동 배치 대상 선택 상태
+  // 선택적 자동 배치 대상 선택 상태 (공간만 선택 · 생명체는 선택 없이 자동 배치)
   const [pickerOpen, setPickerOpen] = useState(false);
   const [checkedIds, setCheckedIds] = useState<string[]>(() =>
-    allNodes.filter((n) => n.hasPlaced).map((n) => n.id)
+    allNodes.filter((n) => n.source === 'place' && n.hasPlaced).map((n) => n.id)
   );
-  const knownIdsRef = useRef<Set<string>>(new Set(allNodes.map((n) => n.id)));
+  const knownIdsRef = useRef<Set<string>>(
+    new Set(allNodes.filter((n) => n.source === 'place').map((n) => n.id))
+  );
 
   useEffect(() => {
-    const validIds = new Set(allNodes.map((n) => n.id));
+    const placeOnlyNodes = allNodes.filter((n) => n.source === 'place');
+    const validIds = new Set(placeOnlyNodes.map((n) => n.id));
     setCheckedIds((prev) => {
       const kept = prev.filter((id) => validIds.has(id));
       const keptSet = new Set(kept);
       let changed = kept.length !== prev.length;
-      for (const n of allNodes) {
+      for (const n of placeOnlyNodes) {
         if (!knownIdsRef.current.has(n.id) && n.hasPlaced && !keptSet.has(n.id)) {
           kept.push(n.id);
           keptSet.add(n.id);
@@ -1429,15 +1432,15 @@ export function PlaceSystemMap({
             캐릭터 산책
           </button>
 
-          {/* 선택적 자동 배치 */}
+          {/* 공간 선택적 자동 배치 (생명체는 선택 없이 자동 배치) */}
           <button
             type="button"
             className={`sysmap-tool-btn ${pickerOpen ? 'is-active' : ''}`}
             onClick={() => setPickerOpen((prev) => !prev)}
-            title="맵에 자동 배치할 공간·동물·식물을 직접 선택합니다"
+            title="맵에 배치할 공간을 선택합니다 (생명체는 선택 없이 자동 배치)"
           >
             <SlidersHorizontal size={12} />
-            배치 선택 ({checkedIds.length})
+            공간 선택 ({checkedIds.length})
             {pickerOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
           <button
@@ -1445,21 +1448,26 @@ export function PlaceSystemMap({
             className="sysmap-tool-btn is-auto-layout"
             disabled={allNodes.length === 0 || autoLayouting}
             onClick={handleRunSelectiveAutoLayout}
-            title="선택한 항목만 영수·세계수 주위로 어울리는 지형과 함께 자동 배치합니다"
+            title="선택한 공간과 모든 생명체(동물·식물)를 영수·세계수 주위로 자동 배치합니다"
           >
             <Wand2 size={13} />
-            {autoLayouting ? '배치 중...' : `자동 배치 (${checkedIds.length})`}
+            {autoLayouting
+              ? '배치 중...'
+              : `자동 배치 (${checkedIds.length + animalNodes.length + plantNodes.length})`}
           </button>
         </div>
       </div>
 
-      {/* 선택적 자동 배치 패널 */}
+      {/* 공간 선택적 자동 배치 패널 (생명체는 자동 배치 안내) */}
       {pickerOpen && (
         <div className="farm-picker-panel">
           <div className="farm-picker-head">
             <span className="farm-picker-title">
-              맵에 배치할 항목 선택{' '}
-              <small>체크한 항목만 영수·세계수 주위로 자동 배치 &amp; 맞춤 지형 생성</small>
+              맵에 배치할 공간 선택{' '}
+              <small>
+                공간은 체크한 항목만 배치되며, 생명체(동물 {animalNodes.length} · 식물{' '}
+                {plantNodes.length})는 선택 없이 자동 배치됩니다
+              </small>
             </span>
             <div className="farm-picker-quick">
               <button
@@ -1472,124 +1480,60 @@ export function PlaceSystemMap({
               </button>
               <button
                 type="button"
-                className="farm-quick-btn is-animal"
-                onClick={() => toggleGroupSelection(animalNodes)}
-                disabled={animalNodes.length === 0}
-              >
-                <PawPrint size={11} />
-                동물 전체
-              </button>
-              <button
-                type="button"
-                className="farm-quick-btn is-plant"
-                onClick={() => toggleGroupSelection(plantNodes)}
-                disabled={plantNodes.length === 0}
-              >
-                <Sprout size={11} />
-                식물 전체
-              </button>
-              <button
-                type="button"
                 className="farm-quick-btn"
                 onClick={() => setCheckedIds([])}
                 disabled={checkedIds.length === 0}
               >
-                모두 해제
+                공간 해제
               </button>
             </div>
           </div>
 
-          {allNodes.length === 0 ? (
+          {placeNodes.length === 0 ? (
             <p className="farm-picker-empty">
-              아직 등록된 공간이나 생명체(동물·식물)가 없습니다. 상단 [새 항목 추가]나 빈 타일을
-              더블클릭해 추가해 보세요.
+              아직 등록된 공간이 없습니다. 상단 [새 항목 추가]나 빈 타일을 더블클릭해 공간을 추가해
+              보세요.
+              {animalNodes.length + plantNodes.length > 0 && (
+                <>
+                  {' '}
+                  (생명체 {animalNodes.length + plantNodes.length}종은 이미 맵에 자동 배치되어
+                  있습니다.)
+                </>
+              )}
             </p>
           ) : (
             <div className="farm-picker-groups">
-              {placeNodes.length > 0 && (
-                <div className="farm-picker-row">
-                  <span className="farm-picker-row-label">공간 ({placeNodes.length})</span>
-                  <div className="farm-picker-chips">
-                    {placeNodes.map((node) => {
-                      const active = checkedSet.has(node.id);
-                      const terrain = inferTerrainForNode(node);
-                      return (
-                        <button
-                          key={node.id}
-                          type="button"
-                          className={`farm-pick-chip ${active ? 'is-checked' : ''}`}
-                          onClick={() => toggleCheckedId(node.id)}
-                          title={`${node.title} (${SYSTEM_MAP_KIND_LABELS[node.kind]} → 자동 지형: ${FARM_TERRAIN_LABELS[terrain]})`}
-                        >
-                          {active ? <CheckSquare size={12} /> : <Square size={12} />}
-                          <span className="farm-pick-name">{node.title}</span>
-                          <span className="farm-pick-terrain">{FARM_TERRAIN_LABELS[terrain]}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+              <div className="farm-picker-row">
+                <span className="farm-picker-row-label">공간 ({placeNodes.length})</span>
+                <div className="farm-picker-chips">
+                  {placeNodes.map((node) => {
+                    const active = checkedSet.has(node.id);
+                    const terrain = inferTerrainForNode(node);
+                    return (
+                      <button
+                        key={node.id}
+                        type="button"
+                        className={`farm-pick-chip ${active ? 'is-checked' : ''}`}
+                        onClick={() => toggleCheckedId(node.id)}
+                        title={`${node.title} (${SYSTEM_MAP_KIND_LABELS[node.kind]} → 자동 지형: ${FARM_TERRAIN_LABELS[terrain]})`}
+                      >
+                        {active ? <CheckSquare size={12} /> : <Square size={12} />}
+                        <span className="farm-pick-name">{node.title}</span>
+                        <span className="farm-pick-terrain">{FARM_TERRAIN_LABELS[terrain]}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-
-              {animalNodes.length > 0 && (
-                <div className="farm-picker-row">
-                  <span className="farm-picker-row-label is-animal">
-                    동물 ({animalNodes.length})
-                  </span>
-                  <div className="farm-picker-chips">
-                    {animalNodes.map((node) => {
-                      const active = checkedSet.has(node.id);
-                      const terrain = inferTerrainForNode(node);
-                      return (
-                        <button
-                          key={node.id}
-                          type="button"
-                          className={`farm-pick-chip is-animal ${active ? 'is-checked' : ''}`}
-                          onClick={() => toggleCheckedId(node.id)}
-                          title={`${node.title} (동물 → 자동 지형: ${FARM_TERRAIN_LABELS[terrain]})`}
-                        >
-                          {active ? <CheckSquare size={12} /> : <Square size={12} />}
-                          <span className="farm-pick-name">{node.title}</span>
-                          <span className="farm-pick-terrain">{FARM_TERRAIN_LABELS[terrain]}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {plantNodes.length > 0 && (
-                <div className="farm-picker-row">
-                  <span className="farm-picker-row-label is-plant">
-                    식물 ({plantNodes.length})
-                  </span>
-                  <div className="farm-picker-chips">
-                    {plantNodes.map((node) => {
-                      const active = checkedSet.has(node.id);
-                      const terrain = inferTerrainForNode(node);
-                      return (
-                        <button
-                          key={node.id}
-                          type="button"
-                          className={`farm-pick-chip is-plant ${active ? 'is-checked' : ''}`}
-                          onClick={() => toggleCheckedId(node.id)}
-                          title={`${node.title} (식물 → 자동 지형: ${FARM_TERRAIN_LABELS[terrain]})`}
-                        >
-                          {active ? <CheckSquare size={12} /> : <Square size={12} />}
-                          <span className="farm-pick-name">{node.title}</span>
-                          <span className="farm-pick-terrain">{FARM_TERRAIN_LABELS[terrain]}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
           )}
 
           <div className="farm-picker-footer">
             <span className="farm-picker-hint">
-              체크 해제된 항목은 맵에서만 내려가며 자료 목록은 그대로 유지됩니다.
+              <PawPrint size={11} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+              동물 {animalNodes.length} ·{' '}
+              <Sprout size={11} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+              식물 {plantNodes.length} 자동 배치 중 · 체크 해제된 공간만 맵에서 내려갑니다.
             </span>
             <button
               type="button"
@@ -1598,7 +1542,9 @@ export function PlaceSystemMap({
               onClick={handleRunSelectiveAutoLayout}
             >
               <Check size={12} />
-              {autoLayouting ? '적용 중...' : `선택한 ${checkedIds.length}개 배치 적용`}
+              {autoLayouting
+                ? '적용 중...'
+                : `공간 ${checkedIds.length} + 생명체 ${animalNodes.length + plantNodes.length} 배치`}
             </button>
           </div>
         </div>
