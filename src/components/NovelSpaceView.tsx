@@ -40,6 +40,8 @@ import {
 import {
   getCategoryTabShortcutIndex,
   getCategoryTabShortcutLabel,
+  isEditableEventTarget,
+  isNumpadCategoryTabCode,
 } from '../lib/formShortcuts';
 import { getCategoryIcon } from './categoryIcons';
 import { SpaceModal } from './SpaceModal';
@@ -134,6 +136,7 @@ export function NovelSpaceView() {
       if (e.getModifierState && e.getModifierState('AltGraph')) return;
       const tabIdx = getCategoryTabShortcutIndex(e.code);
       if (tabIdx < 0) return;
+      if (isNumpadCategoryTabCode(e.code) && isEditableEventTarget(e.target)) return;
       const target = cats[tabIdx];
       if (!target) return;
       e.preventDefault();

@@ -137,6 +137,8 @@ import {
   getCategoryTabShortcutIndex,
   getCategoryTabShortcutLabel,
   handleTextareaEnterToSubmit,
+  isEditableEventTarget,
+  isNumpadCategoryTabCode,
 } from '../lib/formShortcuts';
 import {
   extractManaStoneGrade,
@@ -1124,9 +1126,12 @@ export function CategorySpaceView() {
         return;
       }
 
-      // 번호 단축키로 탭 바로 이동 (Alt + 1~9, 0, -, =)
+      // 번호 단축키로 탭 바로 이동 (상단 숫자열 Alt + 1~9, 0, -, = / 키패드 Alt + 1~9, 0, -, +)
       const tabIdx = getCategoryTabShortcutIndex(e.code);
       if (tabIdx >= 0 && id) {
+        if (isNumpadCategoryTabCode(e.code) && isEditableEventTarget(e.target)) {
+          return;
+        }
         const targetCat = allCategories[tabIdx];
         if (targetCat) {
           e.preventDefault();
@@ -2022,7 +2027,7 @@ export function CategorySpaceView() {
               className="category-strip-toggle"
               onClick={() => setCategoryStripExpanded((prev) => !prev)}
               aria-expanded={categoryStripExpanded}
-              title="Alt+T 목록 펼치기/접기 · Alt+[ / ] 이전·다음 탭 · Alt+1~= 번호 탭 이동"
+              title="Alt+T 목록 펼치기/접기 · Alt+[ / ] 이전·다음 탭 · Alt+1~= (또는 키패드 1~+) 번호 탭 이동"
             >
               <span className="category-strip-toggle-left">
                 <span className="category-strip-current-pill">
