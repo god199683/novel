@@ -37,6 +37,10 @@ import {
   type NovelSpace,
   type NovelSpaceInput,
 } from '../types/novel';
+import {
+  getCategoryTabShortcutIndex,
+  getCategoryTabShortcutLabel,
+} from '../lib/formShortcuts';
 import { getCategoryIcon } from './categoryIcons';
 import { SpaceModal } from './SpaceModal';
 import { DeleteModal } from './DeleteModal';
@@ -120,6 +124,24 @@ export function NovelSpaceView() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // 소설 공간 홈에서도 Alt + 1~9, 0, -, = 로 자료 공간 탭 바로 이동
+  useEffect(() => {
+    if (!space || editOpen || deleteOpen || catModalOpen || Boolean(deletingCat)) return;
+    const cats = getAllCategoriesForSpace(space);
+    const handleShortcut = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.getModifierState && e.getModifierState('AltGraph')) return;
+      const tabIdx = getCategoryTabShortcutIndex(e.code);
+      if (tabIdx < 0) return;
+      const target = cats[tabIdx];
+      if (!target) return;
+      e.preventDefault();
+      navigate(`/space/${space.id}/${target.key}`);
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [space, editOpen, deleteOpen, catModalOpen, deletingCat, navigate]);
 
   const handleUpdate = async (input: NovelSpaceInput) => {
     if (!space) return;
@@ -333,15 +355,17 @@ export function NovelSpaceView() {
           </div>
 
           <div className="section-cards-grid">
-            {allCategories.map(({ key, title, desc, isCustom }) => {
+            {allCategories.map(({ key, title, desc, isCustom }, idx) => {
               const Icon = getCategoryIcon(key);
               const count = categoryCounts[key] ?? 0;
+              const shortcutLabel = getCategoryTabShortcutLabel(idx);
               return (
                 <div
                   key={key}
                   role="button"
                   tabIndex={0}
                   className="section-preview-card is-clickable"
+                  title={shortcutLabel ? `${title} 열기 (Alt+${shortcutLabel})` : `${title} 열기`}
                   onClick={() => navigate(`/space/${space.id}/${key}`)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -355,6 +379,9 @@ export function NovelSpaceView() {
                       <Icon size={20} strokeWidth={1.8} />
                     </div>
                     <div className="section-card-top-right">
+                      {shortcutLabel && (
+                        <kbd className="category-kbd-hint">Alt+{shortcutLabel}</kbd>
+                      )}
                       <span className="section-count-badge">{count}개</span>
                       {isCustom && (
                         <div

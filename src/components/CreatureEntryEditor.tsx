@@ -9,6 +9,7 @@ import {
   CREATURE_REALM_LABELS,
   CREATURE_REALM_LIST,
   formatCreatureHabitatLabel,
+  getCreatureHabitatComboKey,
   getMetaHabitats,
   inferCreatureHabitats,
   inferLocalCreatureProfile,
@@ -245,10 +246,25 @@ export function CreatureEntryEditor({
       return;
     }
 
+    const habitatChanged =
+      mode === 'edit' &&
+      getCreatureHabitatComboKey(cleanHabitats) !==
+        getCreatureHabitatComboKey(getMetaHabitats(initialMeta));
+
+    const preservedPlacement =
+      !habitatChanged && initialMeta?.hasPlaced
+        ? {
+            x: initialMeta.x,
+            y: initialMeta.y,
+            hasPlaced: initialMeta.hasPlaced,
+            ...(initialMeta.manualPos ? { manualPos: true } : {}),
+          }
+        : {};
+
     await onSave({
       title: cleanTitle,
       meta: {
-        ...(initialMeta ?? {}),
+        ...preservedPlacement,
         kind,
         realm,
         habitats: cleanHabitats,

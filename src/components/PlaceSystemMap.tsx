@@ -67,6 +67,10 @@ import {
   type PlacedTileAssignment,
 } from '../lib/farmMapUtils';
 import {
+  formatCreatureHabitatLabel,
+  type CreatureHabitat,
+} from '../lib/creatureUtils';
+import {
   SYSTEM_MAP_KIND_LABELS,
   type PlaceConnectionKind,
   type SystemMapKind,
@@ -98,7 +102,15 @@ interface PlaceSystemMapProps {
 /**
  * 스타듀 밸리 마을·농장 감성의 탑다운 2D 오브젝트 SVG 스프라이트
  */
-function FarmObjectSprite({ kind, terrain }: { kind: SystemMapKind; terrain: FarmTerrain }) {
+function FarmObjectSprite({
+  kind,
+  terrain,
+  habitats,
+}: {
+  kind: SystemMapKind;
+  terrain: FarmTerrain;
+  habitats?: CreatureHabitat[];
+}) {
   if (kind === 'country') {
     return (
       <svg className="farm-sprite-svg" viewBox="0 0 52 52" aria-hidden="true">
@@ -222,6 +234,21 @@ function FarmObjectSprite({ kind, terrain }: { kind: SystemMapKind; terrain: Far
           <circle cx="19.4" cy="26.4" r="0.8" fill="#ffffff" />
           <circle cx="11" cy="20" r="2" fill="#e0f7ff" stroke="#38bdf8" strokeWidth="1" />
           <circle cx="15" cy="15" r="1.4" fill="#e0f7ff" stroke="#38bdf8" strokeWidth="1" />
+        </svg>
+      );
+    }
+    if (habitats?.includes('air') && !habitats?.includes('sea') && terrain === 'mountain') {
+      return (
+        <svg className="farm-sprite-svg" viewBox="0 0 52 52" aria-hidden="true">
+          <ellipse cx="26" cy="43" rx="13" ry="4" fill="rgba(22,45,60,0.18)" />
+          {/* 날개 펼친 공중 생물 */}
+          <path d="M26 24 Q14 10 6 19 Q14 26 23 27 Z" fill="#f8fafc" stroke="#475569" strokeWidth="1.4" />
+          <path d="M26 24 Q38 10 46 19 Q38 26 29 27 Z" fill="#f8fafc" stroke="#475569" strokeWidth="1.4" />
+          <ellipse cx="26" cy="27" rx="6.5" ry="8" fill="#e2e8f0" stroke="#475569" strokeWidth="1.4" />
+          <circle cx="26" cy="17" r="5" fill="#ffffff" stroke="#475569" strokeWidth="1.4" />
+          <polygon points="24,18 28,18 26,22" fill="#f59e0b" stroke="#b45309" strokeWidth="0.9" />
+          <circle cx="24.2" cy="16.2" r="1.1" fill="#1e293b" />
+          <circle cx="27.8" cy="16.2" r="1.1" fill="#1e293b" />
         </svg>
       );
     }
@@ -1824,9 +1851,13 @@ export function PlaceSystemMap({
                     onSelectNode(node);
                     setInteriorNodeId(node.id);
                   }}
-                  title={`${node.title} (${SYSTEM_MAP_KIND_LABELS[node.kind]} · ${FARM_TERRAIN_LABELS[terrain]}) — 더블클릭으로 내부 들어가기`}
+                  title={`${node.title} (${SYSTEM_MAP_KIND_LABELS[node.kind]}${
+                    node.habitats && node.habitats.length > 0
+                      ? ` · ${formatCreatureHabitatLabel(node.habitats)}`
+                      : ''
+                  } · ${FARM_TERRAIN_LABELS[terrain]}) — 더블클릭으로 내부 들어가기`}
                 >
-                  <FarmObjectSprite kind={node.kind} terrain={terrain} />
+                  <FarmObjectSprite kind={node.kind} terrain={terrain} habitats={node.habitats} />
                   <span className="farm-object-plate">{node.title}</span>
                 </button>
               );
@@ -1877,8 +1908,12 @@ export function PlaceSystemMap({
             <div className="farm-quick-action-info">
               <strong>{selectedPlacedAssignment.node.title}</strong>
               <span>
-                {SYSTEM_MAP_KIND_LABELS[selectedPlacedAssignment.node.kind]} ·{' '}
-                {FARM_TERRAIN_LABELS[selectedPlacedAssignment.terrain]}
+                {SYSTEM_MAP_KIND_LABELS[selectedPlacedAssignment.node.kind]}
+                {selectedPlacedAssignment.node.habitats &&
+                selectedPlacedAssignment.node.habitats.length > 0
+                  ? ` · ${formatCreatureHabitatLabel(selectedPlacedAssignment.node.habitats)}`
+                  : ''}{' '}
+                · {FARM_TERRAIN_LABELS[selectedPlacedAssignment.terrain]}
               </span>
             </div>
             <div className="farm-quick-action-btns">
@@ -2017,8 +2052,11 @@ export function PlaceSystemMap({
                   <span className="farm-interior-badge">{interiorConfig.roomTypeLabel}</span>
                   <h3>{interiorAssignment.node.title}</h3>
                   <span className="farm-interior-sub">
-                    {SYSTEM_MAP_KIND_LABELS[interiorAssignment.node.kind]} · 지형:{' '}
-                    {FARM_TERRAIN_LABELS[interiorAssignment.terrain]}
+                    {SYSTEM_MAP_KIND_LABELS[interiorAssignment.node.kind]}
+                    {interiorAssignment.node.habitats && interiorAssignment.node.habitats.length > 0
+                      ? ` · 영역: ${formatCreatureHabitatLabel(interiorAssignment.node.habitats)}`
+                      : ''}{' '}
+                    · 지형: {FARM_TERRAIN_LABELS[interiorAssignment.terrain]}
                   </span>
                 </div>
                 <div className="farm-interior-head-actions">

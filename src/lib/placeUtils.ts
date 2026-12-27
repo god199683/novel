@@ -1,4 +1,5 @@
 import type { NovelEntry } from '../types/novel';
+import type { CreatureHabitat } from './creatureUtils';
 
 export type PlaceType = 'country' | 'city' | 'building' | 'nature';
 
@@ -28,6 +29,7 @@ export interface SystemMapNode {
   title: string;
   description: string;
   kind: SystemMapKind;
+  habitats?: CreatureHabitat[];
   x: number;
   y: number;
   hasPlaced: boolean;

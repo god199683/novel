@@ -12,6 +12,7 @@ export interface CreatureMeta {
   x?: number;
   y?: number;
   hasPlaced?: boolean;
+  manualPos?: boolean;
 }
 
 export const CREATURE_KIND_LIST: CreatureKind[] = ['animal', 'plant'];
@@ -85,6 +86,9 @@ export function serializeCreatureContent(meta: CreatureMeta, description: string
     payload.x = Math.round(meta.x);
     payload.y = Math.round(meta.y);
     payload.hasPlaced = true;
+    if (meta.manualPos) {
+      payload.manualPos = true;
+    }
   }
   const header = `<!--creature:${JSON.stringify(payload)}-->`;
   return description.trim() ? `${header}\n${description}` : header;
@@ -112,7 +116,16 @@ export function parseCreatureContent(content: string): {
       Number.isFinite(parsed.y);
     return {
       meta: hasCoords
-        ? { kind, realm, habitats, habitat: habitats[0], x: parsed.x, y: parsed.y, hasPlaced: true }
+        ? {
+            kind,
+            realm,
+            habitats,
+            habitat: habitats[0],
+            x: parsed.x,
+            y: parsed.y,
+            hasPlaced: true,
+            ...(parsed.manualPos ? { manualPos: true } : {}),
+          }
         : { kind, realm, habitats, habitat: habitats[0] },
       description: content.slice(match[0].length),
     };

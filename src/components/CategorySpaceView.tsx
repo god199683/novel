@@ -128,8 +128,16 @@ import {
   type PlaceType,
   type SystemMapNode,
 } from '../lib/placeUtils';
-import { computeFarmAutoLayout } from '../lib/farmMapUtils';
-import { handleTextareaEnterToSubmit } from '../lib/formShortcuts';
+import {
+  computeFarmAutoLayout,
+  inferTerrainForNode,
+  pixelToTile,
+} from '../lib/farmMapUtils';
+import {
+  getCategoryTabShortcutIndex,
+  getCategoryTabShortcutLabel,
+  handleTextareaEnterToSubmit,
+} from '../lib/formShortcuts';
 import {
   extractManaStoneGrade,
   getManaStoneGradeColor,
@@ -929,35 +937,50 @@ export function CategorySpaceView() {
       entry: n.entry,
     }));
 
-    const creatureRaw: SystemMapNode[] = allCreatureMapNodes.map((c) => ({
-      id: c.entry.id,
-      source: 'creature',
-      title: c.entry.title,
-      description: c.description,
-      kind: c.meta.kind,
-      x: c.meta.x ?? 500,
-      y: c.meta.y ?? 320,
-      hasPlaced: Boolean(c.meta.hasPlaced),
-      connections: [],
-      entry: c.entry,
-    }));
+    const creatureEntries = allCreatureMapNodes.map((c) => {
+      const habitats = getMetaHabitats(c.meta);
+      const isManual = Boolean(c.meta.hasPlaced && c.meta.manualPos);
+      const node: SystemMapNode = {
+        id: c.entry.id,
+        source: 'creature',
+        title: c.entry.title,
+        description: c.description,
+        kind: c.meta.kind,
+        habitats,
+        x: c.meta.x ?? 500,
+        y: c.meta.y ?? 320,
+        hasPlaced: isManual,
+        connections: [],
+        entry: c.entry,
+      };
+      return { node, isManual };
+    });
 
-    // 생명체(동물·식물)는 별도 선택 없이도 맵에 항상 자동 배치
-    const needsAutoCreaturePos = creatureRaw.some((c) => !c.hasPlaced);
-    const autoPosMap = needsAutoCreaturePos
-      ? computeFarmAutoLayout([
-          ...placePart.filter((p) => p.hasPlaced),
-          ...creatureRaw,
-        ])
-      : null;
-
-    const creaturePart: SystemMapNode[] = creatureRaw.map((c) => {
-      if (c.hasPlaced) return c;
-      const autoPos = autoPosMap?.get(c.id);
+    // 생명체(동물·식물)는 별도 선택 없이도 서식 영역(공·육·해)에 맞춰 맵에 항상 자동 배치
+    // (사용자가 직접 드래그한 경우에만 manualPos=true로 수동 위치 유지)
+    const autoCreatures = creatureEntries.filter((c) => !c.isManual).map((c) => c.node);
+    const pinnedTiles = [
+      ...placePart.filter((p) => p.hasPlaced),
+      ...creatureEntries.filter((c) => c.isManual).map((c) => c.node),
+    ].map((n) => {
+      const tile = pixelToTile(n.x, n.y);
       return {
-        ...c,
-        x: autoPos?.x ?? c.x,
-        y: autoPos?.y ?? c.y,
+        col: tile.col,
+        row: tile.row,
+        terrain: inferTerrainForNode(n),
+      };
+    });
+
+    const autoPosMap =
+      autoCreatures.length > 0 ? computeFarmAutoLayout(autoCreatures, pinnedTiles) : null;
+
+    const creaturePart: SystemMapNode[] = creatureEntries.map(({ node, isManual }) => {
+      if (isManual) return node;
+      const autoPos = autoPosMap?.get(node.id);
+      return {
+        ...node,
+        x: autoPos?.x ?? node.x,
+        y: autoPos?.y ?? node.y,
         hasPlaced: true,
       };
     });
@@ -1066,11 +1089,57 @@ export function CategorySpaceView() {
     setEditorMode('edit');
   }, []);
 
-  // 전역 단축키: Alt + N (새 항목 추가), Alt + E (현재 항목 편집) — 한글 입력 상태에서도 동작
+  // 전역 단축키 (한글 입력 상태에서도 동작):
+  // - Alt + [ / Alt + ] : 이전 / 다음 자료 공간 탭으로 순환 이동
+  // - Alt + 1~9, 0, -, = : 1~12번 자료 공간 탭으로 바로 이동
+  // - Alt + T : 상단 자료 공간 탭 목록 펼치기/접기
+  // - Alt + N : 새 항목 추가
+  // - Alt + E : 현재 항목 편집
   useEffect(() => {
     const handleShortcut = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey) return;
-      if (needsSchemaSetup || saving || deleting || bulkDeleting) return;
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.getModifierState && e.getModifierState('AltGraph')) return;
+      if (saving || deleting || bulkDeleting) return;
+
+      // 탭 목록 펼치기/접기 (Alt + T)
+      if (e.code === 'KeyT' || e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        setCategoryStripExpanded((prev) => !prev);
+        return;
+      }
+
+      // 이전 / 다음 탭 순환 이동 (Alt + [ / Alt + ])
+      if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && id && allCategories.length > 1) {
+        e.preventDefault();
+        const currentIdx = allCategories.findIndex((c) => c.key === activeCategoryKey);
+        const baseIdx = currentIdx >= 0 ? currentIdx : 0;
+        const delta = e.code === 'BracketLeft' ? -1 : 1;
+        const nextIdx = (baseIdx + delta + allCategories.length) % allCategories.length;
+        const targetCat = allCategories[nextIdx];
+        if (targetCat && targetCat.key !== activeCategoryKey) {
+          setCategoryStripExpanded(false);
+          setMapExpanded(false);
+          navigate(`/space/${id}/${targetCat.key}`);
+        }
+        return;
+      }
+
+      // 번호 단축키로 탭 바로 이동 (Alt + 1~9, 0, -, =)
+      const tabIdx = getCategoryTabShortcutIndex(e.code);
+      if (tabIdx >= 0 && id) {
+        const targetCat = allCategories[tabIdx];
+        if (targetCat) {
+          e.preventDefault();
+          if (targetCat.key !== activeCategoryKey) {
+            setCategoryStripExpanded(false);
+            setMapExpanded(false);
+            navigate(`/space/${id}/${targetCat.key}`);
+          }
+          return;
+        }
+      }
+
+      if (needsSchemaSetup) return;
 
       if (e.code === 'KeyN' || e.key.toLowerCase() === 'n') {
         e.preventDefault();
@@ -1089,6 +1158,10 @@ export function CategorySpaceView() {
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
   }, [
+    id,
+    navigate,
+    allCategories,
+    activeCategoryKey,
     startCreate,
     startEdit,
     editorMode,
@@ -1586,7 +1659,7 @@ export function CategorySpaceView() {
     const target = allCreatureMapNodes.find((c) => c.entry.id === entryId);
     if (!target) return;
     const nextContent = serializeCreatureContent(
-      { ...target.meta, x, y, hasPlaced: true },
+      { ...target.meta, x, y, hasPlaced: true, manualPos: true },
       target.description
     );
     const optimistic: NovelEntry = { ...target.entry, content: nextContent };
@@ -1655,7 +1728,7 @@ export function CategorySpaceView() {
         const creatureNode = allCreatureMapNodes.find((c) => c.entry.id === node.id);
         if (!creatureNode || !nextPos) continue;
         nextContent = serializeCreatureContent(
-          { ...creatureNode.meta, x: nextPos.x, y: nextPos.y, hasPlaced: true },
+          { ...creatureNode.meta, x: nextPos.x, y: nextPos.y, hasPlaced: true, manualPos: false },
           creatureNode.description
         );
       }
@@ -1949,6 +2022,7 @@ export function CategorySpaceView() {
               className="category-strip-toggle"
               onClick={() => setCategoryStripExpanded((prev) => !prev)}
               aria-expanded={categoryStripExpanded}
+              title="Alt+T 목록 펼치기/접기 · Alt+[ / ] 이전·다음 탭 · Alt+1~= 번호 탭 이동"
             >
               <span className="category-strip-toggle-left">
                 <span className="category-strip-current-pill">
@@ -1961,8 +2035,10 @@ export function CategorySpaceView() {
                 <span className="category-strip-meta">
                   전체 자료 공간 {allCategories.length}개
                 </span>
+                <kbd className="category-kbd-hint">Alt+[ / ] 이동</kbd>
               </span>
               <span className="category-strip-toggle-right">
+                <kbd className="category-kbd-hint">Alt+T</kbd>
                 {categoryStripExpanded ? (
                   <>
                     접기 <ChevronUp size={14} />
@@ -1978,20 +2054,25 @@ export function CategorySpaceView() {
 
           {categoryStripExpanded && (
             <div className="category-strip-grid">
-              {allCategories.map((cat) => {
+              {allCategories.map((cat, idx) => {
                 const Icon = getCategoryIcon(cat.key);
                 const active = cat.key === activeCategoryKey;
                 const count = categoryCounts[cat.key] ?? 0;
+                const shortcutLabel = getCategoryTabShortcutLabel(idx);
                 return (
                   <button
                     key={cat.key}
                     type="button"
                     className={`category-pill ${active ? 'is-active' : ''}`}
+                    title={shortcutLabel ? `${cat.title} (Alt+${shortcutLabel})` : cat.title}
                     onClick={() => {
                       navigate(`/space/${id}/${cat.key}`);
                       setCategoryStripExpanded(false);
                     }}
                   >
+                    {shortcutLabel && (
+                      <kbd className="category-pill-kbd">{shortcutLabel}</kbd>
+                    )}
                     <Icon size={13} />
                     <span>{cat.title}</span>
                     <span className="category-pill-count">{count}</span>

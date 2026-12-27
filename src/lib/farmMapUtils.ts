@@ -1,3 +1,4 @@
+import type { CreatureHabitat } from './creatureUtils';
 import type { SystemMapKind, SystemMapNode } from './placeUtils';
 
 export const FARM_COLS = 15;
@@ -161,12 +162,10 @@ const WATER_KEYWORDS = [
   '해변',
   '백사장',
   '부두',
-  '섬',
   '군도',
   '온천',
   '수로',
   '운하',
-  '늪',
   '습지',
   '갯벌',
   '수중',
@@ -212,12 +211,14 @@ const WATER_KEYWORDS = [
   '인어',
   '해룡',
   '크라켄',
+  '바다뱀',
+  '물뱀',
+  '아나콘다',
   '연꽃',
   '수련',
   '해초',
   '미역',
   '다시마',
-  '김',
   '부레옥잠',
   '수초',
   '갈대',
@@ -445,6 +446,21 @@ const FOREST_KEYWORDS = [
   '원숭이',
   '판다',
   '코알라',
+  '뱀',
+  '독사',
+  '살모사',
+  '구렁이',
+  '코브라',
+  '비단뱀',
+  '보아뱀',
+  '도마뱀',
+  '카멜레온',
+  '이구아나',
+  '거미',
+  '사슴벌레',
+  '장수풍뎅이',
+  '개미',
+  '사마귀',
   '부엉',
   '요정',
   '정령',
@@ -552,31 +568,44 @@ const WOOD_FLOOR_KEYWORDS = [
   '작업실',
 ];
 
-function hasAnyKeyword(text: string, keywords: string[]): boolean {
-  return keywords.some((kw) => text.includes(kw));
+function hasAnyKeyword(text: string, exactWords: string[], keywords: string[]): boolean {
+  return keywords.some((kw) =>
+    kw.length <= 1 ? exactWords.includes(kw) : text.includes(kw)
+  );
 }
 
-function matchTerrainFromText(text: string, kind: SystemMapKind): FarmTerrain | null {
+function matchTerrainFromText(
+  text: string,
+  kind: SystemMapKind,
+  options?: { allowWater?: boolean; allowBuildings?: boolean }
+): FarmTerrain | null {
   const clean = text.trim().toLowerCase();
   if (!clean) return null;
 
-  // 단일 글자 오탐 방지: "소" / "강" / "산" 등은 정확 단어 매칭 보조
+  const allowWater = options?.allowWater ?? true;
+  const allowBuildings = options?.allowBuildings ?? true;
+
+  // 단일 글자 오탐 방지: 1글자 키워드는 정확 단어 매칭만 허용
   const exactWords = clean.split(/[\s,./()[\]·\-_]+/).filter(Boolean);
   const hasWord = (w: string) => exactWords.includes(w);
 
   if (
-    hasAnyKeyword(clean, WATER_KEYWORDS) ||
-    hasWord('강') ||
-    hasWord('해') ||
-    hasWord('물')
+    allowWater &&
+    (hasAnyKeyword(clean, exactWords, WATER_KEYWORDS) ||
+      hasWord('강') ||
+      hasWord('해') ||
+      hasWord('물') ||
+      hasWord('섬') ||
+      hasWord('늪') ||
+      (hasWord('김') && kind === 'plant'))
   ) {
     return 'water';
   }
-  if (hasAnyKeyword(clean, SNOW_KEYWORDS)) return 'snow';
-  if (hasAnyKeyword(clean, SAND_KEYWORDS)) return 'sand';
-  if (hasAnyKeyword(clean, MOUNTAIN_KEYWORDS) || hasWord('산')) return 'mountain';
-  if (hasAnyKeyword(clean, FLOWER_KEYWORDS)) return 'flower_garden';
-  if (hasAnyKeyword(clean, FARMLAND_KEYWORDS) || hasWord('배') || hasWord('무')) {
+  if (hasAnyKeyword(clean, exactWords, SNOW_KEYWORDS)) return 'snow';
+  if (hasAnyKeyword(clean, exactWords, SAND_KEYWORDS)) return 'sand';
+  if (hasAnyKeyword(clean, exactWords, MOUNTAIN_KEYWORDS) || hasWord('산')) return 'mountain';
+  if (hasAnyKeyword(clean, exactWords, FLOWER_KEYWORDS)) return 'flower_garden';
+  if (hasAnyKeyword(clean, exactWords, FARMLAND_KEYWORDS) || hasWord('배') || hasWord('무')) {
     // '배'는 식물이거나 과일 문맥일 때만 밭으로 처리
     if (hasWord('배') && kind !== 'plant' && !clean.includes('과일')) {
       // pass
@@ -586,39 +615,96 @@ function matchTerrainFromText(text: string, kind: SystemMapKind): FarmTerrain | 
       return 'farmland';
     }
   }
-  if (hasAnyKeyword(clean, FOREST_KEYWORDS)) return 'forest';
-  if (hasAnyKeyword(clean, PASTURE_KEYWORDS) || hasWord('소')) {
+  if (hasAnyKeyword(clean, exactWords, FOREST_KEYWORDS)) return 'forest';
+  if (hasAnyKeyword(clean, exactWords, PASTURE_KEYWORDS) || hasWord('소')) {
     if (hasWord('소') && kind !== 'animal' && !clean.includes('목장')) {
       // pass
     } else {
       return 'pasture';
     }
   }
-  if (hasAnyKeyword(clean, WOOD_FLOOR_KEYWORDS)) return 'wood_floor';
-  if (hasAnyKeyword(clean, STONE_PLAZA_KEYWORDS)) return 'stone_plaza';
+  if (allowBuildings && hasAnyKeyword(clean, exactWords, WOOD_FLOOR_KEYWORDS)) return 'wood_floor';
+  if (allowBuildings && hasAnyKeyword(clean, exactWords, STONE_PLAZA_KEYWORDS)) return 'stone_plaza';
 
   return null;
 }
 
 /**
- * 공간·동물·식물의 이름, 설명, 유형을 분석해 가장 어울리는 농장 타일 지형을 자동으로 결정합니다.
+ * 공간·동물·식물의 서식 영역(공/육/해), 이름, 설명, 유형을 분석해
+ * 가장 어울리는 농장 타일 지형을 자동으로 결정합니다.
  */
 export function inferTerrainForNode(node: {
   title: string;
   description?: string;
   kind: SystemMapKind;
+  habitats?: CreatureHabitat[];
 }): FarmTerrain {
-  // 1) 제목에서 먼저 최우선 추론
+  // 생명체(동물·식물)는 지정된 서식 영역(공·육·해)을 최우선 기준으로 지형을 결정
+  if ((node.kind === 'animal' || node.kind === 'plant') && node.habitats && node.habitats.length > 0) {
+    const hasAir = node.habitats.includes('air');
+    const hasLand = node.habitats.includes('land');
+    const hasSea = node.habitats.includes('sea');
+
+    // 1) 순수 '해' 생물은 항상 물·바다 지형
+    if (hasSea && !hasLand && !hasAir) {
+      return 'water';
+    }
+
+    // 2) '육·해' / '공·해' (수변·양서·해조류)는 물·바다 수변 지형
+    if (hasSea && !(hasAir && hasLand)) {
+      return 'water';
+    }
+
+    // 3) '공·육·해' 전천후 생물은 제목 기준으로 물/산악/숲 분기
+    if (hasAir && hasLand && hasSea) {
+      const fromTitle = matchTerrainFromText(node.title, node.kind, {
+        allowWater: true,
+        allowBuildings: false,
+      });
+      if (fromTitle) return fromTitle;
+      return 'mountain';
+    }
+
+    // 4) 순수 '공' 생물은 꽃밭(꿀벌/나비 등)·설원을 제외하면 북동쪽 하늘·고지대('mountain')로 배치
+    if (hasAir && !hasLand && !hasSea) {
+      const fromTitle = matchTerrainFromText(node.title, node.kind, {
+        allowWater: false,
+        allowBuildings: false,
+      });
+      if (fromTitle === 'flower_garden' || fromTitle === 'snow') {
+        return fromTitle;
+      }
+      return 'mountain';
+    }
+
+    // 5) '해'가 없는 순수 육상('육') 또는 '공·육' 생물: 절대 물('water')로 배치하지 않음!
+    const fromTitle = matchTerrainFromText(node.title, node.kind, {
+      allowWater: false,
+      allowBuildings: false,
+    });
+    if (fromTitle) return fromTitle;
+
+    if (node.description) {
+      const fromDesc = matchTerrainFromText(node.description, node.kind, {
+        allowWater: false,
+        allowBuildings: false,
+      });
+      if (fromDesc) return fromDesc;
+    }
+
+    if (hasAir) return 'mountain';
+    return node.kind === 'plant' ? 'farmland' : 'pasture';
+  }
+
+  // 공간(나라/도시/건물/자연) 또는 영역 정보 없는 항목
   const fromTitle = matchTerrainFromText(node.title, node.kind);
   if (fromTitle) return fromTitle;
 
-  // 2) 설명 본문에서 보조 추론
   if (node.description) {
     const fromDesc = matchTerrainFromText(node.description, node.kind);
     if (fromDesc) return fromDesc;
   }
 
-  // 3) 유형별 기본 어울리는 지형
   switch (node.kind) {
     case 'country':
       return 'stone_plaza';
@@ -644,19 +730,35 @@ interface ZoneAnchor {
   row: number;
 }
 
-function getPreferredZoneAnchor(kind: SystemMapKind, terrain: FarmTerrain): ZoneAnchor {
-  // 수생 생물 및 물/바다 공간은 남동쪽 연못·바다 구역으로 자연스럽게 집결
-  if (terrain === 'water') return { col: 11.2, row: 8.4 };
-  // 설원·산악은 북동쪽 고지대
-  if (terrain === 'snow' || terrain === 'mountain') return { col: 12.2, row: 2.0 };
+function getPreferredZoneAnchor(
+  kind: SystemMapKind,
+  terrain: FarmTerrain,
+  habitats?: CreatureHabitat[]
+): ZoneAnchor {
+  const hasAir = Boolean(habitats?.includes('air'));
+  const hasLand = Boolean(habitats?.includes('land'));
+  const hasSea = Boolean(habitats?.includes('sea'));
+
+  // 수생 생물 및 물/바다 공간은 남동쪽 연못·바다 구역으로 집결
+  // (육·해 / 공·해 양서·수변 생물은 물가 기슭, 순수 해 생물은 깊은 수역)
+  if (terrain === 'water') {
+    if (hasSea && (hasLand || hasAir)) {
+      return { col: 10.4, row: 7.8 };
+    }
+    return { col: 11.8, row: 8.8 };
+  }
+  // 공중('공', '공·육') 및 설원·산악은 북동쪽 고지대·하늘 구역
+  if (terrain === 'snow' || terrain === 'mountain') {
+    return hasAir ? { col: 12.2, row: 1.6 } : { col: 12.2, row: 2.2 };
+  }
   // 사막·모래는 남서쪽 외곽
   if (terrain === 'sand') return { col: 2.0, row: 8.8 };
   // 꽃밭은 중앙 서쪽/남서쪽 정원
   if (terrain === 'flower_garden') return { col: 3.6, row: 6.8 };
   // 밭·작물은 서쪽 농지 구역
   if (terrain === 'farmland') return { col: 2.8, row: 4.8 };
-  // 목장·동물은 동쪽 목초지 구역
-  if (terrain === 'pasture') return { col: 11.6, row: 5.0 };
+  // 목장·동물은 동쪽 목초지 구역 (남동쪽 수역과 확실히 분리)
+  if (terrain === 'pasture') return { col: 11.6, row: 4.5 };
   // 숲·자연은 북서·외곽 숲 구역
   if (terrain === 'forest') return { col: 2.4, row: 2.0 };
 
@@ -671,17 +773,19 @@ function getPreferredZoneAnchor(kind: SystemMapKind, terrain: FarmTerrain): Zone
     case 'nature':
       return { col: 2.4, row: 2.0 };
     case 'animal':
-      return { col: 11.6, row: 5.0 };
+      return { col: 11.6, row: 4.5 };
     case 'plant':
       return { col: 3.0, row: 5.4 };
   }
 }
 
 /**
- * 선택된 항목들만 중앙의 영수 호수(3x3)·세계수(7,5) 주위로 지형·유형 구역에 맞춰 겹침 없이 자동 배치합니다.
+ * 선택된 항목들만 중앙의 영수 호수(3x3)·세계수(7,5) 주위로 영역·지형·유형 구역에 맞춰 겹침 없이 자동 배치합니다.
+ * pinnedTiles를 전달하면 이미 고정 배치된 공간·수동 이동 항목 타일을 피해 자동 배치합니다.
  */
 export function computeFarmAutoLayout(
-  selectedNodes: SystemMapNode[]
+  selectedNodes: SystemMapNode[],
+  pinnedTiles: { col: number; row: number; terrain: FarmTerrain }[] = []
 ): Map<string, { col: number; row: number; x: number; y: number; terrain: FarmTerrain }> {
   const result = new Map<
     string,
@@ -689,10 +793,15 @@ export function computeFarmAutoLayout(
   >();
   if (selectedNodes.length === 0) return result;
 
-  // 중앙 3x3 영수 호수 & 세계수(7,5)는 영구 예약
+  // 중앙 3x3 영수 호수 & 세계수(7,5) + 이미 고정 배치된 타일 예약
   const occupied = new Set<string>(
     FARM_CENTER_LAKE_TILES.map((t) => tileKey(t.col, t.row))
   );
+  const placedCoords: { col: number; row: number; terrain: FarmTerrain }[] = [];
+  for (const p of pinnedTiles) {
+    occupied.add(tileKey(p.col, p.row));
+    placedCoords.push(p);
+  }
 
   // 같은 구역·유형끼리 보기 좋게 모이도록 정렬
   const terrainOrder: FarmTerrain[] = [
@@ -724,10 +833,8 @@ export function computeFarmAutoLayout(
       return a.node.title.localeCompare(b.node.title, 'ko', { numeric: true });
     });
 
-  const placedCoords: { col: number; row: number; terrain: FarmTerrain }[] = [];
-
   for (const item of enriched) {
-    const anchor = getPreferredZoneAnchor(item.node.kind, item.terrain);
+    const anchor = getPreferredZoneAnchor(item.node.kind, item.terrain, item.node.habitats);
     let bestTile: { col: number; row: number } | null = null;
     let bestScore = Infinity;
 
@@ -741,7 +848,7 @@ export function computeFarmAutoLayout(
         // 앵커와의 거리
         const anchorDist = Math.hypot(c - anchor.col, r - anchor.row);
 
-        // 같은 지형 항목과는 자연스러운 군락, 다른 지형과는 적당한 여유
+        // 같은 지형 항목과는 자연스러운 군락, 다른 지형(특히 물 vs 육지)과는 확실한 분리
         let crowdPenalty = 0;
         let sameTerrainBonus = 0;
         for (const p of placedCoords) {
@@ -751,6 +858,13 @@ export function computeFarmAutoLayout(
               crowdPenalty += 0.9;
             } else if (d <= 2.4) {
               sameTerrainBonus -= 0.45;
+            }
+          } else if (
+            (p.terrain === 'water' && item.terrain !== 'water') ||
+            (p.terrain !== 'water' && item.terrain === 'water')
+          ) {
+            if (d < 2.2) {
+              crowdPenalty += 4.2;
             }
           } else if (d < 1.6) {
             crowdPenalty += 2.2;
@@ -946,7 +1060,7 @@ export const FARM_ZONE_SIGNPOSTS: FarmZoneSignpost[] = [
   {
     id: 'zone-water',
     label: '호수 · 바다 구역',
-    sublabel: '남동쪽 수변',
+    sublabel: '남동쪽 해·수변',
     col: 11.6,
     row: 9.2,
     tone: 'water',
@@ -954,10 +1068,18 @@ export const FARM_ZONE_SIGNPOSTS: FarmZoneSignpost[] = [
   {
     id: 'zone-wild',
     label: '자연 · 숲 구역',
-    sublabel: '북서쪽 외곽',
+    sublabel: '북서쪽 육·숲',
     col: 2.0,
     row: 1.0,
     tone: 'wild',
+  },
+  {
+    id: 'zone-sky',
+    label: '고지대 · 하늘 구역',
+    sublabel: '북동쪽 공·산악',
+    col: 12.2,
+    row: 0.9,
+    tone: 'village',
   },
 ];
 
